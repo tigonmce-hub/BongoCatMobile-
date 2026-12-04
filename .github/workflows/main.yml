@@ -1,0 +1,50 @@
+
+name: Gerar APK Bongo Cat
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "*.zip"
+      - ".github/workflows/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extrair projeto
+        run: |
+          mkdir project
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          unzip -q "$ZIP" -d project
+          ROOT=$(find project -name settings.gradle.kts -printf '%h\n' | head -n 1)
+          if [ -z "$ROOT" ]; then
+            echo "Projeto Gradle não encontrado!"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$ROOT" >> $GITHUB_ENV
+
+      - name: Compilar APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BongoCatMobile-APK
+          path: project/**/app/build/outputs/apk/debug/*.apk
+          
