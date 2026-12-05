@@ -19,7 +19,8 @@ class KeyCaptureService : AccessibilityService() {
             eventTypes = eventTypes or
                 AccessibilityEvent.TYPE_VIEW_CLICKED or
                 AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or
-                AccessibilityEvent.TYPE_VIEW_HOVER_EXIT
+                AccessibilityEvent.TYPE_VIEW_HOVER_EXIT or
+                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
