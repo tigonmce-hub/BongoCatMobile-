@@ -43,6 +43,10 @@ class OverlayService : Service() {
                     cat?.globalMouseMove(x, y)
                 }
                 KeyCaptureService.ACTION_MOUSE_CLICK -> cat?.mouseClick()
+                MainActivity.ACTION_SKIN_CHANGED -> {
+                    val skinId = intent.getStringExtra(MainActivity.EXTRA_SKIN_ID) ?: return
+                    cat?.setSkin(skinId)
+                }
                 MainActivity.ACTION_TEXTURE_CHANGED -> {
                     val kind=intent.getStringExtra(MainActivity.EXTRA_TEXTURE_KIND) ?: return
                     val uri=intent.data
@@ -59,6 +63,7 @@ class OverlayService : Service() {
             addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
             addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
             addAction(MainActivity.ACTION_TEXTURE_CHANGED)
+            addAction(MainActivity.ACTION_SKIN_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(inputReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -75,7 +80,7 @@ class OverlayService : Service() {
         val id = "bongo_cat_overlay"
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(id, "Bongo Cat flutuante", NotificationManager.IMPORTANCE_LOW))
+                .createNotificationChannel(NotificationChannel(id, "Bombi flutuante", NotificationManager.IMPORTANCE_LOW))
         }
         val n = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, id) else Notification.Builder(this)
         startForeground(7, n.setContentTitle("Bombi está ativo")
