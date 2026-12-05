@@ -208,7 +208,7 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(backgrounds)
         settingsPanel.addView(label("MOVIMENTO DAS PATINHAS"))
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade para animar o teclado e acompanhar o mouse sem bloquear os cliques."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade para animar o teclado e reagir aos cliques e eventos de ponteiro disponibilizados pelo Android. O Bombi não intercepta o mouse globalmente, para não bloquear outros aplicativos."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
