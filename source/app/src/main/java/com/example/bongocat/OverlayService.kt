@@ -25,6 +25,7 @@ class OverlayService : Service() {
     private var settings: LinearLayout? = null
     private var cat: CatOverlayView? = null
     private lateinit var params: WindowManager.LayoutParams
+    private lateinit var catParams: WindowManager.LayoutParams
     private var catSize = 190
     private var compact = false
     private var opacity = 100
@@ -222,11 +223,9 @@ class OverlayService : Service() {
             listOf("keyboard","mouse","mousepad").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
-            setOnClickListener { if (compact) toggleCompact() else bounce() }
         }
         container.addView(bar)
         container.addView(settingsPanel)
-        container.addView(cat, LinearLayout.LayoutParams(catSize, (catSize * .57f).toInt()))
         root = container
 
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -236,9 +235,17 @@ class OverlayService : Service() {
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 160 }
+        catParams = WindowManager.LayoutParams(
+            catSize, (catSize * .57f).toInt(), type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210 }
         wm.addView(container, params)
+        wm.addView(cat!!, catParams)
+        syncCatWindow()
         makeDraggable(bar)
-        makeDraggable(cat!!)
     }
 
     private fun makeDraggable(view: View) {
@@ -257,6 +264,7 @@ class OverlayService : Service() {
                         if (moved) {
                             params.x = startX + dx; params.y = startY + dy
                             try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
+                            syncCatWindow()
                             return true
                         }
                     }
@@ -284,19 +292,33 @@ class OverlayService : Service() {
             params.width = WindowManager.LayoutParams.WRAP_CONTENT
             params.height = WindowManager.LayoutParams.WRAP_CONTENT
             try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
+            syncCatWindow()
         }
+    }
+
+    private fun syncCatWindow() {
+        val view = root ?: return
+        view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        catParams.x = params.x
+        catParams.y = params.y + if (compact) 0 else view.measuredHeight
+        catParams.width = catSize
+        catParams.height = (catSize * .57f).toInt()
+        try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (_: Exception) {}
     }
 
     private fun resize(delta: Int) {
         catSize = (catSize + delta).coerceIn(110, 340)
-        cat?.layoutParams = LinearLayout.LayoutParams(catSize, (catSize * .57f).toInt())
+        catParams.width = catSize
+        catParams.height = (catSize * .57f).toInt()
         updateWindow()
     }
 
     override fun onDestroy() {
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
+        cat = null
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null
