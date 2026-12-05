@@ -310,20 +310,20 @@ class CatOverlayView(context: Context) : View(context) {
         super.onDraw(canvas);canvas.save();canvas.scale(width/640f,height/360f)
         drawBackground(canvas)
         // Cabeça grande atrás da mesa, com orelhas assimétricas e rosto ampliado.
-        path(canvas,white){moveTo(143f,185f);cubicTo(151f,117f,202f,66f,277f,49f);lineTo(306f,19f);cubicTo(316f,4f,330f,7f,338f,27f);lineTo(352f,55f);cubicTo(424f,63f,480f,88f,520f,129f);lineTo(548f,102f);cubicTo(562f,88f,572f,99f,568f,122f);lineTo(559f,179f);cubicTo(570f,199f,573f,216f,566f,230f);lineTo(143f,185f);close()}
-        path(canvas,outline){moveTo(143f,185f);cubicTo(151f,117f,202f,66f,277f,49f);lineTo(306f,19f);cubicTo(316f,4f,330f,7f,338f,27f);lineTo(352f,55f);cubicTo(424f,63f,480f,88f,520f,129f);lineTo(548f,102f);cubicTo(562f,88f,572f,99f,568f,122f);lineTo(559f,179f);cubicTo(570f,199f,573f,216f,566f,230f)}
+        path(canvas,white){moveTo(136f,190f);cubicTo(139f,119f,194f,68f,279f,47f);lineTo(305f,19f);cubicTo(316f,5f,329f,8f,337f,29f);lineTo(350f,56f);cubicTo(418f,66f,470f,91f,507f,126f);lineTo(531f,106f);cubicTo(546f,94f,555f,104f,551f,129f);lineTo(541f,180f);cubicTo(553f,199f,557f,218f,550f,232f);lineTo(136f,190f);close()}
+        path(canvas,outline){moveTo(136f,190f);cubicTo(139f,119f,194f,68f,279f,47f);lineTo(305f,19f);cubicTo(316f,5f,329f,8f,337f,29f);lineTo(350f,56f);cubicTo(418f,66f,470f,91f,507f,126f);lineTo(531f,106f);cubicTo(546f,94f,555f,104f,551f,129f);lineTo(541f,180f);cubicTo(553f,199f,557f,218f,550f,232f)}
         // Interior rosado das orelhas, com brilho suave e volume discreto.
         path(canvas,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}){moveTo(307f,48f);lineTo(316f,20f);cubicTo(321f,13f,327f,19f,333f,43f);cubicTo(325f,40f,316f,42f,307f,48f);close()}
         path(canvas,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}){moveTo(535f,132f);lineTo(555f,105f);cubicTo(563f,99f,565f,111f,557f,145f);cubicTo(550f,138f,543f,134f,535f,132f);close()}
         // Face minimalista da referência: olhos redondos e focinho em W.
-        canvas.drawCircle(258f,132f,10f,black);canvas.drawCircle(405f,150f,10f,black)
-        path(canvas,outline){moveTo(292f,144f);cubicTo(300f,164f,315f,165f,324f,149f);cubicTo(333f,168f,348f,168f,357f,151f)}
+        canvas.drawCircle(258f,132f,10f,black);canvas.drawCircle(375f,150f,10f,black)
+        path(canvas,outline){moveTo(278f,144f);cubicTo(286f,164f,301f,165f,310f,149f);cubicTo(319f,168f,334f,168f,343f,151f)}
         // Bochechas suaves e pequenos fios de pelo nas laterais do rosto.
         val blush=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(42,244,137,157)}
-        canvas.drawOval(RectF(218f,151f,251f,165f),blush);canvas.drawOval(RectF(418f,168f,451f,182f),blush)
+        canvas.drawOval(RectF(218f,151f,251f,165f),blush);canvas.drawOval(RectF(388f,168f,421f,182f),blush)
         val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(215,215,221);strokeWidth=1.4f;strokeCap=Paint.Cap.ROUND}
         canvas.drawLine(178f,150f,169f,155f,fur);canvas.drawLine(181f,157f,171f,164f,fur)
-        canvas.drawLine(500f,168f,510f,173f,fur);canvas.drawLine(498f,176f,508f,183f,fur)
+        canvas.drawLine(484f,168f,494f,173f,fur);canvas.drawLine(482f,176f,492f,183f,fur)
         drawFaceAccessories(canvas)
         // Mesa branca com borda frontal escura e sombra fina.
         polygon(canvas,desk,0f,166f,640f,278f,640f,360f,0f,360f)
