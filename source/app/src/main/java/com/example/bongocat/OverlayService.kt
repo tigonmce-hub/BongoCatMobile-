@@ -29,11 +29,11 @@ class OverlayService : Service() {
     private var catSize = 280
     private var compact = false
     private var opacity = 100
-    private var keyboardColor = Color.rgb(35, 35, 39)
-        private var mouseColor = Color.rgb(35, 35, 39)
+    private var keyboardColor = Color.WHITE
+        private var mouseColor = Color.rgb(205, 205, 208)
     private var mousepadColor = Color.rgb(150, 150, 153)
     private var mouseStyle = 0
-    private var rgbEnabled = true
+    private var rgbEnabled = false
     private val inputReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -238,7 +238,7 @@ class OverlayService : Service() {
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
             setHatStyle(prefs.getInt("hat_style",0))
             setGlassesStyle(prefs.getInt("glasses_style",0))
-            setBackgroundStyle(prefs.getInt("background_style",0))
+            setBackgroundStyle(0)
             setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
             listOf("keyboard","mouse","mousepad").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
@@ -261,7 +261,7 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; this.alpha = 0.79f }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; this.alpha = 1f }
         wm.addView(container, params)
         wm.addView(cat!!, catParams)
         syncCatWindow()
