@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -61,14 +62,21 @@ class MainActivity : Activity() {
         window.statusBarColor=Color.rgb(255,247,248);window.navigationBarColor=Color.rgb(255,247,248);window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         val page=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(26));setBackgroundColor(Color.rgb(255,247,248))}
         val scroll=ScrollView(this).apply{isFillViewport=true;addView(page)}
-        page.addView(text("BONGO CAT  •  MOBILE",12f,Color.rgb(204,105,128),true))
-        page.addView(text("Seu gatinho,\nsua mesa. 🐾",31f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        page.addView(text("BOMBI  •  DESKTOP PET",12f,Color.rgb(204,105,128),true))
+        page.addView(text("Seu setup ganhou\num companheiro. 🐾",31f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         page.addView(text("Um mascote flutuante que acompanha seu teclado e mouse.",15f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(18)})
-        val hero=card().apply{background=rounded(blush,24);addView(text("🐱",58f,ink),LinearLayout.LayoutParams(-1,-2).apply{gravity=Gravity.CENTER});addView(text("BONGO CAT MOBILE 1.9",13f,Color.rgb(190,91,117),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});addView(text("Teclas individuais • RGB animado • texturas personalizadas",13f,muted).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})}
+        val hero=card().apply{
+            background=rounded(Color.rgb(31,24,43),26)
+            gravity=Gravity.CENTER
+            val art=ImageView(this@MainActivity).apply{setImageResource(R.drawable.bombi_character);scaleType=ImageView.ScaleType.CENTER_CROP}
+            addView(art,LinearLayout.LayoutParams(dp(210),dp(210)).apply{gravity=Gravity.CENTER})
+            addView(text("BOMBI • CAT COMPANION",14f,Color.rgb(255,190,218),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+            addView(text("Teclas individuais • RGB • skins • modo compacto",13f,Color.rgb(225,214,235)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
+        }
         page.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(16)})
         val startCard=card();startCard.addView(text("COMEÇAR",12f,Color.rgb(204,105,128),true));startCard.addView(text("Ative o mascote flutuante",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});startCard.addView(text("Ele aparece por cima dos seus aplicativos. Você pode mover, redimensionar e abrir as opções.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
-        startCard.addView(action("Ativar Bongo Cat flutuante",true){enableOverlayAndStart()},LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(14)})
-        startCard.addView(action("Fechar janela flutuante"){stopService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bongo Cat fechado",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
+        startCard.addView(action("Ativar Bombi flutuante",true){enableOverlayAndStart()},LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(14)})
+        startCard.addView(action("Fechar janela flutuante"){stopService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bombi fechado",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         page.addView(startCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
         val inputCard=card();inputCard.addView(text("RASTREAMENTO",12f,Color.rgb(204,105,128),true));inputCard.addView(text("Faça as patinhas reagirem",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(text("Ative o serviço de acessibilidade para receber eventos de teclas físicas e, em versões compatíveis do Android, movimentos do mouse.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(action("Configurar teclado e mouse",false){startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
         page.addView(inputCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
@@ -79,6 +87,15 @@ class MainActivity : Activity() {
         customCard.addView(action("Escolher foto do mouse",false){chooseTexture("mouse")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(7)})
         customCard.addView(action("Escolher foto do mousepad",false){chooseTexture("mousepad")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(7)})
         page.addView(customCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
+        val skinCard=card()
+        skinCard.addView(text("ESCOLHA SEU BOMBI",12f,Color.rgb(204,105,128),true))
+        skinCard.addView(text("Troque a aparência do mascote a qualquer momento.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
+        val skinRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("Clássico" to "classic","Noturno" to "midnight","Morango" to "strawberry","Menta" to "mint","Baunilha" to "cream").forEach{(name,skinId)->
+            skinRow.addView(action(name,false){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply();Toast.makeText(this,"Skin $name selecionada",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})
+        }
+        skinCard.addView(skinRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
+        page.addView(skinCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
         page.addView(text("DICAS RÁPIDAS",12f,Color.rgb(204,105,128),true),LinearLayout.LayoutParams(-1,-2).apply{leftMargin=dp(3);bottomMargin=dp(8)})
         page.addView(text("• Use ☰ Opções na janela para personalizar as cores.\n• O botão Compacto deixa só o gatinho visível.\n• O rastreamento depende das permissões e dos recursos oferecidos pelo Android.",14f,muted))
         setContentView(scroll)
@@ -86,6 +103,6 @@ class MainActivity : Activity() {
     private fun enableOverlayAndStart(){
         if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));Toast.makeText(this,"Permita Exibir sobre outros apps e toque novamente.",Toast.LENGTH_LONG).show();return}
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),100)
-        startForegroundService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bongo Cat ativado!",Toast.LENGTH_SHORT).show()
+        startForegroundService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bombi ativado!",Toast.LENGTH_SHORT).show()
     }
 }
