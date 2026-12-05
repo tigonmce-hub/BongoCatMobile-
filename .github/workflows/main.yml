@@ -50,7 +50,22 @@ jobs:
           set -euo pipefail
           echo "Projeto: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
-          gradle -p "$PROJECT_DIR" assembleDebug --stacktrace 2>&1 | tee build.log
+          cat > jvm17.init.gradle <<EOF
+          allprojects {
+              afterEvaluate {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = '17'
+                      targetCompatibility = '17'
+                  }
+                  tasks.configureEach { task ->
+                      if (task.hasProperty('kotlinOptions')) {
+                          task.kotlinOptions.jvmTarget = '17'
+                      }
+                  }
+              }
+          }
+          EOF
+          gradle -I jvm17.init.gradle -p "$PROJECT_DIR" assembleDebug --stacktrace 2>&1 | tee build.log
 
       - name: Publicar log
         if: always()
