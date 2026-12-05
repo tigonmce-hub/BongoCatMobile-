@@ -18,43 +18,30 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Extrair imagens dos ZIPs para inspeção
+      - name: Extrair projeto Bombi 2.7
+        shell: bash
         run: |
-          python3 - <<'PY'
-          import pathlib, zipfile
-          out = pathlib.Path("comparison-images")
-          out.mkdir(exist_ok=True)
-          suffixes = {".png", ".webp", ".jpg", ".jpeg"}
-          archives = sorted(pathlib.Path(".").glob("*.zip"))
-          copied = 0
-          for archive in archives:
-              try:
-                  with zipfile.ZipFile(archive) as z:
-                      for item in z.infolist():
-                          p = pathlib.PurePosixPath(item.filename)
-                          if item.is_dir() or p.suffix.lower() not in suffixes:
-                              continue
-                          # Keep only image files; discard unsafe path components.
-                          safe_parts = [part for part in p.parts if part not in ("", ".", "..")]
-                          if not safe_parts:
-                              continue
-                          target = out / archive.stem / pathlib.Path(*safe_parts)
-                          target.parent.mkdir(parents=True, exist_ok=True)
-                          target.write_bytes(z.read(item))
-                          copied += 1
-              except zipfile.BadZipFile:
-                  print(f"Arquivo ZIP inválido: {archive}")
-          print(f"Imagens extraídas: {copied}")
-          if copied == 0:
-              raise SystemExit("Nenhuma imagem encontrada nos ZIPs da raiz.")
-          PY
-
-      - name: Publicar imagens para inspeção
-        uses: actions/upload-artifact@v4
-        with:
-          name: Bombi-imagens-para-inspecao
-          path: comparison-images/
-          if-no-files-found: error
+          set -euo pipefail
+          ZIP="Bombi-2.7-projeto.zip"
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::Não encontrei $ZIP na raiz do repositório."
+            exit 1
+          fi
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          echo "Arquivos Gradle encontrados:"
+          find extracted \( -name settings.gradle.kts -o -name settings.gradle \)
+          PROJECT_DIR="$(find extracted -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR="$(find extracted -name settings.gradle -printf '%h\\n' | head -n 1)"
+          fi
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "::error::O ZIP não contém um projeto Gradle Android reconhecível."
+            find extracted -maxdepth 5 -type f | head -n 100
+            exit 1
+          fi
+          echo "Projeto selecionado: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Preparar Java
         uses: actions/setup-java@v4
@@ -67,53 +54,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Definir projeto extraído
+      - name: Verificar estrutura e compilar APK
+        shell: bash
         run: |
-          if [ -f source/settings.gradle.kts ]; then
-            echo "PROJECT_DIR=source" >> "$GITHUB_ENV"
-          else
-            mkdir project
-            ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
-            if [ -z "$ZIP" ]; then
-              echo "Projeto Gradle não encontrado!"
-              exit 1
-            fi
-            unzip -q "$ZIP" -d project
-            ROOT=$(find project -name settings.gradle.kts -printf '%h\\n' | head -n 1)
-            if [ -z "$ROOT" ]; then
-              echo "Projeto Gradle não encontrado!"
-              exit 1
-            fi
-            echo "PROJECT_DIR=$ROOT" >> "$GITHUB_ENV"
-          fi
+          set -euo pipefail
+          echo "Projeto: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/app/build.gradle.kts" -o -f "$PROJECT_DIR/app/build.gradle"
+          gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
-      - name: Corrigir compatibilidade Java e Kotlin
-        run: |
-          cat >> "$PROJECT_DIR/app/build.gradle.kts" <<'EOF'
-
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-
-          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          EOF
-
-      - name: Compilar APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
-
-      - name: Renomear APK
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$PROJECT_DIR/app/build/outputs/apk/debug/Bombi.apk"
-
-      - name: Disponibilizar APK
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK
-          path: source/app/build/outputs/apk/debug/Bombi.apk
+          name: Bombi-APK-2.7
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
