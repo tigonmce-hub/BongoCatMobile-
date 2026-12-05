@@ -1,4 +1,3 @@
-
 name: Gerar APK Bongo Cat
 
 on:
@@ -6,12 +5,15 @@ on:
   push:
     paths:
       - "*.zip"
+      - "source/**"
       - ".github/workflows/**"
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Baixar projeto
         uses: actions/checkout@v4
@@ -27,17 +29,25 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Extrair projeto
+      - name: Definir projeto extraído
         run: |
-          mkdir project
-          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
-          unzip -q "$ZIP" -d project
-          ROOT=$(find project -name settings.gradle.kts -printf '%h\n' | head -n 1)
-          if [ -z "$ROOT" ]; then
-            echo "Projeto Gradle não encontrado!"
-            exit 1
+          if [ -f source/settings.gradle.kts ]; then
+            echo "PROJECT_DIR=source" >> "$GITHUB_ENV"
+          else
+            mkdir project
+            ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+            if [ -z "$ZIP" ]; then
+              echo "Projeto Gradle não encontrado!"
+              exit 1
+            fi
+            unzip -q "$ZIP" -d project
+            ROOT=$(find project -name settings.gradle.kts -printf '%h\\n' | head -n 1)
+            if [ -z "$ROOT" ]; then
+              echo "Projeto Gradle não encontrado!"
+              exit 1
+            fi
+            echo "PROJECT_DIR=$ROOT" >> "$GITHUB_ENV"
           fi
-          echo "PROJECT_DIR=$ROOT" >> $GITHUB_ENV
 
       - name: Corrigir compatibilidade Java e Kotlin
         run: |
@@ -56,7 +66,7 @@ jobs:
               }
           }
           EOF
-          
+
       - name: Compilar APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
@@ -64,5 +74,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BongoCatMobile-APK
-          path: project/**/app/build/outputs/apk/debug/*.apk
-          
+          path: source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
