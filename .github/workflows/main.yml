@@ -50,30 +50,32 @@ jobs:
           set -euo pipefail
           echo "Projeto: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
-          cat > jvm17.init.gradle <<EOF
-          allprojects {
-              plugins.withId('com.android.application') {
-                  def androidExt = extensions.findByName('android')
+          cat > jvm17.init.gradle <<'EOF'
+          import org.gradle.api.JavaVersion
+          import org.gradle.api.tasks.compile.JavaCompile
+
+          allprojects { project ->
+              project.plugins.withId('com.android.application') {
+                  def androidExt = project.extensions.findByName('android')
                   if (androidExt != null) {
                       androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
                       androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
                   }
               }
-              plugins.withId('com.android.library') {
-                  def androidExt = extensions.findByName('android')
+              project.plugins.withId('com.android.library') {
+                  def androidExt = project.extensions.findByName('android')
                   if (androidExt != null) {
                       androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
                       androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
                   }
               }
-              tasks.configureEach {
-                  def taskName = name.toLowerCase()
-                  if (taskName.contains('kotlin') && hasProperty('kotlinOptions')) {
-                      kotlinOptions.jvmTarget = '17'
-                  }
-                  if (taskName.contains('java') && hasProperty('sourceCompatibility')) {
-                      sourceCompatibility = '17'
-                      targetCompatibility = '17'
+              project.tasks.withType(JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+              project.tasks.configureEach { task ->
+                  if (task.name.toLowerCase().contains('kotlin') && task.hasProperty('kotlinOptions')) {
+                      task.kotlinOptions.jvmTarget = '17'
                   }
               }
           }
