@@ -104,11 +104,11 @@ class CatOverlayView(context: Context) : View(context) {
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
         if(lastMouseX.isNaN()){lastMouseX=x;lastMouseY=y;return}
-        val dx=lastMouseX-x; val dy=y-lastMouseY
+        val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
         mouseLean=(mouseLean + dx*0.035f).coerceIn(-18f,18f)
-        val targetTurn=(dx*0.75f).coerceIn(-32f,32f)
+        val targetTurn=(-dx*0.75f).coerceIn(-32f,32f)
         mouseTurnAnimator?.cancel()
         mouseTurnAnimator=ValueAnimator.ofFloat(mouseTurn,targetTurn).apply {
             duration=95
