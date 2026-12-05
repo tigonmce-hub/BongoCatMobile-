@@ -96,7 +96,7 @@ class CatOverlayView(context: Context) : View(context) {
         pressedKey=keyCode
         val target=keyCenter(keyCode)
         val targetX=target.first
-        val targetY=target.second-12f
+        val targetY=target.second-3f
         val startX=rightReachX
         val startY=rightReachY
         keyAnimator?.cancel()
@@ -266,9 +266,11 @@ class CatOverlayView(context: Context) : View(context) {
         val endX=126f+leftReach*.65f+mouseOffsetX*.55f; val endY=255f+(mouseLean*.12f)+(mouseOffsetY*.6f)+(mouseProgress*7f)
         path(c,white){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f, endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f);close()}
         path(c,outline){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f,endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f)}
-        c.drawOval(RectF(endX-14f,endY-4f,endX+13f,endY+16f),softPink)
-        c.drawOval(RectF(endX-11f,endY-1f,endX+10f,endY+12f),pink)
-        c.drawCircle(endX-7f,endY-5f,3.2f,pink);c.drawCircle(endX,endY-7f,3.2f,pink);c.drawCircle(endX+7f,endY-5f,3.2f,pink)
+        // A pata apoiada no mouse também mantém o tamanho de uma mão, não de um dedo.
+        c.drawOval(RectF(endX-18f,endY-9f,endX+18f,endY+17f),softPink)
+        c.drawOval(RectF(endX-16f,endY-7f,endX+16f,endY+15f),white)
+        c.drawOval(RectF(endX-8f,endY+2f,endX+8f,endY+11f),pink)
+        c.drawCircle(endX-12f,endY-5f,4f,pink);c.drawCircle(endX-4f,endY-9f,4f,pink);c.drawCircle(endX+5f,endY-9f,4f,pink);c.drawCircle(endX+13f,endY-4f,4f,pink)
     }
     private fun drawRightArm(c:Canvas){
         val x=rightReachX
@@ -276,9 +278,14 @@ class CatOverlayView(context: Context) : View(context) {
         // Braço sai de trás da borda da mesa e alcança a tecla pressionada.
         path(c,white){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+10f,y-10f);cubicTo(x+18f,y-5f,x+16f,y+9f,x+5f,y+11f);cubicTo(x-7f,y+13f,x-13f,y+4f,x-9f,y-7f);cubicTo(430f,218f,438f,181f,454f,166f);close()}
         path(c,outline){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+10f,y-10f);cubicTo(x+18f,y-5f,x+16f,y+9f,x+5f,y+11f);cubicTo(x-7f,y+13f,x-13f,y+4f,x-9f,y-7f);cubicTo(430f,218f,438f,181f,454f,166f)}
-        c.drawOval(RectF(x-6f,y-3f,x+6f,y+7f),softPink)
-        c.drawOval(RectF(x-4f,y-2f,x+4f,y+5f),pink)
-        c.drawCircle(x-6f,y-7f,2.5f,pink);c.drawCircle(x,y-9f,2.5f,pink);c.drawCircle(x+6f,y-7f,2.5f,pink)
+        // Patinha larga: cobre a tecla pressionada e parte das teclas vizinhas,
+        // como no desenho de referência, em vez de parecer um dedo minúsculo.
+        val pawOutline=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;style=Paint.Style.STROKE;strokeWidth=4.2f;strokeCap=Paint.Cap.ROUND}
+        c.drawOval(RectF(x-18f,y-13f,x+18f,y+15f),white)
+        c.drawOval(RectF(x-18f,y-13f,x+18f,y+15f),pawOutline)
+        c.drawOval(RectF(x-8f,y+1f,x+8f,y+10f),softPink)
+        c.drawOval(RectF(x-7f,y+2f,x+7f,y+9f),pink)
+        c.drawCircle(x-12f,y-7f,4.1f,pink);c.drawCircle(x-4f,y-11f,4.2f,pink);c.drawCircle(x+5f,y-11f,4.2f,pink);c.drawCircle(x+13f,y-6f,4.0f,pink)
     }
     private fun drawBackground(c:Canvas) {
         val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
