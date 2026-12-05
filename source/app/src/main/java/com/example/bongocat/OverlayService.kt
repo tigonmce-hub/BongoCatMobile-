@@ -84,7 +84,7 @@ class OverlayService : Service() {
         }
         val n = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, id) else Notification.Builder(this)
         startForeground(7, n.setContentTitle("Bombi está ativo")
-            .setContentText("Seu mascote está acompanhando o teclado e os cliques do mouse.")
+            .setContentText("Seu mascote acompanha teclas físicas e eventos de clique acessíveis nos aplicativos.")
             .setSmallIcon(android.R.drawable.ic_menu_view).build())
     }
 
@@ -208,7 +208,7 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(backgrounds)
         settingsPanel.addView(label("MOVIMENTO DAS PATINHAS"))
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade para animar o teclado e reagir aos cliques e eventos de ponteiro disponibilizados pelo Android. O Bombi não intercepta o mouse globalmente, para não bloquear outros aplicativos."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques, cliques longos e eventos de foco/hover são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
