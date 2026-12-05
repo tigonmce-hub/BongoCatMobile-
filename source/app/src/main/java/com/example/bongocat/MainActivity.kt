@@ -68,12 +68,12 @@ class MainActivity : Activity() {
         page.addView(text("Seu setup ganhou\num companheiro. 🐾",31f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         page.addView(text("Um mascote flutuante que acompanha seu teclado e mouse.",15f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(18)})
         val hero=card().apply{
-            background=rounded(Color.rgb(31,24,43),26)
+            background=rounded(Color.WHITE,26)
             gravity=Gravity.CENTER
             val art=ImageView(this@MainActivity).apply{setImageResource(R.drawable.bombi_character);scaleType=ImageView.ScaleType.CENTER_CROP}
             addView(art,LinearLayout.LayoutParams(dp(210),dp(210)).apply{gravity=Gravity.CENTER})
-            addView(text("BOMBI • CAT COMPANION",14f,Color.rgb(255,190,218),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-            addView(text("Teclas individuais • RGB • skins • modo compacto",13f,Color.rgb(225,214,235)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
+            addView(text("BOMBI • CAT COMPANION",14f,Color.rgb(204,105,128),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+            addView(text("Teclas individuais • RGB • skins • modo compacto",13f,Color.rgb(119,107,112)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
         }
         page.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(16)})
         val startCard=card();startCard.addView(text("COMEÇAR",12f,Color.rgb(204,105,128),true));startCard.addView(text("Ative o mascote flutuante",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});startCard.addView(text("Ele aparece por cima dos seus aplicativos. Você pode mover, redimensionar e abrir as opções.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
