@@ -23,23 +23,13 @@ jobs:
         run: |
           set -euo pipefail
           ZIP="Bombi-2.7-projeto.zip"
-          if [ ! -f "$ZIP" ]; then
-            echo "::error::Não encontrei $ZIP na raiz do repositório."
-            exit 1
-          fi
+          test -f "$ZIP" || { echo "::error::ZIP não encontrado"; exit 1; }
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
-          echo "Arquivos Gradle encontrados:"
           find extracted \( -name settings.gradle.kts -o -name settings.gradle \)
           PROJECT_DIR="$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR="$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)"
-          fi
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "::error::O ZIP não contém um projeto Gradle Android reconhecível."
-            find extracted -maxdepth 5 -type f | head -n 100
-            exit 1
-          fi
+          if [ -z "$PROJECT_DIR" ]; then PROJECT_DIR="$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)"; fi
+          test -n "$PROJECT_DIR" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
           echo "Projeto selecionado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -54,16 +44,23 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Verificar estrutura e compilar APK
+      - name: Compilar APK
         shell: bash
         run: |
           set -euo pipefail
           echo "Projeto: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
-          test -f "$PROJECT_DIR/app/build.gradle.kts" -o -f "$PROJECT_DIR/app/build.gradle"
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace 2>&1 | tee build.log
 
-      - name: Publicar log de compilação\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: Bombi-build-log\n          path: build.log\n          if-no-files-found: warn\n\n      - name: Publicar APK
+      - name: Publicar log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-build-log
+          path: build.log
+          if-no-files-found: warn
+
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: Bombi-APK-2.7
