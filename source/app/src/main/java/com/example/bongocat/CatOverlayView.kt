@@ -28,6 +28,9 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseColor=Color.rgb(35,35,40)
     private var padColor=Color.rgb(150,150,153)
     private var mouseStyle=0
+    private var hatStyle=0
+    private var glassesStyle=0
+    private var backgroundStyle=0
     private var rgbEnabled=true
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
@@ -52,6 +55,9 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseColor(c:Int){mouseColor=c;invalidate()}
     fun setMousepadColor(c:Int){padColor=c;padPaint.color=c;invalidate()}
     fun setMouseStyle(style:Int){mouseStyle=style.coerceIn(0,2);invalidate()}
+    fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
+    fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
+    fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
         when(skin){
@@ -89,16 +95,20 @@ class CatOverlayView(context: Context) : View(context) {
         val target=keyCenter(keyCode)
         rightReachX=target.first; rightReachY=target.second-12f
         keyAnimator?.cancel()
-        keyAnimator=ValueAnimator.ofFloat(0f,1f,0.18f,1f,0f).apply {
-            duration=210; interpolator=OvershootInterpolator(1.15f)
+        keyProgress=1f
+        invalidate()
+        keyAnimator=ValueAnimator.ofFloat(1f,0f).apply {
+            duration=105
             addUpdateListener { keyProgress=it.animatedValue as Float; invalidate() }
             start()
         }
     }
     fun mouseClick() {
         mouseAnimator?.cancel()
-        mouseAnimator=ValueAnimator.ofFloat(0f,1f,0f).apply {
-            duration=145
+        mouseProgress=1f
+        invalidate()
+        mouseAnimator=ValueAnimator.ofFloat(1f,0f).apply {
+            duration=85
             addUpdateListener { mouseProgress=it.animatedValue as Float; invalidate() }
             start()
         }
@@ -109,16 +119,10 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        mouseOffsetX=(mouseOffsetX + dx*0.035f).coerceIn(-24f,24f)
-        mouseOffsetY=(mouseOffsetY + dy*0.035f).coerceIn(-13f,13f)
-        mouseLean=(mouseLean + dx*0.02f).coerceIn(-18f,18f)
-        val targetTurn=(-dx*0.75f).coerceIn(-32f,32f)
-        mouseTurnAnimator?.cancel()
-        mouseTurnAnimator=ValueAnimator.ofFloat(mouseTurn,targetTurn).apply {
-            duration=95
-            addUpdateListener { mouseTurn=it.animatedValue as Float; invalidate() }
-            start()
-        }
+        mouseOffsetX=(mouseOffsetX + dx*0.12f).coerceIn(-58f,58f)
+        mouseOffsetY=(mouseOffsetY + dy*0.12f).coerceIn(-30f,30f)
+        mouseLean=(mouseLean + dx*0.075f).coerceIn(-32f,32f)
+        mouseTurn=(-dx*1.15f).coerceIn(-38f,38f)
         invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -249,8 +253,27 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawOval(RectF(x-9f,y-2f,x+10f,y+14f),pink)
         c.drawCircle(x-12f,y-11f,4.5f,pink);c.drawCircle(x-2f,y-15f,4.5f,pink);c.drawCircle(x+9f,y-12f,4.5f,pink)
     }
+    private fun drawBackground(c:Canvas) {
+        val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
+        if(backgroundStyle!=0)c.drawRoundRect(RectF(4f,4f,636f,356f),26f,26f,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
+    }
+    private fun drawFaceAccessories(c:Canvas) {
+        if(glassesStyle>0){
+            val frame=when(glassesStyle){1->Color.BLACK;2->Color.rgb(225,85,120);else->Color.rgb(90,145,220)}
+            val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=frame;style=Paint.Style.STROKE;strokeWidth=5f}
+            val lens=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(35,130,190,230)}
+            c.drawRoundRect(RectF(226f,116f,287f,153f),13f,13f,lens);c.drawRoundRect(RectF(376f,132f,435f,169f),13f,13f,lens)
+            c.drawRoundRect(RectF(226f,116f,287f,153f),13f,13f,p);c.drawRoundRect(RectF(376f,132f,435f,169f),13f,13f,p);c.drawLine(287f,133f,376f,148f,p)
+        }
+        when(hatStyle){
+            1->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(235,90,120)};c.drawOval(RectF(270f,24f,430f,78f),p);c.drawRoundRect(RectF(300f,44f,405f,62f),9f,9f,p);c.drawCircle(350f,27f,10f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})}
+            2->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(55,60,82)};c.drawArc(RectF(270f,14f,430f,100f),180f,180f,true,p);c.drawRoundRect(RectF(270f,52f,432f,67f),8f,8f,p);c.drawCircle(350f,18f,7f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,210,90)})}
+            3->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(244,190,75)};c.drawOval(RectF(280f,20f,420f,75f),p);c.drawOval(RectF(325f,5f,375f,43f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,220,130)})}
+        }
+    }
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas);canvas.save();canvas.scale(width/640f,height/360f)
+        drawBackground(canvas)
         // Cabeça grande atrás da mesa, com orelhas assimétricas e rosto ampliado.
         path(canvas,white){moveTo(143f,185f);cubicTo(151f,117f,202f,66f,277f,49f);lineTo(306f,19f);cubicTo(316f,4f,330f,7f,338f,27f);lineTo(352f,55f);cubicTo(424f,63f,480f,88f,520f,129f);lineTo(548f,102f);cubicTo(562f,88f,572f,99f,568f,122f);lineTo(559f,179f);cubicTo(570f,199f,573f,216f,566f,230f);lineTo(143f,185f);close()}
         path(canvas,outline){moveTo(143f,185f);cubicTo(151f,117f,202f,66f,277f,49f);lineTo(306f,19f);cubicTo(316f,4f,330f,7f,338f,27f);lineTo(352f,55f);cubicTo(424f,63f,480f,88f,520f,129f);lineTo(548f,102f);cubicTo(562f,88f,572f,99f,568f,122f);lineTo(559f,179f);cubicTo(570f,199f,573f,216f,566f,230f)}
@@ -266,6 +289,7 @@ class CatOverlayView(context: Context) : View(context) {
         val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(215,215,221);strokeWidth=1.4f;strokeCap=Paint.Cap.ROUND}
         canvas.drawLine(178f,150f,169f,155f,fur);canvas.drawLine(181f,157f,171f,164f,fur)
         canvas.drawLine(500f,168f,510f,173f,fur);canvas.drawLine(498f,176f,508f,183f,fur)
+        drawFaceAccessories(canvas)
         // Mesa branca com borda frontal escura e sombra fina.
         polygon(canvas,desk,0f,166f,640f,278f,640f,360f,0f,360f)
         canvas.drawLine(0f,166f,640f,278f,Paint(outline).apply{strokeWidth=5.5f})
