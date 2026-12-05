@@ -170,7 +170,7 @@ class CatOverlayView(context: Context) : View(context) {
             row.forEach { key ->
                 val w = key.units/total
                 if (key.code == code) {
-                    val point = scaledKeyboardPoint(keyboardPoint(cursor+w/2f, v+0.085f))
+                    val point = keyboardPoint(cursor+w/2f, v+0.085f)
                     return point.x to point.y
                 }
                 cursor += w
@@ -184,13 +184,12 @@ class CatOverlayView(context: Context) : View(context) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> keyboardPoint(0.94f,0.12f)
             else -> keyboardPoint(0.52f,0.52f)
         }
-        val scaledFallback=scaledKeyboardPoint(fallback)
-        return scaledFallback.x to scaledFallback.y
+        return fallback.x to fallback.y
     }
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
     private fun polygon(c:Canvas,p:Paint,vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);var i=2;while(i<xy.size){q.lineTo(xy[i],xy[i+1]);i+=2};q.close();c.drawPath(q,p)}
     private fun drawMouse(c:Canvas){
-        c.save(); c.translate(mouseOffsetX,mouseOffsetY); c.rotate(55f+mouseLean*.22f+mouseTurn,130f,273f); c.scale(1.2f,1.2f,130f,282f)
+        c.save(); c.translate(mouseOffsetX,mouseOffsetY); c.rotate(55f+mouseLean*.22f+mouseTurn,130f,273f); c.scale(1.48f,1.48f,130f,282f)
         val fill=when(mouseStyle){1->Paint(mousePaint).apply{color=Color.rgb(239,239,243)};else->Paint(mousePaint).apply{color=mouseColor}}
         val r=if(mouseStyle==2)RectF(91f,238f,166f,326f) else RectF(96f,238f,160f,326f)
         c.drawRoundRect(RectF(r).apply{offset(0f,5f)},if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(100,0,0,0)})
@@ -208,14 +207,10 @@ class CatOverlayView(context: Context) : View(context) {
         c.restore()
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
-    private fun scaledKeyboardPoint(point:PointF):PointF {
-        val scale=0.86f
-        return PointF(480f+(point.x-480f)*scale,270f+(point.y-270f)*scale)
-    }
     private fun keyboardPoint(u:Float,v:Float):PointF {
-        // Bilinear projection: each key follows the same trapezoid perspective as the chassis.
-        val topX=322f+(590f-322f)*u; val topY=220f+(182f-220f)*u
-        val bottomX=350f+(635f-350f)*u; val bottomY=356f+(305f-356f)*u
+        // Teclado ampliado, com a perspectiva compartilhada pelas teclas e pela animação.
+        val topX=230f+(610f-230f)*u; val topY=220f+(184f-220f)*u
+        val bottomX=260f+(635f-260f)*u; val bottomY=360f+(306f-360f)*u
         return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
@@ -231,7 +226,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=base;style=Paint.Style.FILL})
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(105,255,255,255);style=Paint.Style.STROKE;strokeWidth=0.8f})
         val center=keyboardPoint(u+w/2f,v+h/2f)
-        val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)4.8f else 6.6f; color=if(active)Color.WHITE else Color.rgb(236,239,247) }
+        val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)5.6f else 8f; color=if(active)Color.WHITE else Color.rgb(236,239,247) }
         c.drawText(label,center.x,center.y+2.1f,legend)
         if(rgbEnabled){
             val glow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor((u*250f+v*90f)%360f);style=Paint.Style.STROKE;strokeWidth=0.65f}
@@ -239,11 +234,9 @@ class CatOverlayView(context: Context) : View(context) {
         }
     }
     private fun drawKeyboard(c:Canvas){
-        c.save()
-        c.scale(0.86f,0.86f,480f,270f)
-        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(320f,190f,390f,360f,Color.rgb(68,72,84),Color.rgb(19,21,28),Shader.TileMode.CLAMP)}
-        polygon(c,body,322f,220f,590f,182f,635f,305f,350f,356f)
-        val kbPath=Path().apply{moveTo(322f,220f);lineTo(590f,182f);lineTo(635f,305f);lineTo(350f,356f);close()}
+        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(230f,190f,390f,360f,Color.rgb(68,72,84),Color.rgb(19,21,28),Shader.TileMode.CLAMP)}
+        polygon(c,body,230f,220f,610f,184f,635f,306f,260f,360f)
+        val kbPath=Path().apply{moveTo(230f,220f);lineTo(610f,184f);lineTo(635f,306f);lineTo(260f,360f);close()}
         drawTexture(c,"keyboard",kbPath)
         c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=7f;color=Color.rgb(10,11,15)})
         c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.4f;color=Color.rgb(119,125,141)})
@@ -267,8 +260,7 @@ class CatOverlayView(context: Context) : View(context) {
         // Indicadores laterais, parafuso e cabo USB-C do teclado.
         c.drawCircle(342f,224f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
         c.drawCircle(613f,292f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
-        if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(360f,348f,622f,301f,strip)}
-        c.restore()
+        if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(270f,352f,622f,302f,strip)}
     }
     private fun drawLeftArm(c:Canvas){
         val endX=126f+leftReach*.65f+mouseOffsetX*.55f; val endY=255f+(mouseLean*.12f)+(mouseOffsetY*.6f)+(mouseProgress*7f)
@@ -282,11 +274,11 @@ class CatOverlayView(context: Context) : View(context) {
         val x=rightReachX
         val y=rightReachY
         // Braço sai de trás da borda da mesa e alcança a tecla pressionada.
-        path(c,white){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+20f,y-22f);cubicTo(x+36f,y-8f,x+28f,y+18f,x+8f,y+20f);cubicTo(x-15f,y+20f,x-25f,y+2f,x-17f,y-15f);cubicTo(430f,218f,438f,181f,454f,166f);close()}
-        path(c,outline){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+20f,y-22f);cubicTo(x+36f,y-8f,x+28f,y+18f,x+8f,y+20f);cubicTo(x-15f,y+20f,x-25f,y+2f,x-17f,y-15f);cubicTo(430f,218f,438f,181f,454f,166f)}
-        c.drawOval(RectF(x-12f,y-5f,x+13f,y+17f),softPink)
-        c.drawOval(RectF(x-9f,y-2f,x+10f,y+14f),pink)
-        c.drawCircle(x-12f,y-11f,4.5f,pink);c.drawCircle(x-2f,y-15f,4.5f,pink);c.drawCircle(x+9f,y-12f,4.5f,pink)
+        path(c,white){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+10f,y-10f);cubicTo(x+18f,y-5f,x+16f,y+9f,x+5f,y+11f);cubicTo(x-7f,y+13f,x-13f,y+4f,x-9f,y-7f);cubicTo(430f,218f,438f,181f,454f,166f);close()}
+        path(c,outline){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+10f,y-10f);cubicTo(x+18f,y-5f,x+16f,y+9f,x+5f,y+11f);cubicTo(x-7f,y+13f,x-13f,y+4f,x-9f,y-7f);cubicTo(430f,218f,438f,181f,454f,166f)}
+        c.drawOval(RectF(x-6f,y-3f,x+6f,y+7f),softPink)
+        c.drawOval(RectF(x-4f,y-2f,x+4f,y+5f),pink)
+        c.drawCircle(x-6f,y-7f,2.5f,pink);c.drawCircle(x,y-9f,2.5f,pink);c.drawCircle(x+6f,y-7f,2.5f,pink)
     }
     private fun drawBackground(c:Canvas) {
         val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
