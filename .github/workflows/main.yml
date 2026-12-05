@@ -31,9 +31,9 @@ jobs:
           unzip -q "$ZIP" -d extracted
           echo "Arquivos Gradle encontrados:"
           find extracted \( -name settings.gradle.kts -o -name settings.gradle \)
-          PROJECT_DIR="$(find extracted -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
+          PROJECT_DIR="$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)"
           if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR="$(find extracted -name settings.gradle -printf '%h\\n' | head -n 1)"
+            PROJECT_DIR="$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)"
           fi
           if [ -z "$PROJECT_DIR" ]; then
             echo "::error::O ZIP não contém um projeto Gradle Android reconhecível."
