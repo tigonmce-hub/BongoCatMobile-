@@ -233,7 +233,7 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; alpha = 0.79f }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; this.alpha = 0.79f }
         wm.addView(container, params)
         wm.addView(cat!!, catParams)
         syncCatWindow()
