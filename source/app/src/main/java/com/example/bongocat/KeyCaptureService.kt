@@ -30,7 +30,8 @@ class KeyCaptureService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
             AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
-            AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+            AccessibilityEvent.TYPE_VIEW_CLICKED,
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
                 val bounds = Rect()
                 val source = event.source
                 try {
@@ -46,7 +47,8 @@ class KeyCaptureService : AccessibilityService() {
                             .putExtra(EXTRA_MOUSE_Y, bounds.exactCenterY())
                     )
                 }
-                if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
+                    event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
                     sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
                 }
             }
