@@ -6,7 +6,9 @@ import android.net.Uri
 import android.view.KeyEvent
 import android.view.View
 import android.animation.ValueAnimator
-import android.view.animation.OvershootInterpolator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.view.animation.AccelerateDecelerateInterpolator
 import kotlin.math.abs
 
 /** Mascote vetorial em camadas: cabeça atrás da mesa e braços/patas por cima dos periféricos. */
@@ -93,13 +95,38 @@ class CatOverlayView(context: Context) : View(context) {
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) {
         pressedKey=keyCode
         val target=keyCenter(keyCode)
-        rightReachX=target.first; rightReachY=target.second-12f
+        val targetX=target.first
+        val targetY=target.second-12f
+        val startX=rightReachX
+        val startY=rightReachY
         keyAnimator?.cancel()
-        keyProgress=1f
-        invalidate()
-        keyAnimator=ValueAnimator.ofFloat(1f,0f).apply {
-            duration=105
-            addUpdateListener { keyProgress=it.animatedValue as Float; invalidate() }
+        keyProgress=0f
+        keyAnimator=ValueAnimator.ofFloat(0f,1f,0f).apply {
+            duration=280
+            interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { animator ->
+                val p=animator.animatedValue as Float
+                val returning=animator.currentPlayTime >= animator.duration/2
+                val t=if(returning) (1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
+                if(returning) {
+                    rightReachX=targetX+(470f-targetX)*t
+                    rightReachY=targetY+(215f-targetY)*t
+                } else {
+                    rightReachX=startX+(targetX-startX)*t
+                    rightReachY=startY+(targetY-startY)*t
+                }
+                keyProgress=p
+                invalidate()
+            }
+            addListener(object:AnimatorListenerAdapter(){
+                override fun onAnimationEnd(animation:Animator) {
+                    rightReachX=470f
+                    rightReachY=215f
+                    keyProgress=0f
+                    pressedKey=-1
+                    invalidate()
+                }
+            })
             start()
         }
     }
@@ -122,7 +149,7 @@ class CatOverlayView(context: Context) : View(context) {
         mouseOffsetX=(mouseOffsetX + dx*0.12f).coerceIn(-58f,58f)
         mouseOffsetY=(mouseOffsetY + dy*0.12f).coerceIn(-30f,30f)
         mouseLean=(mouseLean + dx*0.075f).coerceIn(-32f,32f)
-        mouseTurn=(-dx*1.15f).coerceIn(-38f,38f)
+        mouseTurn=(dx*0.25f).coerceIn(-8f,8f)
         invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -143,7 +170,7 @@ class CatOverlayView(context: Context) : View(context) {
             row.forEach { key ->
                 val w = key.units/total
                 if (key.code == code) {
-                    val point = keyboardPoint(cursor+w/2f, v+0.085f)
+                    val point = scaledKeyboardPoint(keyboardPoint(cursor+w/2f, v+0.085f))
                     return point.x to point.y
                 }
                 cursor += w
@@ -157,12 +184,13 @@ class CatOverlayView(context: Context) : View(context) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> keyboardPoint(0.94f,0.12f)
             else -> keyboardPoint(0.52f,0.52f)
         }
-        return fallback.x to fallback.y
+        val scaledFallback=scaledKeyboardPoint(fallback)
+        return scaledFallback.x to scaledFallback.y
     }
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
     private fun polygon(c:Canvas,p:Paint,vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);var i=2;while(i<xy.size){q.lineTo(xy[i],xy[i+1]);i+=2};q.close();c.drawPath(q,p)}
     private fun drawMouse(c:Canvas){
-        c.save(); c.translate(mouseOffsetX,mouseOffsetY); c.rotate(-22f+mouseLean*.22f+mouseTurn,130f,273f)
+        c.save(); c.translate(mouseOffsetX,mouseOffsetY); c.rotate(55f+mouseLean*.22f+mouseTurn,130f,273f); c.scale(1.2f,1.2f,130f,282f)
         val fill=when(mouseStyle){1->Paint(mousePaint).apply{color=Color.rgb(239,239,243)};else->Paint(mousePaint).apply{color=mouseColor}}
         val r=if(mouseStyle==2)RectF(91f,238f,166f,326f) else RectF(96f,238f,160f,326f)
         c.drawRoundRect(RectF(r).apply{offset(0f,5f)},if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(100,0,0,0)})
@@ -180,6 +208,10 @@ class CatOverlayView(context: Context) : View(context) {
         c.restore()
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
+    private fun scaledKeyboardPoint(point:PointF):PointF {
+        val scale=0.86f
+        return PointF(480f+(point.x-480f)*scale,270f+(point.y-270f)*scale)
+    }
     private fun keyboardPoint(u:Float,v:Float):PointF {
         // Bilinear projection: each key follows the same trapezoid perspective as the chassis.
         val topX=322f+(590f-322f)*u; val topY=220f+(182f-220f)*u
@@ -207,6 +239,8 @@ class CatOverlayView(context: Context) : View(context) {
         }
     }
     private fun drawKeyboard(c:Canvas){
+        c.save()
+        c.scale(0.86f,0.86f,480f,270f)
         val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(320f,190f,390f,360f,Color.rgb(68,72,84),Color.rgb(19,21,28),Shader.TileMode.CLAMP)}
         polygon(c,body,322f,220f,590f,182f,635f,305f,350f,356f)
         val kbPath=Path().apply{moveTo(322f,220f);lineTo(590f,182f);lineTo(635f,305f);lineTo(350f,356f);close()}
@@ -234,6 +268,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawCircle(342f,224f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
         c.drawCircle(613f,292f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
         if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(360f,348f,622f,301f,strip)}
+        c.restore()
     }
     private fun drawLeftArm(c:Canvas){
         val endX=126f+leftReach*.65f+mouseOffsetX*.55f; val endY=255f+(mouseLean*.12f)+(mouseOffsetY*.6f)+(mouseProgress*7f)
@@ -244,8 +279,8 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawCircle(endX-7f,endY-5f,3.2f,pink);c.drawCircle(endX,endY-7f,3.2f,pink);c.drawCircle(endX+7f,endY-5f,3.2f,pink)
     }
     private fun drawRightArm(c:Canvas){
-        val x=470f+(rightReachX-470f)*keyProgress*.9f
-        val y=215f+(rightReachY-215f)*keyProgress*.9f
+        val x=rightReachX
+        val y=rightReachY
         // Braço sai de trás da borda da mesa e alcança a tecla pressionada.
         path(c,white){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+20f,y-22f);cubicTo(x+36f,y-8f,x+28f,y+18f,x+8f,y+20f);cubicTo(x-15f,y+20f,x-25f,y+2f,x-17f,y-15f);cubicTo(430f,218f,438f,181f,454f,166f);close()}
         path(c,outline){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+20f,y-22f);cubicTo(x+36f,y-8f,x+28f,y+18f,x+8f,y+20f);cubicTo(x-15f,y+20f,x-25f,y+2f,x-17f,y-15f);cubicTo(430f,218f,438f,181f,454f,166f)}
