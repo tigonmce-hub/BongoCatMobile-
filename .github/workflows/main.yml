@@ -61,9 +61,9 @@ jobs:
           echo "Projeto: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
           test -f "$PROJECT_DIR/app/build.gradle.kts" -o -f "$PROJECT_DIR/app/build.gradle"
-          gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
+          gradle -p "$PROJECT_DIR" assembleDebug --stacktrace 2>&1 | tee build.log
 
-      - name: Publicar APK
+      - name: Publicar log de compilação\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: Bombi-build-log\n          path: build.log\n          if-no-files-found: warn\n\n      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: Bombi-APK-2.7
