@@ -139,7 +139,7 @@ class CatOverlayView(context: Context) : View(context) {
         rows.forEachIndexed { rowIndex, row ->
             val total = row.sumOf { it.units.toDouble() }.toFloat()
             var cursor = 0f
-            val v = (rows.lastIndex-rowIndex)*0.195f+0.035f
+            val v = rowIndex*0.195f+0.035f
             row.forEach { key ->
                 val w = key.units/total
                 if (key.code == code) {
@@ -227,7 +227,7 @@ class CatOverlayView(context: Context) : View(context) {
         }
         rows.forEachIndexed{rowIndex,row->
             val total=row.sumOf{it.units.toDouble()}.toFloat();var cursor=0f
-            val v=(rows.lastIndex-rowIndex)*0.195f+0.035f;val h=0.17f
+            val v=rowIndex*0.195f+0.035f;val h=0.17f
             row.forEach{key->val w=key.units/total;drawCap(c,cursor,v,w,h,key.label,key.code);cursor+=w}
         }
         // Indicadores laterais, parafuso e cabo USB-C do teclado.
