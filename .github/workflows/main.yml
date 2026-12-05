@@ -70,9 +70,12 @@ jobs:
       - name: Compilar APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
+      - name: Renomear APK
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$PROJECT_DIR/app/build/outputs/apk/debug/Bombi.apk"
+
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
-          name: BongoCatMobile-APK
-          path: source/app/build/outputs/apk/debug/*.apk
+          name: Bombi-APK
+          path: source/app/build/outputs/apk/debug/Bombi.apk
           if-no-files-found: error
