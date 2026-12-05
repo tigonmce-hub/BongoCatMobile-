@@ -22,8 +22,8 @@ class CatOverlayView(context: Context) : View(context) {
     private val deskShade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(225,225,229) }
     private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(150,150,153) }
     private val mousePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(35,35,39) }
-    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(45,45,51) }
-    private val keyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(93,93,103); style=Paint.Style.STROKE; strokeWidth=1f }
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(238,238,240) }
+    private val keyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(115,115,120); style=Paint.Style.STROKE; strokeWidth=1f }
     private val keyLegend = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(225,225,232); textSize=9f; textAlign=Paint.Align.CENTER; typeface=Typeface.create("sans-serif",Typeface.BOLD) }
     private val rgb = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth=6f; strokeCap=Paint.Cap.ROUND }
     // Paleta padrão clara do desenho original.
@@ -192,34 +192,34 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawMouse(c:Canvas){
         c.save()
         c.translate(mouseOffsetX*0.35f,mouseOffsetY*0.25f)
-        c.rotate(-18f+mouseLean*.12f+mouseTurn,125f,235f)
-        val body=RectF(92f,210f,158f,260f)
+        c.rotate(-18f+mouseLean*.12f+mouseTurn,136f,244f)
+        val body=RectF(82f,207f,190f,282f)
         c.drawOval(RectF(body).apply{offset(0f,4f)},Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(65,0,0,0)})
         val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(mouseStyle==1)Color.rgb(238,238,241) else mouseColor}
         c.drawOval(body,fill)
         val mp=Path().apply{addOval(body,Path.Direction.CW)}
         drawTexture(c,"mouse",mp)
         c.drawOval(body,outline)
-        c.drawLine(125f,211f,125f,228f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
-        c.drawRoundRect(RectF(120f,216f,130f,226f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
-        if(mouseProgress>0f)c.drawOval(RectF(114f,227f,136f,243f),softPink)
+        c.drawLine(136f,208f,136f,234f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
+        c.drawRoundRect(RectF(130f,218f,142f,234f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
+        if(mouseProgress>0f)c.drawOval(RectF(119f,239f,153f,265f),softPink)
         c.restore()
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
     private fun keyboardPoint(u:Float,v:Float):PointF {
         // Teclado ampliado, com a perspectiva compartilhada pelas teclas e pela animação.
         // Perspectiva diagonal do teclado do desenho original.
-        val topX=230f+(510f-230f)*u; val topY=210f+(245f-210f)*u
-        val bottomX=110f+(485f-110f)*u; val bottomY=300f+(354f-300f)*u
+        val topX=235f+(535f-235f)*u; val topY=212f+(242f-212f)*u
+        val bottomX=215f+(520f-215f)*u; val bottomY=300f+(354f-300f)*u
         return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
         val insetU=0.012f; val insetV=0.018f
         val a=keyboardPoint(u+insetU,v+insetV); val b=keyboardPoint(u+w-insetU,v+insetV)
         val d=keyboardPoint(u+insetU,v+h-insetV); val e=keyboardPoint(u+w-insetU,v+h-insetV)
-        val down=2.1f
+        val down=1.2f
         val side=Path().apply{moveTo(d.x,d.y);lineTo(e.x,e.y);lineTo(e.x+0.3f,e.y+down);lineTo(d.x+0.3f,d.y+down);close()}
-        c.drawPath(side,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(12,13,17)})
+        c.drawPath(side,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(110,110,115)})
         val face=Path().apply{moveTo(a.x,a.y);lineTo(b.x,b.y);lineTo(e.x,e.y);lineTo(d.x,d.y);close()}
         val active=code==pressedKey && keyProgress>.05f
         val base=if(active)Color.rgb(167,111,180) else keyboardColor
@@ -234,11 +234,11 @@ class CatOverlayView(context: Context) : View(context) {
         }
     }
     private fun drawKeyboard(c:Canvas){
-        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(230f,210f,360f,354f,Color.rgb(248,248,249),Color.rgb(190,190,194),Shader.TileMode.CLAMP)}
-        polygon(c,body,230f,210f,510f,245f,485f,354f,110f,300f)
-        val kbPath=Path().apply{moveTo(230f,210f);lineTo(510f,245f);lineTo(485f,354f);lineTo(110f,300f);close()}
+        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(235f,212f,380f,354f,Color.rgb(248,248,249),Color.rgb(190,190,194),Shader.TileMode.CLAMP)}
+        polygon(c,body,235f,212f,535f,242f,520f,354f,215f,300f)
+        val kbPath=Path().apply{moveTo(235f,212f);lineTo(535f,242f);lineTo(520f,354f);lineTo(215f,300f);close()}
         drawTexture(c,"keyboard",kbPath)
-        c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=7f;color=Color.rgb(10,11,15)})
+        c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=7f;color=Color.rgb(55,55,60)})
         c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.4f;color=Color.rgb(119,125,141)})
         // Layout compacto de 61 teclas inspirado no Redragon Fizz K617: 14/14/13/12/8.
         val rows=listOf(
@@ -309,12 +309,9 @@ class CatOverlayView(context: Context) : View(context) {
         super.onDraw(canvas);canvas.save();canvas.scale(width/640f,height/360f)
         drawBackground(canvas)
         // Silhueta simétrica do gato: cabeça arredondada e duas orelhas pontudas.
-        path(canvas,white){moveTo(130f,190f);cubicTo(122f,145f,151f,91f,213f,62f);cubicTo(240f,48f,265f,43f,278f,39f);lineTo(292f,15f);cubicTo(300f,2f,309f,20f,320f,48f);cubicTo(365f,55f,411f,78f,444f,105f);lineTo(472f,57f);cubicTo(487f,48f,491f,73f,488f,108f);cubicTo(486f,143f,477f,169f,492f,198f);cubicTo(481f,232f,433f,250f,315f,250f);cubicTo(205f,250f,144f,232f,130f,190f);close()}
-        path(canvas,outline){moveTo(130f,190f);cubicTo(122f,145f,151f,91f,213f,62f);cubicTo(240f,48f,265f,43f,278f,39f);lineTo(292f,15f);cubicTo(300f,2f,309f,20f,320f,48f);cubicTo(365f,55f,411f,78f,444f,105f);lineTo(472f,57f);cubicTo(487f,48f,491f,73f,488f,108f);cubicTo(486f,143f,477f,169f,492f,198f);cubicTo(481f,232f,433f,250f,315f,250f);cubicTo(205f,250f,144f,232f,130f,190f)}
-        // Interior das duas orelhas, em posições espelhadas.
-        val earPink=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}
-        path(canvas,earPink){moveTo(214f,91f);lineTo(230f,43f);cubicTo(235f,35f,242f,39f,250f,53f);lineTo(267f,79f);cubicTo(248f,80f,230f,84f,214f,91f);close()}
-        path(canvas,earPink){moveTo(373f,79f);lineTo(390f,53f);cubicTo(398f,39f,405f,35f,410f,43f);lineTo(426f,91f);cubicTo(410f,84f,392f,80f,373f,79f);close()}
+        path(canvas,white){moveTo(130f,190f);cubicTo(122f,145f,151f,91f,213f,62f);cubicTo(238f,51f,266f,43f,278f,39f);lineTo(292f,15f);cubicTo(300f,2f,309f,20f,320f,48f);cubicTo(365f,55f,411f,78f,444f,105f);cubicTo(474f,133f,488f,166f,492f,198f);cubicTo(481f,232f,433f,250f,315f,250f);cubicTo(205f,250f,144f,232f,130f,190f);close()}
+        path(canvas,outline){moveTo(130f,190f);cubicTo(122f,145f,151f,91f,213f,62f);cubicTo(238f,51f,266f,43f,278f,39f);lineTo(292f,15f);cubicTo(300f,2f,309f,20f,320f,48f);cubicTo(365f,55f,411f,78f,444f,105f);cubicTo(474f,133f,488f,166f,492f,198f);cubicTo(481f,232f,433f,250f,315f,250f);cubicTo(205f,250f,144f,232f,130f,190f)}
+        // Silhueta simples do original: sem orelhas triangulares extras.
         // Rosto simples e equilibrado, com olhos e focinho centralizados.
         canvas.drawCircle(242f,132f,9f,black);canvas.drawCircle(360f,145f,9f,black)
         path(canvas,outline){moveTo(292f,145f);cubicTo(301f,160f,312f,161f,320f,148f);cubicTo(328f,161f,339f,160f,348f,145f)}
