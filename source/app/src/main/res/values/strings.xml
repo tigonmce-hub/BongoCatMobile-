@@ -1,3 +1,4 @@
 <resources>
+    <string name="app_name">Bombi</string>
     <string name="accessibility_description">Observa teclas físicas para animar a pata até a tecla pressionada e, no Android 14 ou superior, solicita eventos de movimento e clique do mouse. As teclas não são consumidas. O serviço não lê texto digitado nem conteúdo da tela.</string>
 </resources>
