@@ -1,0 +1,91 @@
+package com.example.bongocat
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+class MainActivity : Activity() {
+    private var pendingTextureKind="keyboard"
+    companion object {
+        const val ACTION_TEXTURE_CHANGED="com.example.bongocat.TEXTURE_CHANGED"
+        const val EXTRA_TEXTURE_KIND="texture_kind"
+        private const val PICK_TEXTURE=401
+    }
+    private fun chooseTexture(kind:String) {
+        pendingTextureKind=kind
+        val pick=Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE); type="image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(pick,PICK_TEXTURE)
+    }
+    @Deprecated("Legacy activity result is retained for Android 8+")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==PICK_TEXTURE && resultCode==RESULT_OK) {
+            val uri=data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_:Exception) {}
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("texture_$pendingTextureKind",uri.toString()).apply()
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).setData(uri).putExtra(EXTRA_TEXTURE_KIND,pendingTextureKind))
+            Toast.makeText(this,"Imagem aplicada: $pendingTextureKind",Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
+    private val ink=Color.rgb(49,43,46)
+    private val muted=Color.rgb(119,107,112)
+    private val blush=Color.rgb(255,239,242)
+    private fun rounded(color:Int,radius:Int=20):GradientDrawable=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
+    private fun text(value:String,size:Float,color:Int=ink,bold:Boolean=false)=TextView(this).apply{ text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.create("sans-serif",Typeface.BOLD) }
+    private fun card():LinearLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(17),dp(18),dp(17));background=rounded(Color.WHITE,22);elevation=dp(2).toFloat()}
+    private fun action(label:String,primary:Boolean=false,onClick:()->Unit):Button=Button(this).apply{
+        text=label;textSize=14f;isAllCaps=false;setTextColor(if(primary)Color.WHITE else ink);background=rounded(if(primary)Color.rgb(225,112,137) else blush,16);setPadding(dp(12),dp(8),dp(12),dp(8));setOnClickListener{onClick()}
+    }
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+        window.statusBarColor=Color.rgb(255,247,248);window.navigationBarColor=Color.rgb(255,247,248);window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val page=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(26));setBackgroundColor(Color.rgb(255,247,248))}
+        val scroll=ScrollView(this).apply{isFillViewport=true;addView(page)}
+        page.addView(text("BONGO CAT  •  MOBILE",12f,Color.rgb(204,105,128),true))
+        page.addView(text("Seu gatinho,\nsua mesa. 🐾",31f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        page.addView(text("Um mascote flutuante que acompanha seu teclado e mouse.",15f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(18)})
+        val hero=card().apply{background=rounded(blush,24);addView(text("🐱",58f,ink),LinearLayout.LayoutParams(-1,-2).apply{gravity=Gravity.CENTER});addView(text("BONGO CAT MOBILE 1.9",13f,Color.rgb(190,91,117),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});addView(text("Teclas individuais • RGB animado • texturas personalizadas",13f,muted).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})}
+        page.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(16)})
+        val startCard=card();startCard.addView(text("COMEÇAR",12f,Color.rgb(204,105,128),true));startCard.addView(text("Ative o mascote flutuante",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});startCard.addView(text("Ele aparece por cima dos seus aplicativos. Você pode mover, redimensionar e abrir as opções.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
+        startCard.addView(action("Ativar Bongo Cat flutuante",true){enableOverlayAndStart()},LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(14)})
+        startCard.addView(action("Fechar janela flutuante"){stopService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bongo Cat fechado",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
+        page.addView(startCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
+        val inputCard=card();inputCard.addView(text("RASTREAMENTO",12f,Color.rgb(204,105,128),true));inputCard.addView(text("Faça as patinhas reagirem",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(text("Ative o serviço de acessibilidade para receber eventos de teclas físicas e, em versões compatíveis do Android, movimentos do mouse.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(action("Configurar teclado e mouse",false){startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
+        page.addView(inputCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
+        val customCard=card()
+        customCard.addView(text("PERSONALIZAR COM SUAS FOTOS",12f,Color.rgb(204,105,128),true))
+        customCard.addView(text("Use uma imagem da galeria como textura do teclado, mouse ou mousepad. A imagem fica salva para as próximas vezes.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
+        customCard.addView(action("Escolher foto do teclado",false){chooseTexture("keyboard")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(10)})
+        customCard.addView(action("Escolher foto do mouse",false){chooseTexture("mouse")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(7)})
+        customCard.addView(action("Escolher foto do mousepad",false){chooseTexture("mousepad")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(7)})
+        page.addView(customCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
+        page.addView(text("DICAS RÁPIDAS",12f,Color.rgb(204,105,128),true),LinearLayout.LayoutParams(-1,-2).apply{leftMargin=dp(3);bottomMargin=dp(8)})
+        page.addView(text("• Use ☰ Opções na janela para personalizar as cores.\n• O botão Compacto deixa só o gatinho visível.\n• O rastreamento depende das permissões e dos recursos oferecidos pelo Android.",14f,muted))
+        setContentView(scroll)
+    }
+    private fun enableOverlayAndStart(){
+        if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));Toast.makeText(this,"Permita Exibir sobre outros apps e toque novamente.",Toast.LENGTH_LONG).show();return}
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),100)
+        startForegroundService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bongo Cat ativado!",Toast.LENGTH_SHORT).show()
+    }
+}
