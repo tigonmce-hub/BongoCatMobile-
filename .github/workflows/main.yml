@@ -52,16 +52,26 @@ jobs:
           ls -la "$PROJECT_DIR"
           cat > jvm17.init.gradle <<EOF
           allprojects {
-              afterEvaluate {
-                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                      sourceCompatibility = '17'
-                      targetCompatibility = '17'
+              plugins.withId('com.android.application') {
+                  def androidExt = extensions.findByName('android')
+                  if (androidExt != null) {
+                      androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                      androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
                   }
-                  tasks.configureEach { task ->
-                      if (task.hasProperty('kotlinOptions')) {
-                          task.kotlinOptions.jvmTarget = '17'
-                      }
+              }
+              plugins.withId('com.android.library') {
+                  def androidExt = extensions.findByName('android')
+                  if (androidExt != null) {
+                      androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                      androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
                   }
+              }
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions.jvmTarget = '17'
+              }
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
               }
           }
           EOF
