@@ -49,7 +49,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var lastMouseY = Float.NaN
     private var leftReach = 0f
     private var rightReachX = 470f
-    private var rightReachY = 235f
+    private var rightReachY = 215f
     private var keyAnimator: ValueAnimator? = null
     private var mouseAnimator: ValueAnimator? = null
 
