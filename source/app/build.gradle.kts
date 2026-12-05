@@ -5,6 +5,10 @@ plugins {
 android {
     namespace = "com.example.bongocat"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     defaultConfig {
         applicationId = "com.example.bongocat"
         minSdk = 26
