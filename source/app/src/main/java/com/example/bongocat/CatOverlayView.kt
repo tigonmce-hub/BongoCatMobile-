@@ -51,6 +51,16 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMousepadColor(c:Int){padColor=c;padPaint.color=c;invalidate()}
     fun setMouseStyle(style:Int){mouseStyle=style.coerceIn(0,2);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
+    fun setSkin(skin:String){
+        when(skin){
+            "midnight" -> { white.color=Color.rgb(65,68,83); pink.color=Color.rgb(125,139,255); softPink.color=Color.rgb(180,190,255) }
+            "strawberry" -> { white.color=Color.rgb(255,224,231); pink.color=Color.rgb(239,92,132); softPink.color=Color.rgb(255,190,207) }
+            "cream" -> { white.color=Color.rgb(247,225,185); pink.color=Color.rgb(214,145,105); softPink.color=Color.rgb(250,211,172) }
+            "mint" -> { white.color=Color.rgb(218,249,235); pink.color=Color.rgb(92,185,151); softPink.color=Color.rgb(174,232,205) }
+            else -> { white.color=Color.WHITE; pink.color=Color.rgb(244,137,157); softPink.color=Color.rgb(255,218,226) }
+        }
+        invalidate()
+    }
     fun setTexture(kind:String,uri:Uri?){
         textures.remove(kind)?.recycle()
         if(uri!=null) try {
