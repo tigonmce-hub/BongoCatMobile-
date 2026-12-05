@@ -26,14 +26,15 @@ class CatOverlayView(context: Context) : View(context) {
     private val keyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(93,93,103); style=Paint.Style.STROKE; strokeWidth=1f }
     private val keyLegend = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(225,225,232); textSize=9f; textAlign=Paint.Align.CENTER; typeface=Typeface.create("sans-serif",Typeface.BOLD) }
     private val rgb = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth=6f; strokeCap=Paint.Cap.ROUND }
-    private var keyboardColor=Color.rgb(35,35,40)
-    private var mouseColor=Color.rgb(35,35,40)
-    private var padColor=Color.rgb(150,150,153)
+    // Paleta padrão clara do desenho original.
+    private var keyboardColor=Color.rgb(225,225,228)
+    private var mouseColor=Color.rgb(205,205,208)
+    private var padColor=Color.rgb(155,155,158)
     private var mouseStyle=0
     private var hatStyle=0
     private var glassesStyle=0
     private var backgroundStyle=0
-    private var rgbEnabled=true
+    private var rgbEnabled=false
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
     private var rgbAnimator:ValueAnimator?=null
@@ -189,28 +190,27 @@ class CatOverlayView(context: Context) : View(context) {
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
     private fun polygon(c:Canvas,p:Paint,vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);var i=2;while(i<xy.size){q.lineTo(xy[i],xy[i+1]);i+=2};q.close();c.drawPath(q,p)}
     private fun drawMouse(c:Canvas){
-        c.save(); c.translate(mouseOffsetX,mouseOffsetY); c.rotate(55f+mouseLean*.22f+mouseTurn,130f,273f); c.scale(1.48f,1.48f,130f,282f)
-        val fill=when(mouseStyle){1->Paint(mousePaint).apply{color=Color.rgb(239,239,243)};else->Paint(mousePaint).apply{color=mouseColor}}
-        val r=if(mouseStyle==2)RectF(91f,238f,166f,326f) else RectF(96f,238f,160f,326f)
-        c.drawRoundRect(RectF(r).apply{offset(0f,5f)},if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(100,0,0,0)})
-        c.drawRoundRect(r,if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,fill)
-        val mp=Path().apply{addRoundRect(r,if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Path.Direction.CW)}
+        c.save()
+        c.translate(mouseOffsetX*0.35f,mouseOffsetY*0.25f)
+        c.rotate(-24f+mouseLean*.12f+mouseTurn,145f,231f)
+        val body=RectF(112f,207f,181f,257f)
+        c.drawOval(RectF(body).apply{offset(0f,4f)},Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(65,0,0,0)})
+        val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(mouseStyle==1)Color.rgb(238,238,241) else mouseColor}
+        c.drawOval(body,fill)
+        val mp=Path().apply{addOval(body,Path.Direction.CW)}
         drawTexture(c,"mouse",mp)
-        c.drawRoundRect(r,if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,outline)
-        c.drawRoundRect(RectF(r.left+4f,r.top+3f,r.right-4f,r.top+34f),18f,18f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(34,255,255,255)})
-        c.drawLine(128f,240f,128f,273f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(190,8,9,12);strokeWidth=1.5f})
-        c.drawRoundRect(RectF(123f,248f,133f,266f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(185,190,201)})
-        c.drawLine(125f,252f,131f,252f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.DKGRAY;strokeWidth=1f})
-        c.drawRoundRect(RectF(151f,277f,157f,289f),2f,2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(105,110,123)})
-        if(rgbEnabled){c.drawLine(105f,318f,151f,318f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(80f);strokeWidth=4f;strokeCap=Paint.Cap.ROUND});c.drawCircle(128f,270f,6f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(180f)})}
-        if(mouseProgress>0f)c.drawCircle(128f,270f,10f*mouseProgress,softPink)
+        c.drawOval(body,outline)
+        c.drawLine(146f,208f,146f,225f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
+        c.drawRoundRect(RectF(141f,214f,151f,224f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
+        if(mouseProgress>0f)c.drawOval(RectF(135f,225f,157f,241f),softPink)
         c.restore()
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
     private fun keyboardPoint(u:Float,v:Float):PointF {
         // Teclado ampliado, com a perspectiva compartilhada pelas teclas e pela animação.
-        val topX=230f+(610f-230f)*u; val topY=220f+(184f-220f)*u
-        val bottomX=260f+(635f-260f)*u; val bottomY=360f+(306f-360f)*u
+        // Perspectiva diagonal do teclado do desenho original.
+        val topX=250f+(520f-250f)*u; val topY=214f+(239f-214f)*u
+        val bottomX=225f+(530f-225f)*u; val bottomY=290f+(340f-290f)*u
         return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
@@ -226,7 +226,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=base;style=Paint.Style.FILL})
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(105,255,255,255);style=Paint.Style.STROKE;strokeWidth=0.8f})
         val center=keyboardPoint(u+w/2f,v+h/2f)
-        val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)5.6f else 8f; color=if(active)Color.WHITE else Color.rgb(236,239,247) }
+        val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)5.6f else 8f; color=if(active)Color.WHITE else Color.rgb(65,65,70) }
         c.drawText(label,center.x,center.y+2.1f,legend)
         if(rgbEnabled){
             val glow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor((u*250f+v*90f)%360f);style=Paint.Style.STROKE;strokeWidth=0.65f}
@@ -234,9 +234,9 @@ class CatOverlayView(context: Context) : View(context) {
         }
     }
     private fun drawKeyboard(c:Canvas){
-        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(230f,190f,390f,360f,Color.rgb(68,72,84),Color.rgb(19,21,28),Shader.TileMode.CLAMP)}
-        polygon(c,body,230f,220f,610f,184f,635f,306f,260f,360f)
-        val kbPath=Path().apply{moveTo(230f,220f);lineTo(610f,184f);lineTo(635f,306f);lineTo(260f,360f);close()}
+        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(250f,214f,380f,340f,Color.rgb(248,248,249),Color.rgb(190,190,194),Shader.TileMode.CLAMP)}
+        polygon(c,body,250f,214f,520f,239f,530f,340f,225f,290f)
+        val kbPath=Path().apply{moveTo(250f,214f);lineTo(520f,239f);lineTo(530f,340f);lineTo(225f,290f);close()}
         drawTexture(c,"keyboard",kbPath)
         c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=7f;color=Color.rgb(10,11,15)})
         c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.4f;color=Color.rgb(119,125,141)})
@@ -325,13 +325,13 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawLine(462f,150f,471f,155f,fur);canvas.drawLine(459f,157f,469f,164f,fur)
         drawFaceAccessories(canvas)
         // Mesa branca com borda frontal escura e sombra fina.
-        polygon(canvas,desk,0f,166f,640f,278f,640f,360f,0f,360f)
-        canvas.drawLine(0f,166f,640f,278f,Paint(outline).apply{strokeWidth=5.5f})
-        canvas.drawLine(0f,172f,640f,284f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(205,205,210);strokeWidth=2f})
-        // Mousepad em perspectiva à esquerda.
-        polygon(canvas,deskShade,0f,205f,190f,216f,280f,309f,0f,339f)
-        polygon(canvas,padPaint,0f,200f,188f,212f,276f,305f,0f,334f)
-        val padPath=Path().apply{moveTo(0f,200f);lineTo(188f,212f);lineTo(276f,305f);lineTo(0f,334f);close()}
+        polygon(canvas,desk,0f,150f,640f,260f,640f,360f,0f,360f)
+        canvas.drawLine(0f,150f,640f,260f,Paint(outline).apply{strokeWidth=5.5f})
+        canvas.drawLine(0f,156f,640f,266f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(205,205,210);strokeWidth=2f})
+        // Mousepad largo e cinza, à esquerda, como no original.
+        polygon(canvas,deskShade,0f,164f,190f,194f,285f,275f,0f,265f)
+        polygon(canvas,padPaint,0f,158f,190f,188f,278f,268f,0f,258f)
+        val padPath=Path().apply{moveTo(0f,158f);lineTo(190f,188f);lineTo(278f,268f);lineTo(0f,258f);close()}
         drawTexture(canvas,"mousepad",padPath)
         path(canvas,outline){moveTo(0f,200f);lineTo(188f,212f);lineTo(276f,305f);lineTo(0f,334f);close()}
         drawMouse(canvas)
