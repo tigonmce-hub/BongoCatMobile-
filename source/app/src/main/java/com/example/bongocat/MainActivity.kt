@@ -26,6 +26,8 @@ class MainActivity : Activity() {
     companion object {
         const val ACTION_TEXTURE_CHANGED="com.example.bongocat.TEXTURE_CHANGED"
         const val EXTRA_TEXTURE_KIND="texture_kind"
+        const val ACTION_SKIN_CHANGED="com.example.bongocat.SKIN_CHANGED"
+        const val EXTRA_SKIN_ID="skin_id"
         private const val PICK_TEXTURE=401
     }
     private fun chooseTexture(kind:String) {
@@ -92,7 +94,7 @@ class MainActivity : Activity() {
         skinCard.addView(text("Troque a aparência do mascote a qualquer momento.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
         val skinRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("Clássico" to "classic","Noturno" to "midnight","Morango" to "strawberry","Menta" to "mint","Baunilha" to "cream").forEach{(name,skinId)->
-            skinRow.addView(action(name,false){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply();Toast.makeText(this,"Skin $name selecionada",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})
+            skinRow.addView(action(name,false){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply();sendBroadcast(Intent(ACTION_SKIN_CHANGED).setPackage(packageName).putExtra(EXTRA_SKIN_ID,skinId));Toast.makeText(this,"Skin $name selecionada",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})
         }
         skinCard.addView(skinRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         page.addView(skinCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
