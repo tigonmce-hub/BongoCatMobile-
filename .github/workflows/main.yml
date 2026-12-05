@@ -18,6 +18,44 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
+      - name: Extrair imagens dos ZIPs para inspeção
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          out = pathlib.Path("comparison-images")
+          out.mkdir(exist_ok=True)
+          suffixes = {".png", ".webp", ".jpg", ".jpeg"}
+          archives = sorted(pathlib.Path(".").glob("*.zip"))
+          copied = 0
+          for archive in archives:
+              try:
+                  with zipfile.ZipFile(archive) as z:
+                      for item in z.infolist():
+                          p = pathlib.PurePosixPath(item.filename)
+                          if item.is_dir() or p.suffix.lower() not in suffixes:
+                              continue
+                          # Keep only image files; discard unsafe path components.
+                          safe_parts = [part for part in p.parts if part not in ("", ".", "..")]
+                          if not safe_parts:
+                              continue
+                          target = out / archive.stem / pathlib.Path(*safe_parts)
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          target.write_bytes(z.read(item))
+                          copied += 1
+              except zipfile.BadZipFile:
+                  print(f"Arquivo ZIP inválido: {archive}")
+          print(f"Imagens extraídas: {copied}")
+          if copied == 0:
+              raise SystemExit("Nenhuma imagem encontrada nos ZIPs da raiz.")
+          PY
+
+      - name: Publicar imagens para inspeção
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-imagens-para-inspecao
+          path: comparison-images/
+          if-no-files-found: error
+
       - name: Preparar Java
         uses: actions/setup-java@v4
         with:
