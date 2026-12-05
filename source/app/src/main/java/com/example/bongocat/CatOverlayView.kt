@@ -94,7 +94,7 @@ class CatOverlayView(context: Context) : View(context) {
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
         if(lastMouseX.isNaN()){lastMouseX=x;lastMouseY=y;return}
-        val dx=x-lastMouseX; val dy=y-lastMouseY
+        val dx=lastMouseX-x; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
         mouseLean=(mouseLean + dx*0.035f).coerceIn(-18f,18f)
@@ -192,7 +192,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawPath(side,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(12,13,17)})
         val face=Path().apply{moveTo(a.x,a.y);lineTo(b.x,b.y);lineTo(e.x,e.y);lineTo(d.x,d.y);close()}
         val active=code==pressedKey && keyProgress>.05f
-        val base=if(active)Color.rgb(167,111,180) else Color.rgb(48,51,61)
+        val base=if(active)Color.rgb(167,111,180) else keyboardColor
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=base;style=Paint.Style.FILL})
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(105,255,255,255);style=Paint.Style.STROKE;strokeWidth=0.8f})
         val center=keyboardPoint(u+w/2f,v+h/2f)
