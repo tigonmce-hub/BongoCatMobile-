@@ -18,18 +18,12 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Extrair projeto Bombi 2.7
+      - name: Selecionar projeto Bombi 2.8
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="Bombi-2.7-projeto.zip"
-          test -f "$ZIP" || { echo "::error::ZIP não encontrado"; exit 1; }
-          mkdir -p extracted
-          unzip -q "$ZIP" -d extracted
-          find extracted \( -name settings.gradle.kts -o -name settings.gradle \)
-          PROJECT_DIR="$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then PROJECT_DIR="$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)"; fi
-          test -n "$PROJECT_DIR" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
+          PROJECT_DIR="$GITHUB_WORKSPACE/source"
+          test -f "$PROJECT_DIR/settings.gradle.kts" -o -f "$PROJECT_DIR/settings.gradle" || { echo "::error::Projeto Gradle não encontrado em source/"; exit 1; }
           echo "Projeto selecionado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -93,6 +87,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-2.7
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          name: Bombi-APK-2.8
+          path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
