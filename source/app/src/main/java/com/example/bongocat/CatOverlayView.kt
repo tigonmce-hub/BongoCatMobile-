@@ -37,6 +37,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseProgress = 0f
     private var mouseLean = 0f
     private var mouseTurn = 0f
+    private var mouseOffsetX = 0f
+    private var mouseOffsetY = 0f
     private var mouseTurnAnimator: ValueAnimator? = null
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
@@ -107,7 +109,9 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        mouseLean=(mouseLean + dx*0.035f).coerceIn(-18f,18f)
+        mouseOffsetX=(mouseOffsetX + dx*0.035f).coerceIn(-24f,24f)
+        mouseOffsetY=(mouseOffsetY + dy*0.035f).coerceIn(-13f,13f)
+        mouseLean=(mouseLean + dx*0.02f).coerceIn(-18f,18f)
         val targetTurn=(-dx*0.75f).coerceIn(-32f,32f)
         mouseTurnAnimator?.cancel()
         mouseTurnAnimator=ValueAnimator.ofFloat(mouseTurn,targetTurn).apply {
@@ -115,7 +119,6 @@ class CatOverlayView(context: Context) : View(context) {
             addUpdateListener { mouseTurn=it.animatedValue as Float; invalidate() }
             start()
         }
-        leftReach=(leftReach + dx*0.09f + dy*0.035f).coerceIn(-24f,24f)
         invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -124,9 +127,9 @@ class CatOverlayView(context: Context) : View(context) {
         val row1 = intArrayOf(KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,KeyEvent.KEYCODE_Y,KeyEvent.KEYCODE_U,KeyEvent.KEYCODE_I,KeyEvent.KEYCODE_O,KeyEvent.KEYCODE_P)
         val row2 = intArrayOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,KeyEvent.KEYCODE_H,KeyEvent.KEYCODE_J,KeyEvent.KEYCODE_K,KeyEvent.KEYCODE_L)
         val row3 = intArrayOf(KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,KeyEvent.KEYCODE_N,KeyEvent.KEYCODE_M)
-        row1.indexOf(code).takeIf{it>=0}?.let{return (369f+it*22f) to (257f-it*2.7f)}
-        row2.indexOf(code).takeIf{it>=0}?.let{return (371f+it*22f) to (281f-it*2.7f)}
-        row3.indexOf(code).takeIf{it>=0}?.let{return (383f+it*22f) to (305f-it*2.7f)}
+        row1.indexOf(code).takeIf{it>=0}?.let{return (369f+it*22f) to (562f-(257f-it*2.7f))}
+        row2.indexOf(code).takeIf{it>=0}?.let{return (371f+it*22f) to (562f-(281f-it*2.7f))}
+        row3.indexOf(code).takeIf{it>=0}?.let{return (383f+it*22f) to (562f-(305f-it*2.7f))}
         val extras=mapOf<Int, Pair<Float,Float>>(
             KeyEvent.KEYCODE_ESCAPE to (340f to 226f), KeyEvent.KEYCODE_TAB to (345f to 257f),
             KeyEvent.KEYCODE_CAPS_LOCK to (347f to 281f), KeyEvent.KEYCODE_SHIFT_LEFT to (350f to 305f),
@@ -164,12 +167,13 @@ class CatOverlayView(context: Context) : View(context) {
             KeyEvent.KEYCODE_NUMPAD_8 to (560f to 290f), KeyEvent.KEYCODE_NUMPAD_9 to (580f to 290f),
             KeyEvent.KEYCODE_NUMPAD_ENTER to (600f to 310f), KeyEvent.KEYCODE_NUMPAD_DOT to (600f to 330f)
         )
-        return extras[code] ?: (470f to 255f)
+        val point=extras[code] ?: (470f to 255f)
+        return point.first to (562f-point.second)
     }
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
     private fun polygon(c:Canvas,p:Paint,vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);var i=2;while(i<xy.size){q.lineTo(xy[i],xy[i+1]);i+=2};q.close();c.drawPath(q,p)}
     private fun drawMouse(c:Canvas){
-        c.save(); c.rotate(-22f+mouseLean*.22f+mouseTurn,130f,273f)
+        c.save(); c.translate(mouseOffsetX,mouseOffsetY); c.rotate(-22f+mouseLean*.22f+mouseTurn,130f,273f)
         val fill=when(mouseStyle){1->Paint(mousePaint).apply{color=Color.rgb(239,239,243)};else->Paint(mousePaint).apply{color=mouseColor}}
         val r=if(mouseStyle==2)RectF(91f,238f,166f,326f) else RectF(96f,238f,160f,326f)
         c.drawRoundRect(RectF(r).apply{offset(0f,5f)},if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(100,0,0,0)})
@@ -234,7 +238,7 @@ class CatOverlayView(context: Context) : View(context) {
         }
         rows.forEachIndexed{rowIndex,row->
             val total=row.sumOf{it.units.toDouble()}.toFloat();var cursor=0f
-            val v=rowIndex*0.195f+0.035f;val h=0.17f
+            val v=(rows.lastIndex-rowIndex)*0.195f+0.035f;val h=0.17f
             row.forEach{key->val w=key.units/total;drawCap(c,cursor,v,w,h,key.label,key.code);cursor+=w}
         }
         // Indicadores laterais, parafuso e cabo USB-C do teclado.
@@ -243,7 +247,7 @@ class CatOverlayView(context: Context) : View(context) {
         if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(360f,348f,622f,301f,strip)}
     }
     private fun drawLeftArm(c:Canvas){
-        val endX=126f+leftReach*.65f; val endY=255f+(mouseLean*.12f)+(mouseProgress*7f)
+        val endX=126f+leftReach*.65f+mouseOffsetX*.55f; val endY=255f+(mouseLean*.12f)+(mouseOffsetY*.6f)+(mouseProgress*7f)
         path(c,white){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f, endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f);close()}
         path(c,outline){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f,endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f)}
         c.drawOval(RectF(endX-14f,endY-4f,endX+13f,endY+16f),softPink)
