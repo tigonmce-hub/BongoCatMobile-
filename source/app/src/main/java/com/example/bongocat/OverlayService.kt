@@ -38,6 +38,11 @@ class OverlayService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 KeyCaptureService.ACTION_KEY_TAP -> cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A))
+                KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
+                    intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
+                    intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
+                )
+                KeyCaptureService.ACTION_MOUSE_CLICK -> cat?.mouseClick()
                 MainActivity.ACTION_SKIN_CHANGED -> {
                     val skinId = intent.getStringExtra(MainActivity.EXTRA_SKIN_ID) ?: return
                     cat?.setSkin(skinId)
@@ -55,6 +60,8 @@ class OverlayService : Service() {
         super.onCreate()
         val filter = IntentFilter().apply {
             addAction(KeyCaptureService.ACTION_KEY_TAP)
+            addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
+            addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
             addAction(MainActivity.ACTION_TEXTURE_CHANGED)
             addAction(MainActivity.ACTION_SKIN_CHANGED)
         }
@@ -77,7 +84,7 @@ class OverlayService : Service() {
         }
         val n = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, id) else Notification.Builder(this)
         startForeground(7, n.setContentTitle("Bombi está ativo")
-            .setContentText("Seu mascote está acompanhando seu teclado e mouse.")
+            .setContentText("Seu mascote está acompanhando o teclado e os cliques do mouse.")
             .setSmallIcon(android.R.drawable.ic_menu_view).build())
     }
 
@@ -183,7 +190,7 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(skins)
         settingsPanel.addView(label("MOVIMENTO DAS PATINHAS"))
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. No Android 14+, ele solicita eventos do mouse."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade para animar o teclado e acompanhar o mouse sem bloquear os cliques."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
