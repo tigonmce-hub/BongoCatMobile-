@@ -26,7 +26,7 @@ class OverlayService : Service() {
     private var cat: CatOverlayView? = null
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var catParams: WindowManager.LayoutParams
-    private var catSize = 190
+    private var catSize = 280
     private var compact = false
     private var opacity = 100
     private var keyboardColor = Color.rgb(35, 35, 39)
@@ -123,8 +123,8 @@ class OverlayService : Service() {
         }
         bar.addView(button("🐾 Bombi") { toggleSettings() })
         bar.addView(button("☰ Opções") { toggleSettings() })
-        bar.addView(button("−") { resize(-20) })
-        bar.addView(button("+") { resize(20) })
+        bar.addView(button("−") { resize(-30) })
+        bar.addView(button("+") { resize(30) })
         bar.addView(button("Compacto") { toggleCompact() })
         bar.addView(button("×") { stopSelf() })
         controls = bar
@@ -189,6 +189,24 @@ class OverlayService : Service() {
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         settingsPanel.addView(skins)
+        settingsPanel.addView(label("CHAPÉUS"))
+        val hats=LinearLayout(this)
+        listOf("Sem chapéu" to 0,"Boina" to 1,"Boné" to 2,"Coroa" to 3).forEach{(name,value)->
+            hats.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("hat_style",value).apply();cat?.setHatStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(hats)
+        settingsPanel.addView(label("ÓCULOS"))
+        val glasses=LinearLayout(this)
+        listOf("Sem óculos" to 0,"Pretos" to 1,"Rosa" to 2,"Azuis" to 3).forEach{(name,value)->
+            glasses.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("glasses_style",value).apply();cat?.setGlassesStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(glasses)
+        settingsPanel.addView(label("FUNDOS"))
+        val backgrounds=LinearLayout(this)
+        listOf("Transparente" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
+            backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(backgrounds)
         settingsPanel.addView(label("MOVIMENTO DAS PATINHAS"))
         settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade para animar o teclado e acompanhar o mouse sem bloquear os cliques."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
@@ -218,6 +236,9 @@ class OverlayService : Service() {
             setMouseStyle(mouseStyle)
             setRgbEnabled(rgbEnabled)
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
+            setHatStyle(prefs.getInt("hat_style",0))
+            setGlassesStyle(prefs.getInt("glasses_style",0))
+            setBackgroundStyle(prefs.getInt("background_style",0))
             setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
             listOf("keyboard","mouse","mousepad").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
@@ -306,7 +327,7 @@ class OverlayService : Service() {
     }
 
     private fun resize(delta: Int) {
-        catSize = (catSize + delta).coerceIn(110, 340)
+        catSize = (catSize + delta).coerceIn(160, 460)
         catParams.width = catSize
         catParams.height = (catSize * .57f).toInt()
         updateWindow()
