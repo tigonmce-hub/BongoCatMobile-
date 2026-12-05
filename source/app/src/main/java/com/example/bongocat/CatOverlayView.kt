@@ -301,21 +301,21 @@ class CatOverlayView(context: Context) : View(context) {
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas);canvas.save();canvas.scale(width/640f,height/360f)
         drawBackground(canvas)
-        // Cabeça grande atrás da mesa, com orelhas assimétricas e rosto ampliado.
-        path(canvas,white){moveTo(136f,190f);cubicTo(139f,119f,194f,68f,279f,47f);lineTo(305f,19f);cubicTo(316f,5f,329f,8f,337f,29f);lineTo(350f,56f);cubicTo(418f,66f,470f,91f,507f,126f);lineTo(531f,106f);cubicTo(546f,94f,555f,104f,551f,129f);lineTo(541f,180f);cubicTo(553f,199f,557f,218f,550f,232f);lineTo(136f,190f);close()}
-        path(canvas,outline){moveTo(136f,190f);cubicTo(139f,119f,194f,68f,279f,47f);lineTo(305f,19f);cubicTo(316f,5f,329f,8f,337f,29f);lineTo(350f,56f);cubicTo(418f,66f,470f,91f,507f,126f);lineTo(531f,106f);cubicTo(546f,94f,555f,104f,551f,129f);lineTo(541f,180f);cubicTo(553f,199f,557f,218f,550f,232f)}
-        // Interior rosado das orelhas, com brilho suave e volume discreto.
-        path(canvas,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}){moveTo(307f,48f);lineTo(316f,20f);cubicTo(321f,13f,327f,19f,333f,43f);cubicTo(325f,40f,316f,42f,307f,48f);close()}
-        path(canvas,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}){moveTo(535f,132f);lineTo(555f,105f);cubicTo(563f,99f,565f,111f,557f,145f);cubicTo(550f,138f,543f,134f,535f,132f);close()}
-        // Face minimalista da referência: olhos redondos e focinho em W.
-        canvas.drawCircle(258f,132f,10f,black);canvas.drawCircle(375f,150f,10f,black)
-        path(canvas,outline){moveTo(278f,144f);cubicTo(286f,164f,301f,165f,310f,149f);cubicTo(319f,168f,334f,168f,343f,151f)}
-        // Bochechas suaves e pequenos fios de pelo nas laterais do rosto.
+        // Silhueta simétrica do gato: cabeça arredondada e duas orelhas pontudas.
+        path(canvas,white){moveTo(166f,196f);cubicTo(158f,155f,171f,112f,208f,85f);lineTo(224f,40f);cubicTo(230f,22f,244f,25f,255f,41f);lineTo(278f,72f);cubicTo(306f,62f,334f,62f,362f,72f);lineTo(385f,41f);cubicTo(396f,25f,410f,22f,416f,40f);lineTo(432f,85f);cubicTo(469f,112f,482f,155f,474f,196f);cubicTo(466f,235f,425f,255f,320f,255f);cubicTo(215f,255f,174f,235f,166f,196f);close()}
+        path(canvas,outline){moveTo(166f,196f);cubicTo(158f,155f,171f,112f,208f,85f);lineTo(224f,40f);cubicTo(230f,22f,244f,25f,255f,41f);lineTo(278f,72f);cubicTo(306f,62f,334f,62f,362f,72f);lineTo(385f,41f);cubicTo(396f,25f,410f,22f,416f,40f);lineTo(432f,85f);cubicTo(469f,112f,482f,155f,474f,196f);cubicTo(466f,235f,425f,255f,320f,255f);cubicTo(215f,255f,174f,235f,166f,196f)}
+        // Interior das duas orelhas, em posições espelhadas.
+        val earPink=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}
+        path(canvas,earPink){moveTo(214f,91f);lineTo(230f,43f);cubicTo(235f,35f,242f,39f,250f,53f);lineTo(267f,79f);cubicTo(248f,80f,230f,84f,214f,91f);close()}
+        path(canvas,earPink){moveTo(373f,79f);lineTo(390f,53f);cubicTo(398f,39f,405f,35f,410f,43f);lineTo(426f,91f);cubicTo(410f,84f,392f,80f,373f,79f);close()}
+        // Rosto simples e equilibrado, com olhos e focinho centralizados.
+        canvas.drawCircle(258f,132f,10f,black);canvas.drawCircle(382f,132f,10f,black)
+        path(canvas,outline){moveTo(292f,145f);cubicTo(301f,160f,312f,161f,320f,148f);cubicTo(328f,161f,339f,160f,348f,145f)}
         val blush=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(42,244,137,157)}
-        canvas.drawOval(RectF(218f,151f,251f,165f),blush);canvas.drawOval(RectF(388f,168f,421f,182f),blush)
+        canvas.drawOval(RectF(218f,151f,251f,165f),blush);canvas.drawOval(RectF(389f,151f,422f,165f),blush)
         val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(215,215,221);strokeWidth=1.4f;strokeCap=Paint.Cap.ROUND}
         canvas.drawLine(178f,150f,169f,155f,fur);canvas.drawLine(181f,157f,171f,164f,fur)
-        canvas.drawLine(484f,168f,494f,173f,fur);canvas.drawLine(482f,176f,492f,183f,fur)
+        canvas.drawLine(462f,150f,471f,155f,fur);canvas.drawLine(459f,157f,469f,164f,fur)
         drawFaceAccessories(canvas)
         // Mesa branca com borda frontal escura e sombra fina.
         polygon(canvas,desk,0f,166f,640f,278f,640f,360f,0f,360f)
