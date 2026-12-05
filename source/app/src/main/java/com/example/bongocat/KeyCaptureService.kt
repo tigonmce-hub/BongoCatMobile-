@@ -8,45 +8,61 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 
 /**
- * Observes keyboard and accessibility-level mouse hover/click activity without consuming input.
- * Raw global mouse motion capture is intentionally avoided because Android diverts those events.
+ * Observes physical keyboard events and accessibility hover/click events.
+ * It deliberately does not request raw global mouse motion, which diverts input
+ * away from the foreground application on Android.
  */
 class KeyCaptureService : AccessibilityService() {
     override fun onServiceConnected() {
-        // Reassert key filtering at runtime; returning false keeps keys flowing to the app.
         serviceInfo = serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-            eventTypes = eventTypes or AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+            eventTypes = eventTypes or
+                AccessibilityEvent.TYPE_VIEW_CLICKED or
+                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or
+                AccessibilityEvent.TYPE_VIEW_HOVER_EXIT
         }
+        sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
-        val source = event.source
-        val bounds = Rect()
-        try { source?.getBoundsInScreen(bounds) } catch (_: Exception) {}
-        if (bounds.isEmpty) return
-        val x = bounds.exactCenterX()
-        val y = bounds.exactCenterY()
+        // Do not require a source for every event: some accessibility events have none.
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER -> {
-                sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                    .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
-            }
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
-                sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                    .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
-                sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+                val bounds = Rect()
+                val source = event.source
+                try {
+                    source?.getBoundsInScreen(bounds)
+                } catch (_: Exception) {
+                } finally {
+                    source?.recycle()
+                }
+                if (!bounds.isEmpty) {
+                    sendBroadcast(
+                        Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                            .putExtra(EXTRA_MOUSE_X, bounds.exactCenterX())
+                            .putExtra(EXTRA_MOUSE_Y, bounds.exactCenterY())
+                    )
+                }
+                if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                    sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+                }
             }
         }
     }
+
     override fun onInterrupt() {}
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            sendBroadcast(Intent(ACTION_KEY_TAP).setPackage(packageName).putExtra(EXTRA_KEY_CODE, event.keyCode))
+            sendBroadcast(
+                Intent(ACTION_KEY_TAP).setPackage(packageName)
+                    .putExtra(EXTRA_KEY_CODE, event.keyCode)
+            )
         }
-        // false = do not consume the key; Android should deliver it to the foreground app.
+        // Never consume the physical key; the foreground app receives it normally.
         return false
     }
 
@@ -54,6 +70,7 @@ class KeyCaptureService : AccessibilityService() {
         const val ACTION_KEY_TAP = "com.example.bongocat.KEY_TAP"
         const val ACTION_MOUSE_MOVE = "com.example.bongocat.MOUSE_MOVE"
         const val ACTION_MOUSE_CLICK = "com.example.bongocat.MOUSE_CLICK"
+        const val ACTION_SERVICE_READY = "com.example.bongocat.ACCESSIBILITY_READY"
         const val EXTRA_KEY_CODE = "key_code"
         const val EXTRA_MOUSE_X = "mouse_x"
         const val EXTRA_MOUSE_Y = "mouse_y"
