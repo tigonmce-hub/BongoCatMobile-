@@ -124,51 +124,36 @@ class CatOverlayView(context: Context) : View(context) {
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
 
     private fun keyCenter(code:Int):Pair<Float,Float>{
-        val row1 = intArrayOf(KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,KeyEvent.KEYCODE_Y,KeyEvent.KEYCODE_U,KeyEvent.KEYCODE_I,KeyEvent.KEYCODE_O,KeyEvent.KEYCODE_P)
-        val row2 = intArrayOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,KeyEvent.KEYCODE_H,KeyEvent.KEYCODE_J,KeyEvent.KEYCODE_K,KeyEvent.KEYCODE_L)
-        val row3 = intArrayOf(KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,KeyEvent.KEYCODE_N,KeyEvent.KEYCODE_M)
-        row1.indexOf(code).takeIf{it>=0}?.let{return (369f+it*22f) to (562f-(257f-it*2.7f))}
-        row2.indexOf(code).takeIf{it>=0}?.let{return (371f+it*22f) to (562f-(281f-it*2.7f))}
-        row3.indexOf(code).takeIf{it>=0}?.let{return (383f+it*22f) to (562f-(305f-it*2.7f))}
-        val extras=mapOf<Int, Pair<Float,Float>>(
-            KeyEvent.KEYCODE_ESCAPE to (340f to 226f), KeyEvent.KEYCODE_TAB to (345f to 257f),
-            KeyEvent.KEYCODE_CAPS_LOCK to (347f to 281f), KeyEvent.KEYCODE_SHIFT_LEFT to (350f to 305f),
-            KeyEvent.KEYCODE_SHIFT_RIGHT to (560f to 305f), KeyEvent.KEYCODE_ENTER to (570f to 281f),
-            KeyEvent.KEYCODE_DEL to (570f to 257f), KeyEvent.KEYCODE_SPACE to (470f to 330f),
-            KeyEvent.KEYCODE_CTRL_LEFT to (365f to 330f), KeyEvent.KEYCODE_ALT_LEFT to (395f to 330f),
-            KeyEvent.KEYCODE_ALT_RIGHT to (535f to 330f), KeyEvent.KEYCODE_CTRL_RIGHT to (565f to 330f),
-            KeyEvent.KEYCODE_META_LEFT to (420f to 330f), KeyEvent.KEYCODE_DPAD_LEFT to (535f to 330f),
-            KeyEvent.KEYCODE_DPAD_DOWN to (555f to 330f), KeyEvent.KEYCODE_DPAD_UP to (555f to 310f),
-            KeyEvent.KEYCODE_DPAD_RIGHT to (575f to 330f),
-            KeyEvent.KEYCODE_COMMA to (537f to 305f), KeyEvent.KEYCODE_PERIOD to (559f to 305f),
-            KeyEvent.KEYCODE_SLASH to (581f to 305f), KeyEvent.KEYCODE_SEMICOLON to (570f to 281f),
-            KeyEvent.KEYCODE_APOSTROPHE to (590f to 281f), KeyEvent.KEYCODE_MINUS to (570f to 232f),
-            KeyEvent.KEYCODE_EQUALS to (590f to 232f), KeyEvent.KEYCODE_LEFT_BRACKET to (570f to 257f),
-            KeyEvent.KEYCODE_RIGHT_BRACKET to (590f to 257f), KeyEvent.KEYCODE_BACKSLASH to (610f to 257f),
-            KeyEvent.KEYCODE_GRAVE to (350f to 232f),
-            KeyEvent.KEYCODE_1 to (362f to 232f), KeyEvent.KEYCODE_2 to (384f to 232f),
-            KeyEvent.KEYCODE_3 to (406f to 232f), KeyEvent.KEYCODE_4 to (428f to 232f),
-            KeyEvent.KEYCODE_5 to (450f to 232f), KeyEvent.KEYCODE_6 to (472f to 232f),
-            KeyEvent.KEYCODE_7 to (494f to 232f), KeyEvent.KEYCODE_8 to (516f to 232f),
-            KeyEvent.KEYCODE_9 to (538f to 232f), KeyEvent.KEYCODE_0 to (560f to 232f),
-            KeyEvent.KEYCODE_F1 to (350f to 211f), KeyEvent.KEYCODE_F2 to (372f to 211f),
-            KeyEvent.KEYCODE_F3 to (394f to 211f), KeyEvent.KEYCODE_F4 to (416f to 211f),
-            KeyEvent.KEYCODE_F5 to (438f to 211f), KeyEvent.KEYCODE_F6 to (460f to 211f),
-            KeyEvent.KEYCODE_F7 to (482f to 211f), KeyEvent.KEYCODE_F8 to (504f to 211f),
-            KeyEvent.KEYCODE_F9 to (526f to 211f), KeyEvent.KEYCODE_F10 to (548f to 211f),
-            KeyEvent.KEYCODE_F11 to (570f to 211f), KeyEvent.KEYCODE_F12 to (592f to 211f),
-            KeyEvent.KEYCODE_MOVE_HOME to (535f to 310f), KeyEvent.KEYCODE_MOVE_END to (575f to 310f),
-            KeyEvent.KEYCODE_PAGE_UP to (535f to 290f), KeyEvent.KEYCODE_PAGE_DOWN to (575f to 290f),
-            KeyEvent.KEYCODE_INSERT to (555f to 290f), KeyEvent.KEYCODE_FORWARD_DEL to (590f to 290f),
-            KeyEvent.KEYCODE_NUMPAD_0 to (480f to 330f), KeyEvent.KEYCODE_NUMPAD_1 to (540f to 330f),
-            KeyEvent.KEYCODE_NUMPAD_2 to (560f to 330f), KeyEvent.KEYCODE_NUMPAD_3 to (580f to 330f),
-            KeyEvent.KEYCODE_NUMPAD_4 to (540f to 310f), KeyEvent.KEYCODE_NUMPAD_5 to (560f to 310f),
-            KeyEvent.KEYCODE_NUMPAD_6 to (580f to 310f), KeyEvent.KEYCODE_NUMPAD_7 to (540f to 290f),
-            KeyEvent.KEYCODE_NUMPAD_8 to (560f to 290f), KeyEvent.KEYCODE_NUMPAD_9 to (580f to 290f),
-            KeyEvent.KEYCODE_NUMPAD_ENTER to (600f to 310f), KeyEvent.KEYCODE_NUMPAD_DOT to (600f to 330f)
+        // Use exactly the same rows, key widths and perspective as drawKeyboard().
+        val rows = listOf(
+            listOf(KeyCap("ESC",KeyEvent.KEYCODE_ESCAPE),KeyCap("1",KeyEvent.KEYCODE_1),KeyCap("2",KeyEvent.KEYCODE_2),KeyCap("3",KeyEvent.KEYCODE_3),KeyCap("4",KeyEvent.KEYCODE_4),KeyCap("5",KeyEvent.KEYCODE_5),KeyCap("6",KeyEvent.KEYCODE_6),KeyCap("7",KeyEvent.KEYCODE_7),KeyCap("8",KeyEvent.KEYCODE_8),KeyCap("9",KeyEvent.KEYCODE_9),KeyCap("0",KeyEvent.KEYCODE_0),KeyCap("-",KeyEvent.KEYCODE_MINUS),KeyCap("=",KeyEvent.KEYCODE_EQUALS),KeyCap("⌫",KeyEvent.KEYCODE_DEL)),
+            listOf(KeyCap("TAB",KeyEvent.KEYCODE_TAB,1.35f),KeyCap("Q",KeyEvent.KEYCODE_Q),KeyCap("W",KeyEvent.KEYCODE_W),KeyCap("E",KeyEvent.KEYCODE_E),KeyCap("R",KeyEvent.KEYCODE_R),KeyCap("T",KeyEvent.KEYCODE_T),KeyCap("Y",KeyEvent.KEYCODE_Y),KeyCap("U",KeyEvent.KEYCODE_U),KeyCap("I",KeyEvent.KEYCODE_I),KeyCap("O",KeyEvent.KEYCODE_O),KeyCap("P",KeyEvent.KEYCODE_P),KeyCap("[",KeyEvent.KEYCODE_LEFT_BRACKET),KeyCap("]",KeyEvent.KEYCODE_RIGHT_BRACKET),KeyCap("\\",KeyEvent.KEYCODE_BACKSLASH,0.65f)),
+            listOf(KeyCap("CAPS",KeyEvent.KEYCODE_CAPS_LOCK,1.55f),KeyCap("A",KeyEvent.KEYCODE_A),KeyCap("S",KeyEvent.KEYCODE_S),KeyCap("D",KeyEvent.KEYCODE_D),KeyCap("F",KeyEvent.KEYCODE_F),KeyCap("G",KeyEvent.KEYCODE_G),KeyCap("H",KeyEvent.KEYCODE_H),KeyCap("J",KeyEvent.KEYCODE_J),KeyCap("K",KeyEvent.KEYCODE_K),KeyCap("L",KeyEvent.KEYCODE_L),KeyCap(";",KeyEvent.KEYCODE_SEMICOLON),KeyCap("'",KeyEvent.KEYCODE_APOSTROPHE),KeyCap("ENTER",KeyEvent.KEYCODE_ENTER,1.45f)),
+            listOf(KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_LEFT,1.8f),KeyCap("Z",KeyEvent.KEYCODE_Z),KeyCap("X",KeyEvent.KEYCODE_X),KeyCap("C",KeyEvent.KEYCODE_C),KeyCap("V",KeyEvent.KEYCODE_V),KeyCap("B",KeyEvent.KEYCODE_B),KeyCap("N",KeyEvent.KEYCODE_N),KeyCap("M",KeyEvent.KEYCODE_M),KeyCap(",",KeyEvent.KEYCODE_COMMA),KeyCap(".",KeyEvent.KEYCODE_PERIOD),KeyCap("/",KeyEvent.KEYCODE_SLASH),KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_RIGHT,1.8f)),
+            listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("FN",KeyEvent.KEYCODE_FUNCTION,1.1f),KeyCap("☰",KeyEvent.KEYCODE_MENU,1.05f),KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_RIGHT,1.05f))
         )
-        val point=extras[code] ?: (470f to 255f)
-        return point.first to (562f-point.second)
+        rows.forEachIndexed { rowIndex, row ->
+            val total = row.sumOf { it.units.toDouble() }.toFloat()
+            var cursor = 0f
+            val v = (rows.lastIndex-rowIndex)*0.195f+0.035f
+            row.forEach { key ->
+                val w = key.units/total
+                if (key.code == code) {
+                    val point = keyboardPoint(cursor+w/2f, v+0.085f)
+                    return point.x to point.y
+                }
+                cursor += w
+            }
+        }
+        // Navigation/numpad keys absent from this compact 61-key drawing.
+        val fallback = when(code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> keyboardPoint(0.82f,0.12f)
+            KeyEvent.KEYCODE_DPAD_DOWN -> keyboardPoint(0.88f,0.12f)
+            KeyEvent.KEYCODE_DPAD_UP -> keyboardPoint(0.88f,0.22f)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> keyboardPoint(0.94f,0.12f)
+            else -> keyboardPoint(0.52f,0.52f)
+        }
+        return fallback.x to fallback.y
     }
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
     private fun polygon(c:Canvas,p:Paint,vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);var i=2;while(i<xy.size){q.lineTo(xy[i],xy[i+1]);i+=2};q.close();c.drawPath(q,p)}
