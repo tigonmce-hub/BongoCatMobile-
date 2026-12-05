@@ -78,8 +78,8 @@ class OverlayService : Service() {
                 .createNotificationChannel(NotificationChannel(id, "Bongo Cat flutuante", NotificationManager.IMPORTANCE_LOW))
         }
         val n = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, id) else Notification.Builder(this)
-        startForeground(7, n.setContentTitle("Bongo Cat está ativo")
-            .setContentText("Toque no mascote para abrir as opções.")
+        startForeground(7, n.setContentTitle("Bombi está ativo")
+            .setContentText("Seu mascote está acompanhando seu teclado e mouse.")
             .setSmallIcon(android.R.drawable.ic_menu_view).build())
     }
 
@@ -116,7 +116,7 @@ class OverlayService : Service() {
             setPadding(4, 3, 4, 3)
             background = GradientDrawable().apply { setColor(0xF7FFF7F8.toInt()); cornerRadius = 22f; setStroke(1, 0xFFE8DDE1.toInt()) }
         }
-        bar.addView(button("🐾 Bongo 1.9") { toggleSettings() })
+        bar.addView(button("🐾 Bombi") { toggleSettings() })
         bar.addView(button("☰ Opções") { toggleSettings() })
         bar.addView(button("−") { resize(-20) })
         bar.addView(button("+") { resize(20) })
@@ -131,7 +131,7 @@ class OverlayService : Service() {
             visibility = View.GONE
         }
         settings = settingsPanel
-        settingsPanel.addView(label("BONGO CAT 1.9  •  ESTÚDIO 3D", 12f))
+        settingsPanel.addView(label("BOMBI  •  ESTÚDIO 3D", 12f))
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
         settingsPanel.addView(label("Tamanho do gato"))
@@ -175,8 +175,17 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(padColors)
+        settingsPanel.addView(label("SKINS DO BOMBI"))
+        val skins = LinearLayout(this)
+        listOf("Clássico" to "classic", "Noturno" to "midnight", "Morango" to "strawberry", "Menta" to "mint", "Baunilha" to "cream").forEach { (name, skinId) ->
+            skins.addView(button(name) {
+                getSharedPreferences("bongo_custom", MODE_PRIVATE).edit().putString("cat_skin", skinId).apply()
+                cat?.setSkin(skinId)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        settingsPanel.addView(skins)
         settingsPanel.addView(label("MOVIMENTO DAS PATINHAS"))
-        settingsPanel.addView(label("Ative o serviço Bongo Cat em Configurações > Acessibilidade. No Android 14+, ele solicita eventos do mouse."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. No Android 14+, ele solicita eventos do mouse."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -204,6 +213,7 @@ class OverlayService : Service() {
             setMouseStyle(mouseStyle)
             setRgbEnabled(rgbEnabled)
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
+            setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
             listOf("keyboard","mouse","mousepad").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
