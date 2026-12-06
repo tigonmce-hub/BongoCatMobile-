@@ -389,8 +389,12 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
-        // Patinha esquerda fica apoiada. A direita usa o sprite levantado para alcançar a tecla.
-        canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        // A pata esquerda de repouso é uma camada separada. Esconda-a durante
+        // a animação de digitação para não somar o frame idle ao frame ativo.
+        if(keyProgress<=0.02f && mouseProgress<=0.02f) {
+            canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        }
+        // A pata direita ativa substitui seu sprite de repouso durante a tecla.
         if(keyProgress>0.02f) {
             drawRaisedPaw(canvas,rightReachX,rightReachY)
             val target=keyCenter(pressedKey)
