@@ -316,24 +316,24 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawRect(230f,210f,610f,355f,rgb)
         }
         canvas.restore()
-        // UP do teclado fica em repouso. A pose DOWN é aplicada apenas ao digitar.
+        // A pata UP é exclusivamente do teclado e permanece fixa na posição original.
         val fullScene=RectF(0f,0f,612f,354f)
         canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
 
-        // Mouse original: sprite no tamanho de referência (101x58) e pata original
-        // bombi_paw_left.webp presa ao mouse pela mesma translação/rotação.
-        val mx=(80f+mouseOffsetX*0.80f).coerceIn(5f,165f)
-        val my=(210f+mouseOffsetY*0.60f).coerceIn(195f,245f)
+        // O braço do mouse é uma camada independente: ombro preso à cena.
+        // Nunca deslocar/rotacionar essa imagem junto com o cursor.
+        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
+
+        // Somente o mouse acompanha os deltas reais recebidos pelo modo Shizuku.
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
         val mousePaint=Paint(spritePaint).apply{
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.save()
-        canvas.translate(mx-80f,my-210f)
+        canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
         canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
         canvas.restore()
 
         // A pose DOWN do teclado substitui visualmente a UP enquanto a tecla está pressionada.
