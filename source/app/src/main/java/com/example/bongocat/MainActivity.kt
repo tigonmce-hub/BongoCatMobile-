@@ -227,8 +227,18 @@ class MainActivity : Activity() {
                 tutorialCard(root, "1", "Abrir o Shizuku",
                     "O Shizuku é opcional e serve para o modo avançado do mouse. Instale o aplicativo Shizuku, inicie o serviço seguindo as instruções dele e autorize o Bombi quando aparecer o pedido.",
                     "Abrir Shizuku") { configureShizuku() }
-                tutorialCard(root, "2", "Não quer usar agora?",
-                    "Sem Shizuku, o Bombi ainda pode funcionar nos modos de mouse disponíveis. Você pode configurar isso depois no painel flutuante.",
+                tutorialCard(root, "2", "Permitir atividade em segundo plano",
+                    "Para o Android não pausar o Bombi quando você sair dele: abra as informações do app, entre em Bateria e selecione “Sem restrições” ou “Permitir atividade em segundo plano”, se essas opções aparecerem. Desative também “Pausar atividade do app se não for usado”.",
+                    "Configurar Bombi") {
+                    openAppDetails(packageName)
+                }
+                tutorialCard(root, "3", "Não deixar o Shizuku ser pausado",
+                    "Faça o mesmo nas informações do aplicativo Shizuku: permita uso em segundo plano e bateria sem restrições. O nome das opções muda conforme a marca do celular.",
+                    "Configurar Shizuku") {
+                    openAppDetails("moe.shizuku.privileged.api")
+                }
+                tutorialCard(root, "4", "Não quer usar agora?",
+                    "O Shizuku é opcional. Você pode pular esta etapa, mas, para o modo avançado do mouse, deixe o Bombi e o Shizuku liberados em segundo plano.",
                     "Pular por enquanto") { screen = 4; render() }
                 root.addView(button("Próximo  →", true) { screen = 4; render() },
                     LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
@@ -387,6 +397,15 @@ class MainActivity : Activity() {
             return
         }
         startBombiService()
+    }
+
+    private fun openAppDetails(packageNameToOpen: String) {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageNameToOpen")))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível abrir as informações desse aplicativo.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun configureShizuku() {
