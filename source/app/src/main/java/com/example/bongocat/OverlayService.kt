@@ -327,27 +327,6 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(padColors)
-        settingsPanel.addView(label("SKINS DO BOMBI"))
-        val skins = LinearLayout(this)
-        listOf("Clássico" to "classic", "Noturno" to "midnight", "Morango" to "strawberry", "Menta" to "mint", "Baunilha" to "cream").forEach { (name, skinId) ->
-            skins.addView(button(name) {
-                getSharedPreferences("bongo_custom", MODE_PRIVATE).edit().putString("cat_skin", skinId).apply()
-                cat?.setSkin(skinId)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        settingsPanel.addView(skins)
-        settingsPanel.addView(label("CHAPÉUS"))
-        val hats=LinearLayout(this)
-        listOf("Sem chapéu" to 0,"Boina" to 1,"Boné" to 2,"Coroa" to 3).forEach{(name,value)->
-            hats.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("hat_style",value).apply();cat?.setHatStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
-        }
-        settingsPanel.addView(hats)
-        settingsPanel.addView(label("ÓCULOS"))
-        val glasses=LinearLayout(this)
-        listOf("Sem óculos" to 0,"Pretos" to 1,"Rosa" to 2,"Azuis" to 3).forEach{(name,value)->
-            glasses.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("glasses_style",value).apply();cat?.setGlassesStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
-        }
-        settingsPanel.addView(glasses)
         settingsPanel.addView(label("FUNDOS"))
         val backgrounds=LinearLayout(this)
         listOf("Transparente" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
