@@ -279,8 +279,24 @@ class CatOverlayView(context: Context) : View(context) {
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
-    private val pawMouseDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
+    // Cópia isolada do braço DOWN do teclado: recorta apenas os pixels opacos
+    // para que o braço do mouse nunca carregue junto a área do teclado.
+    private val mouseArmCopy:Bitmap by lazy {
+        val source=pawKeyboardDownSprite
+        val pixels=IntArray(source.width*source.height)
+        source.getPixels(pixels,0,source.width,0,0,source.width,source.height)
+        var left=source.width; var top=source.height; var right=-1; var bottom=-1
+        for(y in 0 until source.height) for(x in 0 until source.width) {
+            if(Color.alpha(pixels[y*source.width+x])>8) {
+                if(x<left) left=x
+                if(x>right) right=x
+                if(y<top) top=y
+                if(y>bottom) bottom=y
+            }
+        }
+        if(right>=left && bottom>=top) Bitmap.createBitmap(source,left,top,right-left+1,bottom-top+1) else source
+    }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -330,21 +346,22 @@ class CatOverlayView(context: Context) : View(context) {
         val mousePaint=Paint(spritePaint).apply{
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
-        val fullScene=RectF(0f,0f,612f,354f)
-        // UP é a pose neutra do braço do teclado; não é usada para o mouse.
-        canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
-        canvas.save()
         val moveX=mx-80f
         val moveY=my-210f
+        // A cena do teclado usa UMA pose por vez: UP solta, DOWN pressionada.
+        if(keyProgress>0.5f) {
+            canvas.drawBitmap(pawKeyboardDownSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        } else {
+            canvas.drawBitmap(pawUpSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        }
+        // Mouse independente: a cópia recortada do braço DOWN é desenhada
+        // dentro da transformação do mouse, sem mover nenhum pixel do teclado.
+        canvas.save()
         canvas.translate(moveX,moveY)
         canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        // Pata DOWN do mouse permanece colada ao mouse mesmo sem clique e acompanha
-        // cada deslocamento/rotação do ponteiro. Não existe estado mouse-UP.
-        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
+        canvas.drawBitmap(mouseArmCopy,null,RectF(48f,155f,174f,292f),spritePaint)
         canvas.restore()
-        // A pose DOWN do teclado substitui a UP enquanto a tecla estiver pressionada.
-        if(keyProgress>0.5f) canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
         canvas.restore()
     }
 }
