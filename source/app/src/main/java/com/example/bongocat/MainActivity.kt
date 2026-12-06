@@ -202,10 +202,10 @@ class MainActivity : Activity() {
                 }
             tutorialCard(root, "2", "Notificações",
                 "No Android 13 ou superior, permita notificações para o serviço do Bombi poder informar quando a janela estiver ativa. Se o sistema não pedir, você pode continuar.",
-                "Continuar") {
+                "Ativar notificações") {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
-                    screen = 2; render()
+                    else Toast.makeText(this, "Notificações já liberadas ou não exigidas.", Toast.LENGTH_SHORT).show()
                 }
             root.addView(button("Próximo  →", true) { screen = 2; render() },
                 LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
@@ -276,7 +276,7 @@ class MainActivity : Activity() {
         controls.addView(button("🐾  Ligar Bombi", true) { enableOverlayAndStart() },
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
         controls.addView(button("⚙  Configurar", false) {
-            screen = 1
+            screen = 0
             render()
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(9) })
         controls.addView(button("Desligar Bombi", false) {
