@@ -92,6 +92,25 @@ class MainActivity : Activity() {
         page.addView(startCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
         val inputCard=card();inputCard.addView(text("RASTREAMENTO",12f,Color.rgb(204,105,128),true));inputCard.addView(text("Faça as patinhas reagirem",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(text("Ative o serviço de acessibilidade para animar as teclas físicas e reagir aos cliques e eventos de ponteiro que o Android disponibiliza. O app não intercepta o movimento global do mouse, para não bloquear outros aplicativos.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(action("Configurar teclado e mouse",false){startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
         page.addView(inputCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
+
+        val advancedCard=card()
+        advancedCard.addView(text("MOUSE AVANÇADO • SHIZUKU",12f,Color.rgb(204,105,128),true))
+        advancedCard.addView(text("Configure o rastreamento do mouse físico. O modo Shizuku exige o aplicativo Shizuku instalado, serviço iniciado e autorização concedida.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
+        advancedCard.addView(action("Selecionar modo Shizuku",true){
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode","shizuku").apply()
+            val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+            if(launch!=null){
+                try{startActivity(launch)}catch(e:Exception){Toast.makeText(this,"Não foi possível abrir Shizuku: ${e.message}",Toast.LENGTH_LONG).show()}
+            }else{
+                Toast.makeText(this,"Shizuku não está instalado. Instale o app Shizuku e inicie o serviço antes de autorizar o Bombi.",Toast.LENGTH_LONG).show()
+            }
+        },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
+        advancedCard.addView(action("Abrir configurações do Shizuku",false){
+            val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+            if(launch!=null) try{startActivity(launch)}catch(_:Exception){} else Toast.makeText(this,"Shizuku não encontrado no aparelho.",Toast.LENGTH_SHORT).show()
+        },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
+        advancedCard.addView(action("Abrir opções da janela Bombi",false){startBombiService()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
+        page.addView(advancedCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
         val customCard=card()
         customCard.addView(text("PERSONALIZAR COM SUAS FOTOS",12f,Color.rgb(204,105,128),true))
         customCard.addView(text("Use uma imagem da galeria como textura do teclado, mouse ou mousepad. A imagem fica salva para as próximas vezes.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
