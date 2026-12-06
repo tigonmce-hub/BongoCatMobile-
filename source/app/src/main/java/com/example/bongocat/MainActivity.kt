@@ -102,9 +102,30 @@ class MainActivity : Activity() {
         page.addView(text("• Use ☰ Opções na janela para personalizar as cores.\n• O botão Compacto deixa só o gatinho visível.\n• O rastreamento depende das permissões e dos recursos oferecidos pelo Android.",14f,muted))
         setContentView(scroll)
     }
+    private fun startBombiService(){
+        try {
+            val serviceIntent=Intent(this,OverlayService::class.java)
+            if(Build.VERSION.SDK_INT>=26) startForegroundService(serviceIntent) else startService(serviceIntent)
+            Toast.makeText(this,"Iniciando janela do Bombi...",Toast.LENGTH_SHORT).show()
+        } catch(e:Exception) {
+            Toast.makeText(this,"Não foi possível iniciar: ${e.javaClass.simpleName} — ${e.message}",Toast.LENGTH_LONG).show()
+        }
+    }
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if(requestCode==100) startBombiService()
+    }
     private fun enableOverlayAndStart(){
-        if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));Toast.makeText(this,"Permita Exibir sobre outros apps e toque novamente.",Toast.LENGTH_LONG).show();return}
-        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),100)
-        startForegroundService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bombi ativado!",Toast.LENGTH_SHORT).show()
+        if(!Settings.canDrawOverlays(this)){
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
+            Toast.makeText(this,"Permita Exibir sobre outros apps e depois toque novamente.",Toast.LENGTH_LONG).show()
+            return
+        }
+        // Wait for the notification permission dialog to finish before starting the foreground service.
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),100)
+            return
+        }
+        startBombiService()
     }
 }
