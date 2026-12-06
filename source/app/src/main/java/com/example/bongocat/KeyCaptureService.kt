@@ -2,10 +2,17 @@ package com.example.bongocat
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
+import rikka.shizuku.Shizuku
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
 /**
  * Observes physical keyboard events and accessibility hover/click events.
@@ -13,6 +20,10 @@ import android.graphics.Rect
  * away from the foreground application on Android.
  */
 class KeyCaptureService : AccessibilityService() {
+    private var shizukuProcess: Process? = null
+    private var shizukuThread: Thread? = null
+    private var shizukuReceiver: BroadcastReceiver? = null
+
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
@@ -23,6 +34,18 @@ class KeyCaptureService : AccessibilityService() {
                 AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
+        shizukuReceiver=object:BroadcastReceiver(){
+            override fun onReceive(context:Context?,intent:Intent?){
+                when(intent?.action){
+                    ACTION_SHIZUKU_START -> startShizukuMouseMonitor()
+                    ACTION_SHIZUKU_STOP -> stopShizukuMouseMonitor()
+                }
+            }
+        }
+        val filter=IntentFilter().apply{addAction(ACTION_SHIZUKU_START);addAction(ACTION_SHIZUKU_STOP)}
+        if(android.os.Build.VERSION.SDK_INT>=33) registerReceiver(shizukuReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(shizukuReceiver,filter)
+        if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku") startShizukuMouseMonitor()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -56,7 +79,52 @@ class KeyCaptureService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() { stopShizukuMouseMonitor() }
+
+    private fun startShizukuMouseMonitor(){
+        if(shizukuThread?.isAlive==true) return
+        try{
+            if(!Shizuku.pingBinder() || Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) return
+        }catch(_:Exception){return}
+        shizukuThread=Thread{
+            try{
+                val process=Shizuku.newProcess(arrayOf("sh","-c","getevent -lt 2>&1"),null,null)
+                shizukuProcess=process
+                val reader=BufferedReader(InputStreamReader(process.inputStream))
+                var px=0f; var py=0f
+                while(!Thread.currentThread().isInterrupted){
+                    val line=reader.readLine()?:break
+                    val value=line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16)?:continue
+                    when{
+                        line.contains("REL_X") -> {
+                            val delta=if(value>0x7fffffffL)value-0x100000000L else value
+                            px+=delta.toFloat()
+                            sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName).putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
+                        }
+                        line.contains("REL_Y") -> {
+                            val delta=if(value>0x7fffffffL)value-0x100000000L else value
+                            py+=delta.toFloat()
+                            sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName).putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
+                        }
+                        line.contains("BTN_LEFT") && value==1L -> sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+                    }
+                }
+            }catch(_:Exception){}
+            finally{try{shizukuProcess?.destroy()}catch(_:Exception){};shizukuProcess=null}
+        }.apply{name="Bombi-Shizuku-Mouse";isDaemon=true;start()}
+    }
+
+    private fun stopShizukuMouseMonitor(){
+        try{shizukuThread?.interrupt();shizukuProcess?.destroy()}catch(_:Exception){}
+        shizukuThread=null;shizukuProcess=null
+    }
+
+    override fun onDestroy(){
+        stopShizukuMouseMonitor()
+        try{shizukuReceiver?.let{unregisterReceiver(it)}}catch(_:Exception){}
+        shizukuReceiver=null
+        super.onDestroy()
+    }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -84,6 +152,8 @@ class KeyCaptureService : AccessibilityService() {
         const val ACTION_SHORTCUT_FIXED = "com.example.bongocat.SHORTCUT_FIXED"
         const val ACTION_SHORTCUT_SMALLER = "com.example.bongocat.SHORTCUT_SMALLER"
         const val ACTION_SHORTCUT_BIGGER = "com.example.bongocat.SHORTCUT_BIGGER"
+        const val ACTION_SHIZUKU_START = "com.example.bongocat.SHIZUKU_START"
+        const val ACTION_SHIZUKU_STOP = "com.example.bongocat.SHIZUKU_STOP"
         const val EXTRA_KEY_CODE = "key_code"
         const val EXTRA_MOUSE_X = "mouse_x"
         const val EXTRA_MOUSE_Y = "mouse_y"
