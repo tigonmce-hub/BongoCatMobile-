@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             val art=ImageView(this@MainActivity).apply{setImageResource(R.drawable.bombi_scene);scaleType=ImageView.ScaleType.FIT_CENTER}
             addView(art,LinearLayout.LayoutParams(dp(280),dp(162)).apply{gravity=Gravity.CENTER})
             addView(text("BOMBI • CAT COMPANION",14f,Color.rgb(204,105,128),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-            addView(text("Teclas individuais • RGB • skins • modo compacto",13f,Color.rgb(119,107,112)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
+            addView(text("Teclas individuais • RGB • modo compacto",13f,Color.rgb(119,107,112)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
         }
         page.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(16)})
         val startCard=card();startCard.addView(text("COMEÇAR",12f,Color.rgb(204,105,128),true));startCard.addView(text("Ative o mascote flutuante",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});startCard.addView(text("Ele aparece por cima dos seus aplicativos. Você pode mover, redimensionar e abrir as opções.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
@@ -117,22 +117,6 @@ class MainActivity : Activity() {
         },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         advancedCard.addView(action("Abrir opções da janela Bombi",false){startBombiService()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
         page.addView(advancedCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
-        val customCard=card()
-        customCard.addView(text("PERSONALIZAR COM SUAS FOTOS",12f,Color.rgb(204,105,128),true))
-        customCard.addView(text("Use uma imagem da galeria como textura do teclado, mouse ou mousepad. A imagem fica salva para as próximas vezes.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
-        customCard.addView(action("Escolher foto do teclado",false){chooseTexture("keyboard")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(10)})
-        customCard.addView(action("Escolher foto do mouse",false){chooseTexture("mouse")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(7)})
-        customCard.addView(action("Escolher foto do mousepad",false){chooseTexture("mousepad")},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(7)})
-        page.addView(customCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
-        val skinCard=card()
-        skinCard.addView(text("ESCOLHA SEU BOMBI",12f,Color.rgb(204,105,128),true))
-        skinCard.addView(text("Troque a aparência do mascote a qualquer momento.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
-        val skinRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        listOf("Clássico" to "classic","Noturno" to "midnight","Morango" to "strawberry","Menta" to "mint","Baunilha" to "cream","Smoke" to "smoke").forEach{(name,skinId)->
-            skinRow.addView(action(name,false){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply();sendBroadcast(Intent(ACTION_SKIN_CHANGED).setPackage(packageName).putExtra(EXTRA_SKIN_ID,skinId));Toast.makeText(this,"Skin $name selecionada",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})
-        }
-        skinCard.addView(skinRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
-        page.addView(skinCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
         page.addView(text("DICAS RÁPIDAS",12f,Color.rgb(204,105,128),true),LinearLayout.LayoutParams(-1,-2).apply{leftMargin=dp(3);bottomMargin=dp(8)})
         page.addView(text("• Use ☰ Opções na janela para personalizar as cores.\n• O botão Compacto deixa só o gatinho visível.\n• O rastreamento depende das permissões e dos recursos oferecidos pelo Android.",14f,muted))
         setContentView(scroll)
