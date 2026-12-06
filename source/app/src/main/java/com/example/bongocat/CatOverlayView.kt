@@ -280,23 +280,6 @@ class CatOverlayView(context: Context) : View(context) {
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
-    // Cópia isolada do braço DOWN do teclado: recorta apenas os pixels opacos
-    // para que o braço do mouse nunca carregue junto a área do teclado.
-    private val mouseArmCopy:Bitmap by lazy {
-        val source=pawKeyboardDownSprite
-        val pixels=IntArray(source.width*source.height)
-        source.getPixels(pixels,0,source.width,0,0,source.width,source.height)
-        var left=source.width; var top=source.height; var right=-1; var bottom=-1
-        for(y in 0 until source.height) for(x in 0 until source.width) {
-            if(Color.alpha(pixels[y*source.width+x])>8) {
-                if(x<left) left=x
-                if(x>right) right=x
-                if(y<top) top=y
-                if(y>bottom) bottom=y
-            }
-        }
-        if(right>=left && bottom>=top) Bitmap.createBitmap(source,left,top,right-left+1,bottom-top+1) else source
-    }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -346,22 +329,106 @@ class CatOverlayView(context: Context) : View(context) {
         val mousePaint=Paint(spritePaint).apply{
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
-        val moveX=mx-80f
-        val moveY=my-210f
-        // A cena do teclado usa UMA pose por vez: UP solta, DOWN pressionada.
+        // O teclado usa uma única pose por vez: UP solta ou DOWN pressionada.
         if(keyProgress>0.5f) {
             canvas.drawBitmap(pawKeyboardDownSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         } else {
             canvas.drawBitmap(pawUpSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         }
-        // Mouse independente: a cópia recortada do braço DOWN é desenhada
-        // dentro da transformação do mouse, sem mover nenhum pixel do teclado.
-        canvas.save()
-        canvas.translate(moveX,moveY)
-        canvas.rotate(mouseTurn,130f,239f)
-        canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        canvas.drawBitmap(mouseArmCopy,null,RectF(48f,155f,174f,292f),spritePaint)
+        // O braço do mouse é calculado separadamente pela curva Bézier de kuvster.
+        drawOriginalMouseArm(canvas, mousePaint, mouseScale)
         canvas.restore()
-        canvas.restore()
+    }
+
+    /**
+     * Port fiel da geometria drawArm/get_xy de Barkuto/bongocat (kuvster.js).
+     * O ombro fica fixo; a ponta da pata e o mouse variam com a posição relativa
+     * do ponteiro. Nenhum sprite do teclado participa desta renderização.
+     */
+    private fun drawOriginalMouseArm(c:Canvas, mousePaint:Paint, mouseScale:Float) {
+        val fx=((mouseOffsetX+22f)/44f).coerceIn(0f,1f)
+        val fy=((mouseOffsetY+13f)/26f).coerceIn(0f,1f)
+        val x=-97f*fx+44f*fy+184f
+        val y=-76f*fx-40f*fy+324f
+        fun dist(x1:Float,y1:Float,x2:Float,y2:Float):Float =
+            kotlin.math.hypot((x1-x2).toDouble(),(y1-y2).toDouble()).toFloat()
+        fun bezier(t:Float, points:List<PointF>):PointF {
+            val n=points.size-1
+            var bx=1f
+            var outX=0f
+            var outY=0f
+            for(i in 0..n) {
+                if(i==0) bx=1f else bx=bx*(n-i+1).toFloat()/i.toFloat()
+                val weight=bx*Math.pow(t.toDouble(),i.toDouble()).toFloat()*
+                    Math.pow((1f-t).toDouble(),(n-i).toDouble()).toFloat()
+                outX+=points[i].x*weight
+                outY+=points[i].y*weight
+            }
+            return PointF(outX,outY)
+        }
+        val points=ArrayList<PointF>(19)
+        points.add(PointF(211f,159f))
+        var d=dist(211f,159f,x,y)
+        val cl0=211f-0.7237f*d/2f
+        val cl1=159f+0.69f*d/2f
+        val first=listOf(PointF(211f,159f),PointF(cl0,cl1),PointF(x,y))
+        for(i in 1 until 6) points.add(bezier(i/6f,first))
+        points.add(PointF(x,y))
+        var vx=y-cl1
+        var vy=cl0-x
+        var len=dist(0f,0f,vx,vy).coerceAtLeast(0.001f)
+        val ax=x+vx/len*60f
+        val ay=y+vy/len*60f
+        val rightX=258f
+        val rightY=228f
+        d=dist(rightX,rightY,ax,ay)
+        val cr0=rightX-0.6f*d/2f
+        val cr1=rightY+0.8f*d/2f
+        var sx=x-cl0
+        var sy=y-cl1
+        len=dist(0f,0f,sx,sy).coerceAtLeast(0.001f)
+        sx*=20f/len; sy*=20f/len
+        var s2x=ax-cr0
+        var s2y=ay-cr1
+        len=dist(0f,0f,s2x,s2y).coerceAtLeast(0.001f)
+        s2x*=20f/len; s2y*=20f/len
+        val second=listOf(PointF(x,y),PointF(x+sx,y+sy),PointF(ax+s2x,ay+s2y),PointF(ax,ay))
+        for(i in 1 until 6) points.add(bezier(i/6f,second))
+        points.add(PointF(ax,ay))
+        val third=listOf(PointF(rightX,rightY),PointF(cr0,cr1),PointF(ax,ay))
+        for(i in 5 downTo 1) points.add(bezier(i/6f,third))
+        points.add(PointF(rightX,rightY))
+
+        // A curva completa é reamostrada em 26 pontos, como no código de referência.
+        val armCurve=ArrayList<PointF>(27)
+        armCurve.add(PointF(points.first().x-38f,points.first().y-50f))
+        for(i in 1 until 25) {
+            val p=bezier(i/25f,points)
+            armCurve.add(PointF(p.x-38f,p.y-50f))
+        }
+        val last=points.last()
+        armCurve.add(PointF(last.x-38f,last.y-50f))
+
+        val mposX=(ax+x)/2f-52f-15f-38f
+        val mposY=(ay+y)/2f-34f+5f-50f
+        val spriteW=mouseSprite.width*mouseScale
+        val spriteH=mouseSprite.height*mouseScale
+        c.drawBitmap(mouseSprite,null,
+            RectF(mposX,mposY,mposX+spriteW,mposY+spriteH),mousePaint)
+
+        // Silhueta branca do braço, com contorno preto contínuo e arredondado.
+        val armPath=Path().apply {
+            moveTo(armCurve[0].x,armCurve[0].y)
+            for(i in 1..13) lineTo(armCurve[i].x,armCurve[i].y)
+            for(i in 13 downTo 0) lineTo(armCurve[26-i].x,armCurve[26-i].y)
+            close()
+        }
+        c.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE;style=Paint.Style.FILL
+        })
+        c.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK;style=Paint.Style.STROKE;strokeWidth=3.5f
+            strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
+        })
     }
 }
