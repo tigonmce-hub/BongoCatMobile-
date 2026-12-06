@@ -18,7 +18,7 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar Bombi 2.9 • Tutorial guiado
+      - name: Selecionar Bombi 2.9 • Tutorial passo a passo
         shell: bash
         run: |
           set -euo pipefail
