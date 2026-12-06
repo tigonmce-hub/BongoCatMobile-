@@ -81,6 +81,7 @@ class KeyCaptureService : AccessibilityService() {
                 shizukuMouseActive=true
                 val reader=BufferedReader(InputStreamReader(process.inputStream))
                 var px=0f; var py=0f
+                var frameDx=0f; var frameDy=0f
                 while(!Thread.currentThread().isInterrupted){
                     val line=reader.readLine()?:break
                     when {
@@ -89,8 +90,17 @@ class KeyCaptureService : AccessibilityService() {
                         line.contains("REL_X") || line.contains("REL_Y") -> {
                             val raw=line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                             val delta=if(raw>0x7fffffffL) raw-0x100000000L else raw
-                            if(line.contains("REL_X")) px+=delta.toFloat() else py+=delta.toFloat()
-                            sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName).putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
+                            if(line.contains("REL_X")) frameDx+=delta.toFloat() else frameDy+=delta.toFloat()
+                        }
+                        // Envia uma única atualização por quadro do dispositivo, não uma
+                        // transmissão separada para REL_X e outra para REL_Y.
+                        line.contains("SYN_REPORT") -> {
+                            if(frameDx!=0f || frameDy!=0f) {
+                                px+=frameDx; py+=frameDy
+                                sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                                    .putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
+                                frameDx=0f; frameDy=0f
+                            }
                         }
                     }
                 }
