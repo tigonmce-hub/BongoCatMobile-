@@ -75,6 +75,7 @@ class CatOverlayView(context: Context) : View(context) {
             "strawberry" -> { white.color=Color.rgb(255,224,231); pink.color=Color.rgb(239,92,132); softPink.color=Color.rgb(255,190,207) }
             "cream" -> { white.color=Color.rgb(247,225,185); pink.color=Color.rgb(214,145,105); softPink.color=Color.rgb(250,211,172) }
             "mint" -> { white.color=Color.rgb(218,249,235); pink.color=Color.rgb(92,185,151); softPink.color=Color.rgb(174,232,205) }
+            "smoke" -> { white.color=Color.rgb(105,108,118); pink.color=Color.rgb(170,174,190); softPink.color=Color.rgb(205,207,216) }
             else -> { white.color=Color.WHITE; pink.color=Color.rgb(244,137,157); softPink.color=Color.rgb(255,218,226) }
         }
         invalidate()
@@ -99,83 +100,33 @@ class CatOverlayView(context: Context) : View(context) {
     override fun onAttachedToWindow(){super.onAttachedToWindow();if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
     override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
 
-    /** Dispara no mesmo ACTION_DOWN recebido pelo serviço de acessibilidade. */
-    fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) {
-        pressedKey=keyCode
-        val target=keyCenter(keyCode)
-        val targetX=target.first
-        val targetY=target.second-2f
-        val startX=rightReachX
-        val startY=rightReachY
-        keyAnimator?.cancel()
-        keyProgress=0f
-        keyAnimator=ValueAnimator.ofFloat(0f,1f,0f).apply {
-            duration=280
-            interpolator=AccelerateDecelerateInterpolator()
-            addUpdateListener { animator ->
-                val p=animator.animatedValue as Float
-                val returning=animator.currentPlayTime >= animator.duration/2
-                val t=if(returning) (1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
-                if(returning) {
-                    rightReachX=targetX+(394.5f-targetX)*t
-                    rightReachY=targetY+(234f-targetY)*t
-                } else {
-                    rightReachX=startX+(targetX-startX)*t
-                    rightReachY=startY+(targetY-startY)*t
-                }
-                keyProgress=p
-                invalidate()
-            }
-            addListener(object:AnimatorListenerAdapter(){
-                override fun onAnimationEnd(animation:Animator) {
-                    rightReachX=394.5f
-                    rightReachY=234f
-                    keyProgress=0f
-                    pressedKey=-1
-                    invalidate()
-                }
-            })
-            start()
-        }
+    /** UP permanece visível até o evento real de pressionar. */
+    private val heldKeys = linkedSetOf<Int>()
+    fun keyDown(keyCode:Int) {
+        heldKeys.add(keyCode); pressedKey=keyCode
+        val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
+        keyProgress=1f; invalidate()
     }
-    fun mouseClick() {
-        mouseAnimator?.cancel()
-        mouseProgress=0f
-        mouseAnimator=ValueAnimator.ofFloat(0f,1f,0f).apply {
-            duration=250
-            interpolator=AccelerateDecelerateInterpolator()
-            addUpdateListener { animator ->
-                val p=animator.animatedValue as Float
-                val returning=animator.currentPlayTime>=animator.duration/2
-                val t=if(returning)(1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
-                if(returning){
-                    mousePawX=130f+(394.5f-130f)*t
-                    mousePawY=239f+(234f-239f)*t
-                }else{
-                    mousePawX=394.5f+(130f-394.5f)*t
-                    mousePawY=234f+(239f-234f)*t
-                }
-                mouseProgress=p
-                invalidate()
-            }
-            addListener(object:AnimatorListenerAdapter(){
-                override fun onAnimationEnd(animation:Animator){
-                    mousePawX=394.5f;mousePawY=234f;mouseProgress=0f;invalidate()
-                }
-            })
-            start()
-        }
+    fun keyUp(keyCode:Int) {
+        heldKeys.remove(keyCode)
+        if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f; keyProgress=0f }
+        else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f; keyProgress=1f }
+        invalidate()
     }
+    fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
+    fun mouseDown() { mouseProgress=1f; invalidate() }
+    fun mouseUp() { mouseProgress=0f; invalidate() }
+    fun mouseClick() { mouseDown(); postDelayed({ mouseUp() },105L) }
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
         if(lastMouseX.isNaN()){lastMouseX=x;lastMouseY=y;return}
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        mouseOffsetX=(mouseOffsetX + dx*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-94f,94f)
-        mouseOffsetY=(mouseOffsetY + dy*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-50f,50f)
-        mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        mouseOffsetX=(mouseOffsetX + dx*0.018f*mouseSensitivity*mouseSpeed).coerceIn(-12f,12f)
+        mouseOffsetY=(mouseOffsetY + dy*0.018f*mouseSensitivity*mouseSpeed).coerceIn(-7f,7f)
+        mouseLean=(mouseLean + dx*0.012f*mouseSensitivity).coerceIn(-5f,5f)
+        mouseTurn=(dx*0.035f*mouseSensitivity).coerceIn(-2f,2f)
         invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -435,23 +386,13 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
-        // Cada pata tem uma única camada visível: sprite em repouso OU braço animado.
-        // A cena base não contém as patas; os dois sprites transparentes são as poses de repouso.
-        if(mouseProgress>0.02f) {
-            drawLeftArm(canvas)
-        } else {
-            canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        }
-        if(keyProgress>0.02f) {
-            drawRightArm(canvas)
-            val target=keyCenter(pressedKey)
-            canvas.drawCircle(target.first,target.second,5f+3f*keyProgress,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb((70*keyProgress).toInt(),255,255,255)})
-        } else {
-            rightPawSprite?.let { canvas.drawBitmap(it,null,RectF(0f,0f,612f,354f),spritePaint) } ?: drawRightArm(canvas)
-        }
-        if(keyProgress>0.05f) {
-            val effect=Paint(spritePaint).apply { alpha=(keyProgress*105f).toInt().coerceIn(0,105) }
+        // UP usa o sprite original de repouso. DOWN troca somente a pata acionada.
+        // Não desenhar braços vetoriais extras: causavam braços soltos e mãos duplicadas.
+        canvas.drawBitmap(raisedPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        if(mouseProgress>0.5f) canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        if(keyProgress>0.5f) rightPawSprite?.let { canvas.drawBitmap(it,null,RectF(0f,0f,612f,354f),spritePaint) }
+        if(keyProgress>0.5f) {
+            val effect=Paint(spritePaint).apply { alpha=90 }
             canvas.drawBitmap(smokeSprite,null,RectF(0f,0f,612f,354f),effect)
         }
         canvas.restore()
