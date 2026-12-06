@@ -61,6 +61,16 @@ class MainActivity : Activity() {
         text=label;textSize=14f;isAllCaps=false;setTextColor(if(primary)Color.WHITE else ink);background=rounded(if(primary)Color.rgb(225,112,137) else blush,16);setPadding(dp(12),dp(8),dp(12),dp(8));setOnClickListener{onClick()}
     }
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+        // Preserve the real fatal exception so the next launch can show why Android killed Bombi.
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val trace = java.io.StringWriter().also { error.printStackTrace(java.io.PrintWriter(it)) }.toString()
+                getSharedPreferences("bongo_custom",MODE_PRIVATE).edit()
+                    .putString("last_fatal_crash", trace.take(6000)).commit()
+            } catch (_: Exception) {}
+            previousHandler?.uncaughtException(thread,error)
+        }
         window.statusBarColor=Color.rgb(255,247,248);window.navigationBarColor=Color.rgb(255,247,248);window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         val page=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(26));setBackgroundColor(Color.rgb(255,247,248))}
         val scroll=ScrollView(this).apply{isFillViewport=true;addView(page)}
@@ -101,6 +111,18 @@ class MainActivity : Activity() {
         page.addView(text("DICAS RÁPIDAS",12f,Color.rgb(204,105,128),true),LinearLayout.LayoutParams(-1,-2).apply{leftMargin=dp(3);bottomMargin=dp(8)})
         page.addView(text("• Use ☰ Opções na janela para personalizar as cores.\n• O botão Compacto deixa só o gatinho visível.\n• O rastreamento depende das permissões e dos recursos oferecidos pelo Android.",14f,muted))
         setContentView(scroll)
+        val lastError=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("overlay_start_error",null)
+        val lastCrash=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("last_fatal_crash",null)
+        if(lastCrash!=null){
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Diagnóstico da falha do Bombi")
+                .setMessage(lastCrash.take(3500))
+                .setPositiveButton("OK",null)
+                .setNeutralButton("Limpar diagnóstico"){_,_->getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("last_fatal_crash").remove("overlay_start_error").apply()}
+                .show()
+        } else if(lastError!=null) {
+            Toast.makeText(this,"Última falha da janela: $lastError",Toast.LENGTH_LONG).show()
+        }
     }
     private fun startBombiService(){
         try {
