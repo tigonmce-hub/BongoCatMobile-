@@ -43,6 +43,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var pressedKey = -1
     private var keyProgress = 0f
     private var mouseProgress = 0f
+    // Estado real do botão: não depende de movimento nem do timeout de clique sintético.
+    private var mouseButtonHeld = false
     private var mouseLean = 0f
     private var mouseTurn = 0f
     private var mouseOffsetX = 0f
@@ -111,9 +113,29 @@ class CatOverlayView(context: Context) : View(context) {
         invalidate()
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
-    fun mouseDown() { mouseProgress=1f; invalidate() }
-    fun mouseUp() { mouseProgress=0f; invalidate() }
-    fun mouseClick() { mouseDown(); postDelayed({ mouseUp() },105L) }
+    fun mouseDown() {
+        mouseButtonHeld=true
+        mouseProgress=1f
+        invalidate()
+    }
+    fun mouseUp() {
+        mouseButtonHeld=false
+        mouseProgress=0f
+        invalidate()
+    }
+    fun mouseClick() {
+        // Clique de acessibilidade é apenas um pulso. Se o botão físico estiver
+        // pressionado, nunca deixa o pulso sintético soltar a pata antes do ACTION_UP.
+        if(mouseButtonHeld) return
+        mouseProgress=1f
+        invalidate()
+        postDelayed({
+            if(!mouseButtonHeld) {
+                mouseProgress=0f
+                invalidate()
+            }
+        },105L)
+    }
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
         if(lastMouseX.isNaN()){lastMouseX=x;lastMouseY=y;return}
