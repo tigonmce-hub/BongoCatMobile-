@@ -17,6 +17,8 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.ScrollView
+import android.widget.Toast
 
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -29,6 +31,13 @@ class OverlayService : Service() {
     private var catSize = 280
     private var compact = false
     private var opacity = 100
+    private var stretchX = 1f
+    private var stretchY = 1f
+    private var mouseSensitivity = 100
+    private var mouseSpeed = 155
+    private var fixed = false
+    private var mouseMode = "safe"
+    private var settingsScroll: ScrollView? = null
     private var keyboardColor = Color.WHITE
         private var mouseColor = Color.rgb(205, 205, 208)
     private var mousepadColor = Color.rgb(150, 150, 153)
@@ -43,6 +52,10 @@ class OverlayService : Service() {
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
                 )
                 KeyCaptureService.ACTION_MOUSE_CLICK -> cat?.mouseClick()
+                KeyCaptureService.ACTION_SHORTCUT_TOGGLE -> cat?.visibility = if(cat?.visibility==View.VISIBLE) View.GONE else View.VISIBLE
+                KeyCaptureService.ACTION_SHORTCUT_FIXED -> { fixed=!fixed; Toast.makeText(this@OverlayService,if(fixed)"Bombi fixado" else "Bombi livre",Toast.LENGTH_SHORT).show() }
+                KeyCaptureService.ACTION_SHORTCUT_SMALLER -> resize(-20)
+                KeyCaptureService.ACTION_SHORTCUT_BIGGER -> resize(20)
                 MainActivity.ACTION_SKIN_CHANGED -> {
                     val skinId = intent.getStringExtra(MainActivity.EXTRA_SKIN_ID) ?: return
                     cat?.setSkin(skinId)
@@ -71,6 +84,7 @@ class OverlayService : Service() {
             @Suppress("DEPRECATION")
             registerReceiver(inputReceiver, filter)
         }
+        mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
         notification()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         buildOverlay()
