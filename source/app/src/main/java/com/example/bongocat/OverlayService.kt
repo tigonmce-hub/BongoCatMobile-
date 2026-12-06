@@ -49,7 +49,7 @@ class OverlayService : Service() {
         if(requestCode==501){
             if(grantResult==PackageManager.PERMISSION_GRANTED){
                 sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
-                Toast.makeText(this,"Shizuku autorizado: rastreamento do mouse iniciado",Toast.LENGTH_SHORT).show()
+                Toast.makeText(this,"Permissão Shizuku concedida; tentando iniciar o rastreamento",Toast.LENGTH_SHORT).show()
             }else Toast.makeText(this,"Permissão Shizuku negada",Toast.LENGTH_SHORT).show()
         }
     }
@@ -235,7 +235,7 @@ class OverlayService : Service() {
             },LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(modes)
-        settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade desses eventos. Shizuku abre o app para configuração; a captura global contínua ainda depende do suporte do dispositivo.",12f))
+        settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade. Shizuku pede autorização e tenta ler o mouse físico global sem bloquear; se o aparelho impedir getevent, o Bombi volta aos eventos de acessibilidade.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",200,mouseSpeed-50){ value -> mouseSpeed=50+value; cat?.setMouseSpeed(mouseSpeed/100f) }
         settingsPanel.addView(label("ATALHOS DE TECLADO FÍSICO",12f))
