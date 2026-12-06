@@ -232,11 +232,17 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
     private fun keyboardPoint(u:Float,v:Float):PointF {
-        // Teclado ampliado, com a perspectiva compartilhada pelas teclas e pela animação.
-        // Perspectiva diagonal do teclado do desenho original.
-        val topX=246f+(599f-246f)*u; val topY=221f+(285f-221f)*u
-        val bottomX=245f+(559f-245f)*u; val bottomY=286f+(350f-286f)*u
-        return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
+        // Coordenadas medidas sobre o teclado que já existe em bombi_scene.webp.
+        // A borda de trás vai aproximadamente de (285,220) a (600,275);
+        // a borda da frente vai de (248,300) a (560,352).
+        val topX=285f+(600f-285f)*u
+        val topY=220f+(275f-220f)*u
+        val bottomX=248f+(560f-248f)*u
+        val bottomY=300f+(352f-300f)*u
+        return PointF(
+            topX+(bottomX-topX)*v,
+            topY+(bottomY-topY)*v
+        )
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
         val insetU=0.012f; val insetV=0.018f
@@ -288,47 +294,62 @@ class CatOverlayView(context: Context) : View(context) {
         if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(270f,352f,622f,302f,strip)}
     }
     private fun drawLeftArm(c:Canvas){
-        // Ombro e destino usam coordenadas da cena 612x354; onDraw aplica
-        // uma única escala/centralização, então a pata acompanha qualquer tamanho.
-        val endX=mousePawX + mouseOffsetX*0.25f
-        val endY=mousePawY + mouseOffsetY*0.20f
+        // A pata esquerda acompanha exatamente o centro do mouse desenhado em onDraw.
+        val endX=130f+mouseOffsetX*0.80f
+        val endY=239f+mouseOffsetY*0.60f
         val shoulderX=202f
         val shoulderY=171f
-        path(c,white){
+        val armPath=Path().apply {
             moveTo(shoulderX,shoulderY)
-            cubicTo(178f,183f,150f,207f,endX-17f,endY-8f)
-            cubicTo(endX-28f,endY+8f,endX-13f,endY+25f,endX+12f,endY+17f)
-            cubicTo(168f,252f,188f,218f,222f,204f)
-            close()
+            cubicTo(184f,184f,158f,211f,endX-5f,endY-8f)
         }
-        path(c,outline){
-            moveTo(shoulderX,shoulderY)
-            cubicTo(178f,183f,150f,207f,endX-17f,endY-8f)
-            cubicTo(endX-28f,endY+8f,endX-13f,endY+25f,endX+12f,endY+17f)
-            cubicTo(168f,252f,188f,218f,222f,204f)
+        val armFill=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=white.color; style=Paint.Style.STROKE; strokeWidth=25f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
         }
-        c.drawOval(RectF(endX-18f,endY-9f,endX+18f,endY+17f),softPink)
-        c.drawOval(RectF(endX-16f,endY-7f,endX+16f,endY+15f),white)
-        c.drawOval(RectF(endX-8f,endY+2f,endX+8f,endY+11f),pink)
-        c.drawCircle(endX-12f,endY-5f,4f,pink)
-        c.drawCircle(endX-4f,endY-9f,4f,pink)
-        c.drawCircle(endX+5f,endY-9f,4f,pink)
-        c.drawCircle(endX+13f,endY-4f,4f,pink)
+        val armLine=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+        }
+        c.drawPath(armPath,armFill)
+        c.drawPath(armPath,armLine)
+        val paw=RectF(endX-19f,endY-14f,endX+19f,endY+15f)
+        c.drawOval(paw,white)
+        c.drawOval(paw,outline)
+        c.drawOval(RectF(endX-8f,endY+1f,endX+8f,endY+10f),softPink)
+        c.drawOval(RectF(endX-7f,endY+2f,endX+7f,endY+9f),pink)
+        c.drawCircle(endX-12f,endY-6f,4f,pink)
+        c.drawCircle(endX-4f,endY-10f,4f,pink)
+        c.drawCircle(endX+5f,endY-10f,4f,pink)
+        c.drawCircle(endX+13f,endY-5f,4f,pink)
     }
     private fun drawRightArm(c:Canvas){
         val x=rightReachX
         val y=rightReachY
-        // Braço sai de trás da borda da mesa e alcança a tecla pressionada.
-        path(c,white){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+10f,y-10f);cubicTo(x+18f,y-5f,x+16f,y+9f,x+5f,y+11f);cubicTo(x-7f,y+13f,x-13f,y+4f,x-9f,y-7f);cubicTo(430f,218f,438f,181f,454f,166f);close()}
-        path(c,outline){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+10f,y-10f);cubicTo(x+18f,y-5f,x+16f,y+9f,x+5f,y+11f);cubicTo(x-7f,y+13f,x-13f,y+4f,x-9f,y-7f);cubicTo(430f,218f,438f,181f,454f,166f)}
-        // Patinha larga: cobre a tecla pressionada e parte das teclas vizinhas,
-        // como no desenho de referência, em vez de parecer um dedo minúsculo.
-        val pawOutline=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;style=Paint.Style.STROKE;strokeWidth=4.2f;strokeCap=Paint.Cap.ROUND}
-        c.drawOval(RectF(x-18f,y-13f,x+18f,y+15f),white)
-        c.drawOval(RectF(x-18f,y-13f,x+18f,y+15f),pawOutline)
+        // A pata direita parte do ombro direito e termina no centro da tecla.
+        val armPath=Path().apply {
+            moveTo(458f,169f)
+            cubicTo(475f,185f,x+68f,y-42f,x,y-8f)
+        }
+        val armFill=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=white.color; style=Paint.Style.STROKE; strokeWidth=25f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+        }
+        val armLine=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+        }
+        c.drawPath(armPath,armFill)
+        c.drawPath(armPath,armLine)
+        val paw=RectF(x-19f,y-14f,x+19f,y+15f)
+        c.drawOval(paw,white)
+        c.drawOval(paw,outline)
         c.drawOval(RectF(x-8f,y+1f,x+8f,y+10f),softPink)
         c.drawOval(RectF(x-7f,y+2f,x+7f,y+9f),pink)
-        c.drawCircle(x-12f,y-7f,4.1f,pink);c.drawCircle(x-4f,y-11f,4.2f,pink);c.drawCircle(x+5f,y-11f,4.2f,pink);c.drawCircle(x+13f,y-6f,4.0f,pink)
+        c.drawCircle(x-12f,y-6f,4f,pink)
+        c.drawCircle(x-4f,y-10f,4f,pink)
+        c.drawCircle(x+5f,y-10f,4f,pink)
+        c.drawCircle(x+13f,y-5f,4f,pink)
     }
     private fun drawBackground(c:Canvas) {
         val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
@@ -414,10 +435,13 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
-        // A cena base já contém a pata esquerda em repouso. Não redesenhe
-        // leftPawSprite por cima: isso criava uma segunda pata estática.
-        // Durante a digitação, substitua a pata direita de repouso por um braço
-        // vetorial ancorado no ombro; ele usa o mesmo canvas escalado da cena.
+        // Cada pata tem uma única camada visível: sprite em repouso OU braço animado.
+        // A cena base não contém as patas; os dois sprites transparentes são as poses de repouso.
+        if(mouseProgress>0.02f) {
+            drawLeftArm(canvas)
+        } else {
+            canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        }
         if(keyProgress>0.02f) {
             drawRightArm(canvas)
             val target=keyCenter(pressedKey)
@@ -426,8 +450,6 @@ class CatOverlayView(context: Context) : View(context) {
         } else {
             rightPawSprite?.let { canvas.drawBitmap(it,null,RectF(0f,0f,612f,354f),spritePaint) } ?: drawRightArm(canvas)
         }
-        // No clique do mouse, a pata esquerda animada substitui a camada de repouso.
-        if(mouseProgress>0.02f) drawLeftArm(canvas)
         if(keyProgress>0.05f) {
             val effect=Paint(spritePaint).apply { alpha=(keyProgress*105f).toInt().coerceIn(0,105) }
             canvas.drawBitmap(smokeSprite,null,RectF(0f,0f,612f,354f),effect)
