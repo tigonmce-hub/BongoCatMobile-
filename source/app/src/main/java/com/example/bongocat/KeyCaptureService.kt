@@ -115,7 +115,7 @@ class KeyCaptureService : AccessibilityService() {
                             py+=delta.toFloat()
                             sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName).putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
                         }
-                        line.contains("BTN_LEFT") && value==1L -> sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+                        line.contains("BTN_LEFT") && (value==1L || line.contains(" DOWN")) -> sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
                     }
                 }
             }catch(_:Exception){}
