@@ -9,6 +9,7 @@ import android.animation.ValueAnimator
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -119,10 +120,19 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        mouseOffsetX=(mouseOffsetX + dx*0.018f*mouseSensitivity*mouseSpeed).coerceIn(-12f,12f)
-        mouseOffsetY=(mouseOffsetY + dy*0.018f*mouseSensitivity*mouseSpeed).coerceIn(-7f,7f)
-        mouseLean=(mouseLean + dx*0.012f*mouseSensitivity).coerceIn(-5f,5f)
-        mouseTurn=(dx*0.035f*mouseSensitivity).coerceIn(-2f,2f)
+        // Resposta imediata ao movimento: sem espera/polling artificial.
+        // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
+        mouseOffsetX=(mouseOffsetX + dx*0.045f*mouseSensitivity*mouseSpeed).coerceIn(-22f,22f)
+        mouseOffsetY=(mouseOffsetY + dy*0.045f*mouseSensitivity*mouseSpeed).coerceIn(-13f,13f)
+        mouseLean=(dx*0.035f*mouseSensitivity).coerceIn(-5f,5f)
+        val targetTurn=(dx*0.10f*mouseSensitivity).coerceIn(-7f,7f)
+        mouseTurnAnimator?.cancel()
+        mouseTurnAnimator=ValueAnimator.ofFloat(mouseTurn,targetTurn).apply{
+            duration=65L
+            interpolator=LinearInterpolator()
+            addUpdateListener{mouseTurn=it.animatedValue as Float;invalidate()}
+            start()
+        }
         invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
