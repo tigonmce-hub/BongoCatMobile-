@@ -60,6 +60,7 @@ class KeyCaptureService : AccessibilityService() {
         // Do not require a source for every event: some accessibility events have none.
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_MOVE,
             AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
             AccessibilityEvent.TYPE_VIEW_CLICKED,
             AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
