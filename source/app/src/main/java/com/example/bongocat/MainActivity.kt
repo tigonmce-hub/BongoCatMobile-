@@ -96,13 +96,13 @@ class MainActivity : Activity() {
         val advancedCard=card()
         advancedCard.addView(text("MOUSE AVANÇADO • SHIZUKU",12f,Color.rgb(204,105,128),true))
         advancedCard.addView(text("Configure o rastreamento do mouse físico. O modo Shizuku exige o aplicativo Shizuku instalado, serviço iniciado e autorização concedida.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
-        advancedCard.addView(action("Selecionar modo Shizuku",true){
+        advancedCard.addView(action("Ativar e autorizar Shizuku",true){
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode","shizuku").apply()
-            val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-            if(launch!=null){
-                try{startActivity(launch)}catch(e:Exception){Toast.makeText(this,"Não foi possível abrir Shizuku: ${e.message}",Toast.LENGTH_LONG).show()}
+            if(!Settings.canDrawOverlays(this)){
+                Toast.makeText(this,"Primeiro permita que o Bombi apareça sobre outros apps. Depois toque novamente.",Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
             }else{
-                Toast.makeText(this,"Shizuku não está instalado. Instale o app Shizuku e inicie o serviço antes de autorizar o Bombi.",Toast.LENGTH_LONG).show()
+                startBombiService("com.example.bongocat.CONFIGURE_SHIZUKU")
             }
         },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
         advancedCard.addView(action("Abrir configurações do Shizuku",false){
@@ -143,9 +143,9 @@ class MainActivity : Activity() {
             Toast.makeText(this,"Última falha da janela: $lastError",Toast.LENGTH_LONG).show()
         }
     }
-    private fun startBombiService(){
+    private fun startBombiService(action:String?=null){
         try {
-            val serviceIntent=Intent(this,OverlayService::class.java)
+            val serviceIntent=Intent(this,OverlayService::class.java).apply { if(action!=null)this.action=action }
             if(Build.VERSION.SDK_INT>=26) startForegroundService(serviceIntent) else startService(serviceIntent)
             Toast.makeText(this,"Iniciando janela do Bombi...",Toast.LENGTH_SHORT).show()
         } catch(e:Exception) {
