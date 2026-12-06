@@ -151,8 +151,8 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        mouseOffsetX=(mouseOffsetX + dx*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-58f,58f)
-        mouseOffsetY=(mouseOffsetY + dy*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-30f,30f)
+        mouseOffsetX=(mouseOffsetX + dx*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-94f,94f)
+        mouseOffsetY=(mouseOffsetY + dy*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-50f,50f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
         mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         invalidate()
@@ -340,8 +340,8 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         drawFaceAccessories(canvas)
         // Mouse gamer fornecido, sobre o mousepad da própria cena.
-        val mx=(45f+mouseOffsetX*0.35f).coerceIn(5f,155f)
-        val my=(210f+mouseOffsetY*0.25f).coerceIn(198f,245f)
+        val mx=(80f+mouseOffsetX*0.80f).coerceIn(5f,165f)
+        val my=(210f+mouseOffsetY*0.60f).coerceIn(195f,245f)
         val mouseScale=if(mouseProgress>0f)0.94f else 1f
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),spritePaint)
         // Patinha esquerda fica apoiada. A direita usa o sprite levantado para alcançar a tecla.
