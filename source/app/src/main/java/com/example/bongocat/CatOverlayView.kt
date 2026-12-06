@@ -338,12 +338,34 @@ class CatOverlayView(context: Context) : View(context) {
         }
         // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
+        val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
+        canvas.save()
+        canvas.clipPath(padPath)
+        canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=mousepadColor;alpha=48})
+        canvas.restore()
+        val keyboardPath=Path().apply{moveTo(246f,221f);lineTo(599f,285f);lineTo(559f,350f);lineTo(245f,286f);close()}
+        canvas.save()
+        canvas.clipPath(keyboardPath)
+        canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=58})
+        if(rgbEnabled){
+            val rgb=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+                shader=LinearGradient(245f,230f,590f,315f,intArrayOf(Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA),null,Shader.TileMode.CLAMP)
+                alpha=105
+            }
+            canvas.drawRect(230f,210f,610f,355f,rgb)
+        }
+        canvas.restore()
         drawFaceAccessories(canvas)
         // Mouse gamer fornecido, sobre o mousepad da própria cena.
         val mx=(80f+mouseOffsetX*0.80f).coerceIn(5f,165f)
         val my=(210f+mouseOffsetY*0.60f).coerceIn(195f,245f)
-        val mouseScale=if(mouseProgress>0f)0.94f else 1f
-        canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),spritePaint)
+        val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
+        val mouseScale=styleScale*(if(mouseProgress>0f)0.94f else 1f)
+        val mousePaint=Paint(spritePaint).apply{
+            if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
+        }
+        canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
         // Patinha esquerda fica apoiada. A direita usa o sprite levantado para alcançar a tecla.
         canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(keyProgress>0.02f) {
