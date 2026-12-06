@@ -57,32 +57,12 @@ class KeyCaptureService : AccessibilityService() {
         event ?: return
         // Shizuku mode reads relative pointer deltas directly; ignore coarse view-center hover events.
         if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku" && shizukuMouseActive) return
-        // Do not require a source for every event: some accessibility events have none.
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
-            AccessibilityEvent.TYPE_VIEW_HOVER_EXIT,
-            AccessibilityEvent.TYPE_VIEW_CLICKED,
-            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
-                val bounds = Rect()
-                val source = event.source
-                try {
-                    source?.getBoundsInScreen(bounds)
-                } catch (_: Exception) {
-                } finally {
-                    source?.recycle()
-                }
-                if (!bounds.isEmpty) {
-                    sendBroadcast(
-                        Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                            .putExtra(EXTRA_MOUSE_X, bounds.exactCenterX())
-                            .putExtra(EXTRA_MOUSE_Y, bounds.exactCenterY())
-                    )
-                }
-                if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
-                    event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
-                    sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
-                }
-            }
+        // Eventos de acessibilidade de foco/hover não representam a posição real do cursor.
+        // Usá-los fazia o mouse saltar sozinho entre centros de componentes.
+        // Movimento real é lido somente pelo monitor Shizuku; aqui ficam apenas cliques.
+        if(event.eventType==AccessibilityEvent.TYPE_VIEW_CLICKED ||
+            event.eventType==AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
+            sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
         }
     }
 
