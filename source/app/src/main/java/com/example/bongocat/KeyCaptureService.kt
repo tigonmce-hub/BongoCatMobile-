@@ -23,6 +23,7 @@ class KeyCaptureService : AccessibilityService() {
     private var shizukuProcess: Process? = null
     private var shizukuThread: Thread? = null
     private var shizukuReceiver: BroadcastReceiver? = null
+    @Volatile private var shizukuMouseActive = false
 
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
@@ -55,7 +56,7 @@ class KeyCaptureService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         // Shizuku mode reads relative pointer deltas directly; ignore coarse view-center hover events.
-        if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku") return
+        if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku" && shizukuMouseActive) return
         // Do not require a source for every event: some accessibility events have none.
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
@@ -97,6 +98,7 @@ class KeyCaptureService : AccessibilityService() {
                 val method=Shizuku::class.java.getDeclaredMethod("newProcess",Array<String>::class.java,Array<String>::class.java,String::class.java).apply{isAccessible=true}
                 val process=method.invoke(null,arrayOf("sh","-c","getevent -lt 2>&1"),null,null) as Process
                 shizukuProcess=process
+                shizukuMouseActive=true
                 val reader=BufferedReader(InputStreamReader(process.inputStream))
                 var px=0f; var py=0f
                 while(!Thread.currentThread().isInterrupted){
@@ -117,12 +119,13 @@ class KeyCaptureService : AccessibilityService() {
                     }
                 }
             }catch(_:Exception){}
-            finally{try{shizukuProcess?.destroy()}catch(_:Exception){};shizukuProcess=null}
+            finally{shizukuMouseActive=false;try{shizukuProcess?.destroy()}catch(_:Exception){};shizukuProcess=null}
         }.apply{name="Bombi-Shizuku-Mouse";isDaemon=true;start()}
     }
 
     private fun stopShizukuMouseMonitor(){
         try{shizukuThread?.interrupt();shizukuProcess?.destroy()}catch(_:Exception){}
+        shizukuMouseActive=false
         shizukuThread=null;shizukuProcess=null
     }
 
