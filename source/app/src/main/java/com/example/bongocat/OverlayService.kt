@@ -54,8 +54,8 @@ class OverlayService : Service() {
         }
     }
     private var keyboardColor = Color.WHITE
-        private var mouseColor = Color.rgb(205, 205, 208)
-    private var mousepadColor = Color.rgb(150, 150, 153)
+    private var mouseColor = Color.WHITE
+    private var mousepadColor = Color.WHITE
     private var mouseStyle = 0
     private var rgbEnabled = false
     private val inputReceiver = object : BroadcastReceiver() {
