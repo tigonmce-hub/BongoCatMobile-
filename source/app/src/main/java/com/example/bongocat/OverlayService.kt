@@ -123,6 +123,35 @@ class OverlayService : Service() {
         setOnClickListener { action() }
     }
 
+
+    private fun addSlider(panel:LinearLayout,title:String,maxValue:Int,initial:Int,onChange:(Int)->Unit){
+        val heading=label("$title: $initial",12f)
+        panel.addView(heading)
+        val bar=SeekBar(this).apply{
+            max=maxValue
+            progress=initial.coerceIn(0,maxValue)
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onProgressChanged(seekBar:SeekBar?,value:Int,fromUser:Boolean){
+                    heading.text="$title: $value"
+                    if(fromUser) onChange(value)
+                }
+                override fun onStartTrackingTouch(seekBar:SeekBar?){}
+                override fun onStopTrackingTouch(seekBar:SeekBar?){}
+            })
+        }
+        panel.addView(bar)
+    }
+
+    private fun openShizuku(){
+        val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if(launch!=null){
+            try{launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch)}
+            catch(_:Exception){Toast.makeText(this,"Não foi possível abrir o Shizuku",Toast.LENGTH_SHORT).show()}
+        }else{
+            Toast.makeText(this,"Instale e inicie o Shizuku para configurar esse modo",Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun buildOverlay() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -151,6 +180,28 @@ class OverlayService : Service() {
         }
         settings = settingsPanel
         settingsPanel.addView(label("BOMBI  •  ESTÚDIO 3D", 12f))
+
+        settingsPanel.addView(label("BOMBI • CONTROLES DA JANELA",12f))
+        settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
+        addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
+        addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
+        addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
+        settingsPanel.addView(label("MOUSE E TECLADO",12f))
+        val modes=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("Seguro" to "safe","Completo" to "complete","Shizuku" to "shizuku").forEach{(name,id)->
+            modes.addView(button(name){
+                mouseMode=id
+                getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
+                if(id=="shizuku") openShizuku() else Toast.makeText(this,"Modo $name selecionado",Toast.LENGTH_SHORT).show()
+            },LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(modes)
+        settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade desses eventos. Shizuku abre o app para configuração; a captura global contínua ainda depende do suporte do dispositivo.",12f))
+        addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
+        addSlider(settingsPanel,"Velocidade do mouse",200,mouseSpeed-50){ value -> mouseSpeed=50+value; cat?.setMouseSpeed(mouseSpeed/100f) }
+        settingsPanel.addView(label("ATALHOS DE TECLADO FÍSICO",12f))
+        settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
+
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
         settingsPanel.addView(label("Tamanho do gato"))
@@ -249,6 +300,8 @@ class OverlayService : Service() {
             setMousepadColor(mousepadColor)
             setMouseStyle(mouseStyle)
             setRgbEnabled(rgbEnabled)
+            setMouseSensitivity(mouseSensitivity/100f)
+            setMouseSpeed(mouseSpeed/100f)
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
             setHatStyle(prefs.getInt("hat_style",0))
             setGlassesStyle(prefs.getInt("glasses_style",0))
@@ -259,7 +312,15 @@ class OverlayService : Service() {
             }
         }
         container.addView(bar)
-        container.addView(settingsPanel)
+        val settingsScrollView=ScrollView(this).apply{
+            isFillViewport=false
+            addView(settingsPanel,ScrollView.LayoutParams(-1,-2))
+            visibility=View.GONE
+            background=GradientDrawable().apply{setColor(0xF7FFFFFF.toInt());cornerRadius=22f}
+            layoutParams=LinearLayout.LayoutParams(dp(340),dp(380)).apply{topMargin=dp(6)}
+        }
+        settingsScroll=settingsScrollView
+        container.addView(settingsScrollView)
         root = container
 
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -309,14 +370,14 @@ class OverlayService : Service() {
     }
 
     private fun toggleSettings() {
-        settings?.visibility = if (settings?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        settingsScroll?.visibility = if (settingsScroll?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         updateWindow()
     }
 
     private fun toggleCompact() {
         compact = !compact
         controls?.visibility = if (compact) View.GONE else View.VISIBLE
-        settings?.visibility = View.GONE
+        settingsScroll?.visibility = View.GONE
         updateWindow()
     }
 
@@ -335,8 +396,8 @@ class OverlayService : Service() {
         view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         catParams.x = params.x
         catParams.y = params.y + if (compact) 0 else view.measuredHeight
-        catParams.width = catSize
-        catParams.height = (catSize * .579f).toInt()
+        catParams.width = (catSize*stretchX).toInt()
+        catParams.height = (catSize * .579f*stretchY).toInt()
         try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (_: Exception) {}
     }
 
