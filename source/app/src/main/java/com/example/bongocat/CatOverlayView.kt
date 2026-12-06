@@ -48,6 +48,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseTurnAnimator: ValueAnimator? = null
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
+    private var mouseSensitivity = 1f
+    private var mouseSpeed = 1f
     private var leftReach = 0f
     private var rightReachX = 419f
     private var rightReachY = 175f
@@ -58,6 +60,8 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseColor(c:Int){mouseColor=c;invalidate()}
     fun setMousepadColor(c:Int){padColor=c;padPaint.color=c;invalidate()}
     fun setMouseStyle(style:Int){mouseStyle=style.coerceIn(0,2);invalidate()}
+    fun setMouseSensitivity(value:Float){mouseSensitivity=value.coerceIn(0.35f,2.5f)}
+    fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.5f,2.5f)}
     fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
     fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
@@ -147,10 +151,10 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        mouseOffsetX=(mouseOffsetX + dx*0.12f).coerceIn(-58f,58f)
-        mouseOffsetY=(mouseOffsetY + dy*0.12f).coerceIn(-30f,30f)
-        mouseLean=(mouseLean + dx*0.075f).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f).coerceIn(-8f,8f)
+        mouseOffsetX=(mouseOffsetX + dx*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-58f,58f)
+        mouseOffsetY=(mouseOffsetY + dy*0.12f*mouseSensitivity*mouseSpeed).coerceIn(-30f,30f)
+        mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
+        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
