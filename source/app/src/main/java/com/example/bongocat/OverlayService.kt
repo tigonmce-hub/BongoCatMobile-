@@ -86,29 +86,39 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter().apply {
-            addAction(KeyCaptureService.ACTION_KEY_TAP)
-            addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
-            addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
-            addAction(KeyCaptureService.ACTION_SHORTCUT_TOGGLE)
-            addAction(KeyCaptureService.ACTION_SHORTCUT_FIXED)
-            addAction(KeyCaptureService.ACTION_SHORTCUT_SMALLER)
-            addAction(KeyCaptureService.ACTION_SHORTCUT_BIGGER)
-            addAction(MainActivity.ACTION_TEXTURE_CHANGED)
-            addAction(MainActivity.ACTION_SKIN_CHANGED)
+        try {
+            val filter = IntentFilter().apply {
+                addAction(KeyCaptureService.ACTION_KEY_TAP)
+                addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
+                addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_TOGGLE)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_FIXED)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_SMALLER)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_BIGGER)
+                addAction(MainActivity.ACTION_TEXTURE_CHANGED)
+                addAction(MainActivity.ACTION_SKIN_CHANGED)
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(inputReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(inputReceiver, filter)
+            }
+            mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
+            toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)
+            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+            notification()
+            wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            buildOverlay()
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
+        } catch (e: Exception) {
+            val detail="${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
+            android.util.Log.e("BombiOverlay","Falha ao abrir a janela flutuante",e)
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("overlay_start_error",detail).apply()
+            try { Toast.makeText(this,"Erro ao abrir Bombi: $detail",Toast.LENGTH_LONG).show() } catch (_: Exception) {}
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
+            stopSelf()
         }
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(inputReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(inputReceiver, filter)
-        }
-        mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
-        toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
-        notification()
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        buildOverlay()
     }
 
     private fun notification() {
