@@ -239,70 +239,16 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawCircle(613f,292f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
         if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(270f,352f,622f,302f,strip)}
     }
-    private fun drawLeftArm(c:Canvas){
-        // A pata esquerda acompanha exatamente o centro do mouse desenhado em onDraw.
-        val endX=(80f+mouseOffsetX*0.80f)+50.5f
-        val endY=(210f+mouseOffsetY*0.60f)+29f
-        val shoulderX=202f
-        val shoulderY=171f
-        val armPath=Path().apply {
-            moveTo(shoulderX,shoulderY)
-            cubicTo(184f,184f,158f,211f,endX-5f,endY-8f)
-        }
-        val armFill=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=white.color; style=Paint.Style.STROKE; strokeWidth=25f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        }
-        val armLine=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        }
-        c.drawPath(armPath,armFill)
-        c.drawPath(armPath,armLine)
-        val paw=RectF(endX-19f,endY-14f,endX+19f,endY+15f)
-        c.drawOval(paw,white)
-        c.drawOval(paw,outline)
-        c.drawOval(RectF(endX-8f,endY+1f,endX+8f,endY+10f),softPink)
-        c.drawOval(RectF(endX-7f,endY+2f,endX+7f,endY+9f),pink)
-        c.drawCircle(endX-12f,endY-6f,4f,pink)
-        c.drawCircle(endX-4f,endY-10f,4f,pink)
-        c.drawCircle(endX+5f,endY-10f,4f,pink)
-        c.drawCircle(endX+13f,endY-5f,4f,pink)
-    }
-    private fun drawRightArm(c:Canvas){
-        val x=rightReachX
-        val y=rightReachY
-        // A pata direita parte do ombro direito e termina no centro da tecla.
-        val armPath=Path().apply {
-            moveTo(458f,169f)
-            cubicTo(475f,185f,x+68f,y-42f,x,y-8f)
-        }
-        val armFill=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=white.color; style=Paint.Style.STROKE; strokeWidth=25f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        }
-        val armLine=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        }
-        c.drawPath(armPath,armFill)
-        c.drawPath(armPath,armLine)
-        val paw=RectF(x-19f,y-14f,x+19f,y+15f)
-        c.drawOval(paw,white)
-        c.drawOval(paw,outline)
-        c.drawOval(RectF(x-8f,y+1f,x+8f,y+10f),softPink)
-        c.drawOval(RectF(x-7f,y+2f,x+7f,y+9f),pink)
-        c.drawCircle(x-12f,y-6f,4f,pink)
-        c.drawCircle(x-4f,y-10f,4f,pink)
-        c.drawCircle(x+5f,y-10f,4f,pink)
-        c.drawCircle(x+13f,y-5f,4f,pink)
-    }
     private fun drawBackground(c:Canvas) {
         val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
         if(backgroundStyle!=0)c.drawRoundRect(RectF(4f,4f,636f,356f),26f,26f,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
+    // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
+    private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
+    private val pawMouseDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
+    private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -352,9 +298,12 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
-        // A cena base já contém as patas em repouso (UP); só desenha o braço acionado.
-        if(mouseProgress>0.5f) drawLeftArm(canvas)
-        if(keyProgress>0.5f) drawRightArm(canvas)
+        // As três poses são os PNG/WebP originais transparentes do Bongo Cat.
+        // Uma única camada UP fica sempre visível; DOWN apenas a substitui enquanto segura.
+        val fullScene=RectF(0f,0f,612f,354f)
+        canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
+        if(mouseProgress>0.5f) canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
+        if(keyProgress>0.5f) canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
         canvas.restore()
     }
 }
