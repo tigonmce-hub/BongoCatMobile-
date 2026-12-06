@@ -342,10 +342,10 @@ class OverlayService : Service() {
         container.addView(bar)
         val settingsScrollView=ScrollView(this).apply{
             isFillViewport=false
-            addView(settingsPanel,ScrollView.LayoutParams(-1,-2))
+            addView(settingsPanel)
             visibility=View.GONE
             background=GradientDrawable().apply{setColor(0xF7FFFFFF.toInt());cornerRadius=22f}
-            layoutParams=LinearLayout.LayoutParams(dp(340),dp(380)).apply{topMargin=dp(6)}
+            layoutParams=LinearLayout.LayoutParams((340*resources.displayMetrics.density).toInt(),(380*resources.displayMetrics.density).toInt()).apply{topMargin=(6*resources.displayMetrics.density).toInt()}
         }
         settingsScroll=settingsScrollView
         container.addView(settingsScrollView)
