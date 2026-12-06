@@ -10,6 +10,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.view.animation.AccelerateDecelerateInterpolator
 import kotlin.math.abs
+import kotlin.math.min
 
 /** Mascote vetorial em camadas: cabeça atrás da mesa e braços/patas por cima dos periféricos. */
 class CatOverlayView(context: Context) : View(context) {
@@ -351,7 +352,13 @@ class CatOverlayView(context: Context) : View(context) {
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)
         canvas.save()
-        canvas.scale(width/612f,height/354f)
+        // Mantém a mesma proporção da cena e aplica a mesma transformação
+        // a sprites, ombro, pata e destino da animação em qualquer tamanho.
+        val sceneScale = min(width/612f, height/354f)
+        val sceneLeft = (width - 612f*sceneScale)/2f
+        val sceneTop = (height - 354f*sceneScale)/2f
+        canvas.translate(sceneLeft, sceneTop)
+        canvas.scale(sceneScale, sceneScale)
         when(backgroundStyle) {
             1 -> canvas.drawColor(Color.rgb(255,226,234))
             2 -> canvas.drawColor(Color.rgb(220,235,255))
