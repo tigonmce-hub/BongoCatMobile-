@@ -166,28 +166,51 @@ class OverlayService : Service() {
     private fun label(text: String, size: Float = 14f) = TextView(this).apply {
         this.text = text
         textSize = size
-        setTextColor(Color.rgb(54, 48, 50))
-        setPadding(10, 8, 10, 8)
+        setTextColor(Color.rgb(91, 82, 87))
+        setLineSpacing(dp(2).toFloat(),1f)
+        setPadding(dp(10), dp(7), dp(10), dp(7))
+    }
+
+    private fun sectionHeader(panel:LinearLayout,title:String){
+        val heading=TextView(this).apply{
+            text=title.uppercase()
+            textSize=11f
+            typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+            letterSpacing=0.08f
+            setTextColor(Color.rgb(190,83,112))
+            setPadding(dp(12),dp(10),dp(12),dp(10))
+            background=GradientDrawable().apply{
+                setColor(Color.rgb(255,239,243))
+                cornerRadius=dp(12).toFloat()
+            }
+        }
+        panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{
+            topMargin=dp(12);bottomMargin=dp(5)
+        })
     }
 
     private fun button(text: String, action: () -> Unit) = TextView(this).apply {
         this.text = text
-        textSize = 14f
+        textSize = 13f
         gravity = Gravity.CENTER
-        setTextColor(Color.rgb(54, 48, 50))
+        minHeight=dp(42)
+        setTextColor(Color.rgb(76, 61, 68))
+        typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
         background = GradientDrawable().apply {
-            setColor(Color.rgb(255, 235, 239))
-            cornerRadius = 18f
-            setStroke(1, Color.rgb(248, 211, 220))
+            setColor(Color.rgb(255, 244, 247))
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), Color.rgb(246, 218, 226))
         }
-        setPadding(12, 9, 12, 9)
+        setPadding(dp(10), dp(9), dp(10), dp(9))
         setOnClickListener { action() }
     }
 
 
     private fun addSlider(panel:LinearLayout,title:String,maxValue:Int,initial:Int,onChange:(Int)->Unit){
-        val heading=label("$title: $initial",12f)
-        panel.addView(heading)
+        val heading=label("$title: $initial",12f).apply{
+            typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
+        }
+        panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
         val bar=SeekBar(this).apply{
             max=maxValue
             progress=initial.coerceIn(0,maxValue)
@@ -200,7 +223,9 @@ class OverlayService : Service() {
                 override fun onStopTrackingTouch(seekBar:SeekBar?){}
             })
         }
-        panel.addView(bar)
+        panel.addView(bar,LinearLayout.LayoutParams(-1,-2).apply{
+            leftMargin=dp(6);rightMargin=dp(6);bottomMargin=dp(5)
+        })
     }
 
     private fun playTone(tone:Int){
@@ -249,19 +274,27 @@ class OverlayService : Service() {
 
         val settingsPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 6, 8, 6)
-            setBackgroundColor(0xF7FFFFFF.toInt())
+            setPadding(dp(12), dp(10), dp(12), dp(14))
+            background=GradientDrawable().apply{
+                setColor(0xF9FFFFFF.toInt())
+                cornerRadius=dp(20).toFloat()
+                setStroke(dp(1),Color.rgb(246,224,231))
+            }
             visibility = View.VISIBLE
         }
         settings = settingsPanel
-        settingsPanel.addView(label("BOMBI  •  ESTÚDIO 3D", 12f))
+        settingsPanel.addView(label("BOMBI  •  PAINEL DE CONTROLE", 12f).apply{
+            setTextColor(Color.rgb(194,86,114))
+            typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+            letterSpacing=0.06f
+        })
 
-        settingsPanel.addView(label("BOMBI • CONTROLES DA JANELA",12f))
+        sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
         addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
         addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
         addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
-        settingsPanel.addView(label("MOUSE E TECLADO",12f))
+        sectionHeader(settingsPanel,"MOUSE E TECLADO")
         val modes=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("Seguro" to "safe","Completo" to "complete","Shizuku" to "shizuku").forEach{(name,id)->
             modes.addView(button(name){
@@ -285,9 +318,9 @@ class OverlayService : Service() {
             Toast.makeText(this,if(ffMode)"Modo FF ligado: só WASD, E, Q e SHIFT animam" else "Modo FF desligado",Toast.LENGTH_SHORT).show()
         })
         settingsPanel.addView(label("No Modo FF, somente W, A, S, D, E, Q e SHIFT movimentam a pata do teclado. As outras teclas continuam funcionando normalmente no Android.",12f))
-        settingsPanel.addView(label("ATALHOS DE TECLADO FÍSICO",12f))
+        sectionHeader(settingsPanel,"ATALHOS DE TECLADO FÍSICO")
 
-        settingsPanel.addView(label("SONS",12f))
+        sectionHeader(settingsPanel,"SONS")
         settingsPanel.addView(button("Sons: ligar / desligar"){soundEnabled=!soundEnabled;Toast.makeText(this,if(soundEnabled)"Sons ligados" else "Sons desligados",Toast.LENGTH_SHORT).show()})
         addSlider(settingsPanel,"Volume dos sons",100,soundVolume){value->soundVolume=value;try{toneGenerator?.release()}catch(_:Exception){};toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)}
 
@@ -298,7 +331,7 @@ class OverlayService : Service() {
         settingsPanel.addView(label("Tamanho do gato"))
         settingsPanel.addView(button("Diminuir tamanho") { resize(-20) })
         settingsPanel.addView(button("Aumentar tamanho") { resize(20) })
-        settingsPanel.addView(label("Cor do teclado"))
+        sectionHeader(settingsPanel,"Cor do teclado")
         val colors = LinearLayout(this)
         listOf(
             "Preto" to Color.rgb(35,35,39),
@@ -312,7 +345,7 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams(0, -2, 1f))
         }
         settingsPanel.addView(colors)
-        settingsPanel.addView(label("Cor do mouse"))
+        sectionHeader(settingsPanel,"Cor do mouse")
         val mouseColors = LinearLayout(this)
         listOf("Preto" to Color.rgb(35,35,39), "Branco" to Color.WHITE,
             "Rosa" to Color.rgb(242,145,164), "Azul" to Color.rgb(105,175,245)).forEach { (name,color) ->
@@ -320,14 +353,14 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(mouseColors)
-        settingsPanel.addView(label("Modelo do mouse"))
+        sectionHeader(settingsPanel,"Modelo do mouse")
         val mouseStyles = LinearLayout(this)
         listOf("Clássico" to 0, "Branco" to 1, "Gamer" to 2).forEach { (name, style) ->
             mouseStyles.addView(button(name) { mouseStyle=style; cat?.setMouseStyle(style) },
                 LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(mouseStyles)
-        settingsPanel.addView(label("Cor do mousepad"))
+        sectionHeader(settingsPanel,"Cor do mousepad")
         val padColors = LinearLayout(this)
         listOf("Preto" to Color.rgb(45,43,48), "Rosa" to Color.rgb(242,145,164),
             "Azul" to Color.rgb(105,175,245), "Cinza" to Color.rgb(145,145,150),
@@ -336,20 +369,20 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(padColors)
-        settingsPanel.addView(label("FUNDOS"))
+        sectionHeader(settingsPanel,"FUNDOS")
         val backgrounds=LinearLayout(this)
         listOf("Transparente" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
             backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(backgrounds)
-        settingsPanel.addView(label("MOVIMENTO DAS PATINHAS"))
+        sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
         settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques, cliques longos e eventos de foco/hover são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {}
         })
-        settingsPanel.addView(label("Transparência da janela"))
+        sectionHeader(settingsPanel,"Transparência da janela")
         val alpha = SeekBar(this).apply {
             max = 100
             progress = opacity
