@@ -49,8 +49,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
     private var leftReach = 0f
-    private var rightReachX = 415f
-    private var rightReachY = 185f
+    private var rightReachX = 419f
+    private var rightReachY = 175f
     private var keyAnimator: ValueAnimator? = null
     private var mouseAnimator: ValueAnimator? = null
 
@@ -110,8 +110,8 @@ class CatOverlayView(context: Context) : View(context) {
                 val returning=animator.currentPlayTime >= animator.duration/2
                 val t=if(returning) (1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
                 if(returning) {
-                    rightReachX=targetX+(415f-targetX)*t
-                    rightReachY=targetY+(185f-targetY)*t
+                    rightReachX=targetX+(419f-targetX)*t
+                    rightReachY=targetY+(175f-targetY)*t
                 } else {
                     rightReachX=startX+(targetX-startX)*t
                     rightReachY=startY+(targetY-startY)*t
@@ -121,8 +121,8 @@ class CatOverlayView(context: Context) : View(context) {
             }
             addListener(object:AnimatorListenerAdapter(){
                 override fun onAnimationEnd(animation:Animator) {
-                    rightReachX=415f
-                    rightReachY=185f
+                    rightReachX=419f
+                    rightReachY=175f
                     keyProgress=0f
                     pressedKey=-1
                     invalidate()
@@ -305,44 +305,19 @@ class CatOverlayView(context: Context) : View(context) {
             3->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(244,190,75)};c.drawOval(RectF(280f,20f,420f,75f),p);c.drawOval(RectF(325f,5f,375f,43f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,220,130)})}
         }
     }
-    private val originalScene: Bitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.bombi_original_scene) }
+    private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
+    private val leftPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
+    private val rightPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
+    private val raisedPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
+    private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
+    private val glassesSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_glasses) }
+    private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    private fun drawAnimatedKeyPaw(c:Canvas) {
-        if(keyProgress<=0.01f) return
-        // Hide the original paw pads while the same paw travels to the pressed key.
-        c.drawOval(RectF(394f,151f,440f,211f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})
-        val x=rightReachX
-        val y=rightReachY
-        val scale=1f + keyProgress*0.08f
+    private fun drawRaisedPaw(c:Canvas,targetX:Float,targetY:Float,alpha:Int=255) {
         c.save()
-        c.rotate(-10f, x, y)
-        c.scale(scale, 0.92f + keyProgress*0.08f, x, y)
-        val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE }
-        val edge=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=4.2f }
-        c.drawOval(RectF(x-19f,y-17f,x+19f,y+17f),fill)
-        c.drawOval(RectF(x-19f,y-17f,x+19f,y+17f),edge)
-        c.drawOval(RectF(x-8f,y+1f,x+8f,y+11f),softPink)
-        c.drawCircle(x-12f,y-7f,4.2f,pink); c.drawCircle(x-4f,y-11f,4.2f,pink)
-        c.drawCircle(x+5f,y-11f,4.2f,pink); c.drawCircle(x+13f,y-7f,4.2f,pink)
-        c.restore()
-    }
-
-    private fun drawAnimatedMousePaw(c:Canvas) {
-        if(mouseProgress<=0f && mouseOffsetX==0f && mouseOffsetY==0f) return
-        c.drawOval(RectF(111f,208f,169f,267f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(205,205,208)})
-        val x=139f+mouseOffsetX*0.18f
-        val y=241f+mouseOffsetY*0.12f
-        val squash=1f-mouseProgress*0.10f
-        c.save()
-        c.scale(1f,squash,x,y)
-        val edge=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=3.5f }
-        c.drawOval(RectF(x-14f,y-12f,x+14f,y+12f),white)
-        c.drawOval(RectF(x-14f,y-12f,x+14f,y+12f),edge)
-        if(mouseProgress>0f) {
-            c.drawOval(RectF(x-6f,y+1f,x+6f,y+7f),softPink)
-            c.drawCircle(x-8f,y-5f,2.7f,pink); c.drawCircle(x-3f,y-8f,2.7f,pink)
-            c.drawCircle(x+3f,y-8f,2.7f,pink); c.drawCircle(x+8f,y-5f,2.7f,pink)
-        }
+        c.translate(targetX-419f,targetY-175f)
+        val p=Paint(spritePaint).apply{this.alpha=alpha}
+        c.drawBitmap(raisedPawSprite,null,Rect(379,130,459,220),p)
         c.restore()
     }
 
@@ -350,10 +325,33 @@ class CatOverlayView(context: Context) : View(context) {
         super.onDraw(canvas)
         canvas.save()
         canvas.scale(width/612f,height/354f)
-        canvas.drawBitmap(originalScene,null,RectF(0f,0f,612f,354f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        // A arte original é a base fixa; só as patinhas são desenhadas em movimento.
-        drawAnimatedKeyPaw(canvas)
-        drawAnimatedMousePaw(canvas)
+        when(backgroundStyle) {
+            1 -> canvas.drawColor(Color.rgb(255,226,234))
+            2 -> canvas.drawColor(Color.rgb(220,235,255))
+            3 -> canvas.drawColor(Color.rgb(220,247,235))
+            4 -> canvas.drawColor(Color.rgb(31,27,43))
+            else -> canvas.drawColor(Color.WHITE)
+        }
+        // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
+        canvas.drawBitmap(sceneSprite,null,Rect(0,0,612,354),spritePaint)
+        // Mouse gamer fornecido, sobre o mousepad da própria cena.
+        val mx=(45f+mouseOffsetX*0.35f).coerceIn(5f,155f)
+        val my=(210f+mouseOffsetY*0.25f).coerceIn(198f,245f)
+        val mouseScale=if(mouseProgress>0f)0.94f else 1f
+        canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),spritePaint)
+        // Patinha esquerda fica apoiada. A direita usa o sprite levantado para alcançar a tecla.
+        canvas.drawBitmap(leftPawSprite,null,Rect(387,204,472,287),spritePaint)
+        if(keyProgress>0.02f) {
+            drawRaisedPaw(canvas,rightReachX,rightReachY)
+            val target=keyCenter(pressedKey)
+            canvas.drawCircle(target.first,target.second,5f+3f*keyProgress,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb((70*keyProgress).toInt(),255,255,255)})
+        } else {
+            canvas.drawBitmap(rightPawSprite,null,Rect(341,191,448,277),spritePaint)
+        }
+        // No clique, a patinha desce até o mouse e retorna.
+        if(mouseProgress>0.02f) drawRaisedPaw(canvas,103f,236f)
+        if(glassesStyle>0) canvas.drawBitmap(glassesSprite,null,Rect(61,0,525,293),spritePaint)
         canvas.restore()
     }
 }
