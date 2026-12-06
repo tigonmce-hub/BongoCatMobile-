@@ -103,19 +103,15 @@ class KeyCaptureService : AccessibilityService() {
                 var px=0f; var py=0f
                 while(!Thread.currentThread().isInterrupted){
                     val line=reader.readLine()?:break
-                    val value=line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16)?:continue
-                    when{
-                        line.contains("REL_X") -> {
-                            val delta=if(value>0x7fffffffL)value-0x100000000L else value
-                            px+=delta.toFloat()
+                    when {
+                        line.contains("BTN_LEFT") && line.contains("DOWN") -> sendBroadcast(Intent(ACTION_MOUSE_BUTTON).setPackage(packageName).putExtra(EXTRA_MOUSE_DOWN,true))
+                        line.contains("BTN_LEFT") && line.contains("UP") -> sendBroadcast(Intent(ACTION_MOUSE_BUTTON).setPackage(packageName).putExtra(EXTRA_MOUSE_DOWN,false))
+                        line.contains("REL_X") || line.contains("REL_Y") -> {
+                            val raw=line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                            val delta=if(raw>0x7fffffffL) raw-0x100000000L else raw
+                            if(line.contains("REL_X")) px+=delta.toFloat() else py+=delta.toFloat()
                             sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName).putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
                         }
-                        line.contains("REL_Y") -> {
-                            val delta=if(value>0x7fffffffL)value-0x100000000L else value
-                            py+=delta.toFloat()
-                            sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName).putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
-                        }
-                        line.contains("BTN_LEFT") && (value==1L || line.contains(" DOWN")) -> sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
                     }
                 }
             }catch(_:Exception){}
