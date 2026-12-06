@@ -54,15 +54,18 @@ class MainActivity : Activity() {
             text = value
             textSize = size
             setTextColor(color)
-            if (bold) typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-rounded", if (bold) Typeface.BOLD else Typeface.NORMAL)
             setLineSpacing(dp(3).toFloat(), 1.02f)
         }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(18), dp(17), dp(18), dp(17))
-        background = rounded(Color.WHITE, 24, Color.rgb(250, 224, 235))
-        elevation = dp(3).toFloat()
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF8FFFFFF.toInt(), 0xEFFFFFFF.toInt())).apply {
+            cornerRadius = dp(24).toFloat()
+            setStroke(dp(1), 0xBFFFFFFF.toInt())
+        }
+        elevation = dp(4).toFloat()
     }
 
     private fun button(title: String, primary: Boolean = false, onClick: () -> Unit) =
