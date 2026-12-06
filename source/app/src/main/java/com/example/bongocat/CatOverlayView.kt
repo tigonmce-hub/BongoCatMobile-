@@ -396,22 +396,20 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
-        // A pata esquerda de repouso é uma camada separada. Esconda-a durante
-        // a animação de digitação para não somar o frame idle ao frame ativo.
-        if(keyProgress<=0.02f && mouseProgress<=0.02f) {
-            canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        }
-        // A pata direita ativa substitui seu sprite de repouso durante a tecla.
+        // A cena base já contém a pata esquerda em repouso. Não redesenhe
+        // leftPawSprite por cima: isso criava uma segunda pata estática.
+        // Durante a digitação, substitua a pata direita de repouso por um braço
+        // vetorial ancorado no ombro; ele usa o mesmo canvas escalado da cena.
         if(keyProgress>0.02f) {
-            drawRaisedPaw(canvas,rightReachX,rightReachY)
+            drawRightArm(canvas)
             val target=keyCenter(pressedKey)
             canvas.drawCircle(target.first,target.second,5f+3f*keyProgress,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb((70*keyProgress).toInt(),255,255,255)})
         } else {
             rightPawSprite?.let { canvas.drawBitmap(it,null,RectF(0f,0f,612f,354f),spritePaint) } ?: drawRightArm(canvas)
         }
-        // No clique, a patinha desce até o mouse e retorna.
-        if(mouseProgress>0.02f) drawRaisedPaw(canvas,mousePawX,mousePawY)
+        // No clique do mouse, a pata esquerda animada substitui a camada de repouso.
+        if(mouseProgress>0.02f) drawLeftArm(canvas)
         if(keyProgress>0.05f) {
             val effect=Paint(spritePaint).apply { alpha=(keyProgress*105f).toInt().coerceIn(0,105) }
             canvas.drawBitmap(smokeSprite,null,RectF(0f,0f,612f,354f),effect)
