@@ -38,7 +38,9 @@ class OverlayService : Service() {
     private var stretchX = 1f
     private var stretchY = 1f
     private var mouseSensitivity = 100
-    private var mouseSpeed = 155
+    private var mouseSpeed = 65
+    private var ffMode = false
+    private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
     private var fixed = false
     private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
@@ -65,7 +67,7 @@ class OverlayService : Service() {
                 KeyCaptureService.ACTION_KEY_STATE -> {
                     val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
-                    if(down) { cat?.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
+                    if(down) { cat?.keyDown(code); if(!ffMode || code in ffKeyCodes) playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
                 }
                 KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) cat?.mouseDown() else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
@@ -275,7 +277,14 @@ class OverlayService : Service() {
         settingsPanel.addView(modes)
         settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade. Shizuku pede autorização e tenta ler o mouse físico global sem bloquear; se o aparelho impedir getevent, o Bombi volta aos eventos de acessibilidade.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
-        addSlider(settingsPanel,"Velocidade do mouse",200,mouseSpeed-50){ value -> mouseSpeed=50+value; cat?.setMouseSpeed(mouseSpeed/100f) }
+        addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
+        settingsPanel.addView(button(if(ffMode) "Modo FF: ligado (WASD, E, Q, SHIFT)" else "Modo FF: desligado") {
+            ffMode=!ffMode
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putBoolean("ff_mode",ffMode).apply()
+            cat?.setFFMode(ffMode)
+            Toast.makeText(this,if(ffMode)"Modo FF ligado: só WASD, E, Q e SHIFT animam" else "Modo FF desligado",Toast.LENGTH_SHORT).show()
+        })
+        settingsPanel.addView(label("No Modo FF, somente W, A, S, D, E, Q e SHIFT movimentam a pata do teclado. As outras teclas continuam funcionando normalmente no Android.",12f))
         settingsPanel.addView(label("ATALHOS DE TECLADO FÍSICO",12f))
 
         settingsPanel.addView(label("SONS",12f))
@@ -364,6 +373,8 @@ class OverlayService : Service() {
             setMouseSensitivity(mouseSensitivity/100f)
             setMouseSpeed(mouseSpeed/100f)
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
+            ffMode=prefs.getBoolean("ff_mode",false)
+            setFFMode(ffMode)
             setHatStyle(prefs.getInt("hat_style",0))
             setGlassesStyle(prefs.getInt("glasses_style",0))
             setBackgroundStyle(prefs.getInt("background_style",0))
