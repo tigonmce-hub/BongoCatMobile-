@@ -128,7 +128,7 @@ class MainActivity : Activity() {
         skinCard.addView(text("ESCOLHA SEU BOMBI",12f,Color.rgb(204,105,128),true))
         skinCard.addView(text("Troque a aparência do mascote a qualquer momento.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
         val skinRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        listOf("Clássico" to "classic","Noturno" to "midnight","Morango" to "strawberry","Menta" to "mint","Baunilha" to "cream").forEach{(name,skinId)->
+        listOf("Clássico" to "classic","Noturno" to "midnight","Morango" to "strawberry","Menta" to "mint","Baunilha" to "cream","Smoke" to "smoke").forEach{(name,skinId)->
             skinRow.addView(action(name,false){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply();sendBroadcast(Intent(ACTION_SKIN_CHANGED).setPackage(packageName).putExtra(EXTRA_SKIN_ID,skinId));Toast.makeText(this,"Skin $name selecionada",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})
         }
         skinCard.addView(skinRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
