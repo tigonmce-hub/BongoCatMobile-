@@ -196,7 +196,11 @@ class OverlayService : Service() {
             modes.addView(button(name){
                 mouseMode=id
                 getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
-                if(id=="shizuku") openShizuku() else Toast.makeText(this,"Modo $name selecionado",Toast.LENGTH_SHORT).show()
+                when(id){
+                    "safe" -> { mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                    "complete" -> { mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                    "shizuku" -> openShizuku()
+                }
             },LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(modes)
@@ -408,8 +412,8 @@ class OverlayService : Service() {
 
     private fun resize(delta: Int) {
         catSize = (catSize + delta).coerceIn(160, 460)
-        catParams.width = catSize
-        catParams.height = (catSize * .579f).toInt()
+        catParams.width = (catSize*stretchX).toInt()
+        catParams.height = (catSize * .579f*stretchY).toInt()
         updateWindow()
     }
 
