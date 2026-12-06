@@ -96,7 +96,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
-    override fun onAttachedToWindow(){super.onAttachedToWindow();if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
+    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawMouseSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
     override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
 
     /** UP permanece visível até o evento real de pressionar. */
@@ -145,8 +145,8 @@ class CatOverlayView(context: Context) : View(context) {
         // Resposta imediata ao movimento: sem espera/polling artificial.
         // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
         // Preserve the full travel range used by the original sprite-based scene.
-        mouseOffsetX=(mouseOffsetX + dx*0.35f*mouseSensitivity*mouseSpeed).coerceIn(-94f,94f)
-        mouseOffsetY=(mouseOffsetY + dy*0.35f*mouseSensitivity*mouseSpeed).coerceIn(-50f,50f)
+        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed).coerceIn(-94f,94f)
+        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed).coerceIn(-50f,50f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
         mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         invalidate()
@@ -331,11 +331,12 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.save()
-        canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
+        canvas.translate(mouseOffsetX,mouseOffsetY)
         canvas.rotate(mouseTurn,130f,239f)
+        // O braço começa no ombro do gato e termina junto à lateral do mouse.
+        // A origem correta do sprite é x=0; deslocá-lo -100 px o colocava sobre o mouse.
+        canvas.drawBitmap(pawMouseSprite,null,RectF(0f,178f,305f,354f),spritePaint)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        // Posição natural do sprite do braço no lado esquerdo do mousepad.
-        canvas.drawBitmap(pawMouseSprite,null,RectF(-100f,178f,205f,354f),spritePaint)
         canvas.restore()
 
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
