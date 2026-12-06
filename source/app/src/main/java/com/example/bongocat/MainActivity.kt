@@ -193,7 +193,8 @@ class MainActivity : Activity() {
         }))
         addHero(root, screen == 2)
         when (screen) {
-            1 -> tutorialCard(root, "1", "Exibir sobre outros apps",
+            1 -> {
+                tutorialCard(root, "1", "Exibir sobre outros apps",
                 "Toque no botão abaixo. Nas configurações do Android, encontre Bombi e permita “Exibir sobre outros apps”. Volte para esta tela quando terminar.",
                 if (Settings.canDrawOverlays(this)) "Permissão ativada ✓" else "Abrir permissão") {
                     if (!Settings.canDrawOverlays(this)) {
@@ -207,8 +208,9 @@ class MainActivity : Activity() {
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
                     else Toast.makeText(this, "Notificações já liberadas ou não exigidas.", Toast.LENGTH_SHORT).show()
                 }
-            root.addView(button("Próximo  →", true) { screen = 2; render() },
-                LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
+                root.addView(button("Próximo  →", true) { screen = 2; render() },
+                    LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
+            }
             2 -> {
                 tutorialCard(root, "1", "Ativar o serviço Bombi",
                     "Toque em Ativar acessibilidade. Na lista do Android, abra Bombi e ligue o serviço. Leia o aviso do sistema e confirme. Isso permite animar a patinha quando você digita.",
