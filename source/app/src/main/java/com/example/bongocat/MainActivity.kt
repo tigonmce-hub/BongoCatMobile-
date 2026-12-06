@@ -70,8 +70,8 @@ class MainActivity : Activity() {
         val hero=card().apply{
             background=rounded(Color.WHITE,26)
             gravity=Gravity.CENTER
-            val art=ImageView(this@MainActivity).apply{setImageResource(R.drawable.bombi_character);scaleType=ImageView.ScaleType.CENTER_CROP}
-            addView(art,LinearLayout.LayoutParams(dp(210),dp(210)).apply{gravity=Gravity.CENTER})
+            val art=ImageView(this@MainActivity).apply{setImageResource(R.drawable.bombi_original_scene);scaleType=ImageView.ScaleType.FIT_CENTER}
+            addView(art,LinearLayout.LayoutParams(dp(280),dp(162)).apply{gravity=Gravity.CENTER})
             addView(text("BOMBI • CAT COMPANION",14f,Color.rgb(204,105,128),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
             addView(text("Teclas individuais • RGB • skins • modo compacto",13f,Color.rgb(119,107,112)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
         }
