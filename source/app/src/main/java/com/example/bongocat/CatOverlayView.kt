@@ -49,8 +49,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
     private var leftReach = 0f
-    private var rightReachX = 420f
-    private var rightReachY = 190f
+    private var rightReachX = 415f
+    private var rightReachY = 185f
     private var keyAnimator: ValueAnimator? = null
     private var mouseAnimator: ValueAnimator? = null
 
@@ -97,7 +97,7 @@ class CatOverlayView(context: Context) : View(context) {
         pressedKey=keyCode
         val target=keyCenter(keyCode)
         val targetX=target.first
-        val targetY=target.second-3f
+        val targetY=target.second-2f
         val startX=rightReachX
         val startY=rightReachY
         keyAnimator?.cancel()
@@ -110,8 +110,8 @@ class CatOverlayView(context: Context) : View(context) {
                 val returning=animator.currentPlayTime >= animator.duration/2
                 val t=if(returning) (1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
                 if(returning) {
-                    rightReachX=targetX+(470f-targetX)*t
-                    rightReachY=targetY+(215f-targetY)*t
+                    rightReachX=targetX+(415f-targetX)*t
+                    rightReachY=targetY+(185f-targetY)*t
                 } else {
                     rightReachX=startX+(targetX-startX)*t
                     rightReachY=startY+(targetY-startY)*t
@@ -121,8 +121,8 @@ class CatOverlayView(context: Context) : View(context) {
             }
             addListener(object:AnimatorListenerAdapter(){
                 override fun onAnimationEnd(animation:Animator) {
-                    rightReachX=420f
-                    rightReachY=190f
+                    rightReachX=415f
+                    rightReachY=185f
                     keyProgress=0f
                     pressedKey=-1
                     invalidate()
@@ -209,8 +209,8 @@ class CatOverlayView(context: Context) : View(context) {
     private fun keyboardPoint(u:Float,v:Float):PointF {
         // Teclado ampliado, com a perspectiva compartilhada pelas teclas e pela animação.
         // Perspectiva diagonal do teclado do desenho original.
-        val topX=235f+(535f-235f)*u; val topY=212f+(242f-212f)*u
-        val bottomX=215f+(520f-215f)*u; val bottomY=300f+(354f-300f)*u
+        val topX=224f+(612f-224f)*u; val topY=215f+(264f-215f)*u
+        val bottomX=222f+(550f-222f)*u; val bottomY=280f+(354f-280f)*u
         return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
@@ -305,36 +305,51 @@ class CatOverlayView(context: Context) : View(context) {
             3->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(244,190,75)};c.drawOval(RectF(280f,20f,420f,75f),p);c.drawOval(RectF(325f,5f,375f,43f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,220,130)})}
         }
     }
-    override fun onDraw(canvas:Canvas){
-        super.onDraw(canvas);canvas.save();canvas.scale(width/640f,height/360f)
-        drawBackground(canvas)
-        // Silhueta simétrica do gato: cabeça arredondada e duas orelhas pontudas.
-        path(canvas,white){moveTo(130f,190f);cubicTo(122f,145f,151f,91f,213f,62f);cubicTo(238f,51f,266f,43f,278f,39f);lineTo(292f,15f);cubicTo(300f,2f,309f,20f,320f,48f);cubicTo(365f,55f,411f,78f,444f,105f);cubicTo(474f,133f,488f,166f,492f,198f);cubicTo(481f,232f,433f,250f,315f,250f);cubicTo(205f,250f,144f,232f,130f,190f);close()}
-        path(canvas,outline){moveTo(130f,190f);cubicTo(122f,145f,151f,91f,213f,62f);cubicTo(238f,51f,266f,43f,278f,39f);lineTo(292f,15f);cubicTo(300f,2f,309f,20f,320f,48f);cubicTo(365f,55f,411f,78f,444f,105f);cubicTo(474f,133f,488f,166f,492f,198f);cubicTo(481f,232f,433f,250f,315f,250f);cubicTo(205f,250f,144f,232f,130f,190f)}
-        // Silhueta simples do original: sem orelhas triangulares extras.
-        // Rosto simples e equilibrado, com olhos e focinho centralizados.
-        canvas.drawCircle(242f,132f,9f,black);canvas.drawCircle(360f,145f,9f,black)
-        path(canvas,outline){moveTo(292f,145f);cubicTo(301f,160f,312f,161f,320f,148f);cubicTo(328f,161f,339f,160f,348f,145f)}
-        val blush=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(42,244,137,157)}
-        canvas.drawOval(RectF(218f,151f,251f,165f),blush);canvas.drawOval(RectF(389f,151f,422f,165f),blush)
-        val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(215,215,221);strokeWidth=1.4f;strokeCap=Paint.Cap.ROUND}
-        canvas.drawLine(178f,150f,169f,155f,fur);canvas.drawLine(181f,157f,171f,164f,fur)
-        canvas.drawLine(462f,150f,471f,155f,fur);canvas.drawLine(459f,157f,469f,164f,fur)
-        drawFaceAccessories(canvas)
-        // Mesa branca com borda frontal escura e sombra fina.
-        polygon(canvas,desk,0f,150f,640f,260f,640f,360f,0f,360f)
-        canvas.drawLine(0f,150f,640f,260f,Paint(outline).apply{strokeWidth=5.5f})
-        canvas.drawLine(0f,156f,640f,266f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(205,205,210);strokeWidth=2f})
-        // Mousepad largo e cinza, à esquerda, como no original.
-        polygon(canvas,deskShade,0f,164f,190f,194f,285f,275f,0f,265f)
-        polygon(canvas,padPaint,0f,158f,190f,188f,278f,268f,0f,258f)
-        val padPath=Path().apply{moveTo(0f,158f);lineTo(190f,188f);lineTo(278f,268f);lineTo(0f,258f);close()}
-        drawTexture(canvas,"mousepad",padPath)
-        path(canvas,outline){moveTo(0f,200f);lineTo(188f,212f);lineTo(276f,305f);lineTo(0f,334f);close()}
-        drawMouse(canvas)
-        drawKeyboard(canvas)
-        // Braços/patas na frente da mesa: mão esquerda no mouse e direita nas teclas.
-        drawLeftArm(canvas);drawRightArm(canvas)
+    private val originalScene: Bitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.bombi_original_scene) }
+
+    private fun drawAnimatedKeyPaw(c:Canvas) {
+        val x=rightReachX
+        val y=rightReachY
+        val scale=1f + keyProgress*0.08f
+        c.save()
+        c.rotate(-10f, x, y)
+        c.scale(scale, 0.92f + keyProgress*0.08f, x, y)
+        val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE }
+        val edge=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=4.2f }
+        c.drawOval(RectF(x-19f,y-17f,x+19f,y+17f),fill)
+        c.drawOval(RectF(x-19f,y-17f,x+19f,y+17f),edge)
+        c.drawOval(RectF(x-8f,y+1f,x+8f,y+11f),softPink)
+        c.drawCircle(x-12f,y-7f,4.2f,pink); c.drawCircle(x-4f,y-11f,4.2f,pink)
+        c.drawCircle(x+5f,y-11f,4.2f,pink); c.drawCircle(x+13f,y-7f,4.2f,pink)
+        c.restore()
+    }
+
+    private fun drawAnimatedMousePaw(c:Canvas) {
+        if(mouseProgress<=0f && mouseOffsetX==0f && mouseOffsetY==0f) return
+        val x=139f+mouseOffsetX*0.18f
+        val y=241f+mouseOffsetY*0.12f
+        val squash=1f-mouseProgress*0.10f
+        c.save()
+        c.scale(1f,squash,x,y)
+        val edge=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=3.5f }
+        c.drawOval(RectF(x-14f,y-12f,x+14f,y+12f),white)
+        c.drawOval(RectF(x-14f,y-12f,x+14f,y+12f),edge)
+        if(mouseProgress>0f) {
+            c.drawOval(RectF(x-6f,y+1f,x+6f,y+7f),softPink)
+            c.drawCircle(x-8f,y-5f,2.7f,pink); c.drawCircle(x-3f,y-8f,2.7f,pink)
+            c.drawCircle(x+3f,y-8f,2.7f,pink); c.drawCircle(x+8f,y-5f,2.7f,pink)
+        }
+        c.restore()
+    }
+
+    override fun onDraw(canvas:Canvas) {
+        super.onDraw(canvas)
+        canvas.save()
+        canvas.scale(width/612f,height/354f)
+        canvas.drawBitmap(originalScene,null,RectF(0f,0f,612f,354f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        // A arte original é a base fixa; só as patinhas são desenhadas em movimento.
+        drawAnimatedKeyPaw(canvas)
+        drawAnimatedMousePaw(canvas)
         canvas.restore()
     }
 }
