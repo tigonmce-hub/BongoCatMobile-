@@ -274,7 +274,8 @@ class CatOverlayView(context: Context) : View(context) {
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
-    private val pawMouseDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
+    // Cena original com o braço esquerdo no mousepad; recortada como camada independente.
+    private val mouseArmSceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_original_scene) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -320,11 +321,16 @@ class CatOverlayView(context: Context) : View(context) {
         val fullScene=RectF(0f,0f,612f,354f)
         canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
 
-        // O braço do mouse usa a arte própria do lado esquerdo (mousepad),
-        // nunca a arte DOWN do teclado, que pertence exclusivamente ao teclado.
-        // Desenhar depois do mouse para a ponta do braço não ficar escondida por ele.
+        // Braço do mouse extraído da cena original: somente a região do mousepad.
+        // A camada recebe o mesmo deslocamento e rotação do mouse, nunca o DOWN do teclado.
+        canvas.save()
+        canvas.clipRect(0f,242f,178f,354f)
+        canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
+        canvas.rotate(mouseTurn,130f,239f)
+        canvas.drawBitmap(mouseArmSceneSprite,null,fullScene,spritePaint)
+        canvas.restore()
 
-        // Somente o mouse acompanha os deltas reais recebidos pelo modo Shizuku.
+        // O sprite do mouse acompanha os deltas reais recebidos pelo modo Shizuku.
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
         val mousePaint=Paint(spritePaint).apply{
@@ -335,10 +341,6 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
         canvas.restore()
-
-        // Braço esquerdo do mouse: imagem original independente, no lado do mousepad.
-        // Mantém o ombro fixo na cena e aparece por cima do mouse no ponto de contato.
-        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
 
         // A pose DOWN do teclado substitui visualmente a UP enquanto a tecla está pressionada.
         if(keyProgress>0.5f) {
