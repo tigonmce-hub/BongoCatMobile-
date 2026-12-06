@@ -342,12 +342,12 @@ class CatOverlayView(context: Context) : View(context) {
         val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
         canvas.save()
         canvas.clipPath(padPath)
-        canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=mousepadColor;alpha=48})
+        if(mousepadColor!=Color.WHITE) canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=mousepadColor;alpha=70})
         canvas.restore()
         val keyboardPath=Path().apply{moveTo(246f,221f);lineTo(599f,285f);lineTo(559f,350f);lineTo(245f,286f);close()}
         canvas.save()
         canvas.clipPath(keyboardPath)
-        canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=58})
+        if(keyboardColor!=Color.WHITE) canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=70})
         if(rgbEnabled){
             val rgb=Paint(Paint.ANTI_ALIAS_FLAG).apply{
                 shader=LinearGradient(245f,230f,590f,315f,intArrayOf(Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA),null,Shader.TileMode.CLAMP)
