@@ -334,7 +334,7 @@ class CatOverlayView(context: Context) : View(context) {
             2 -> canvas.drawColor(Color.rgb(220,235,255))
             3 -> canvas.drawColor(Color.rgb(220,247,235))
             4 -> canvas.drawColor(Color.rgb(31,27,43))
-            else -> canvas.drawColor(Color.WHITE)
+            else -> Unit
         }
         // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
