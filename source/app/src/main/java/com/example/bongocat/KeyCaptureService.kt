@@ -43,8 +43,12 @@ class KeyCaptureService : AccessibilityService() {
             }
         }
         val filter=IntentFilter().apply{addAction(ACTION_SHIZUKU_START);addAction(ACTION_SHIZUKU_STOP)}
-        if(android.os.Build.VERSION.SDK_INT>=33) registerReceiver(shizukuReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(shizukuReceiver,filter)
+        if(android.os.Build.VERSION.SDK_INT>=33) {
+            registerReceiver(shizukuReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(shizukuReceiver,filter)
+        }
         if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku") startShizukuMouseMonitor()
     }
 
@@ -88,7 +92,8 @@ class KeyCaptureService : AccessibilityService() {
         }catch(_:Exception){return}
         shizukuThread=Thread{
             try{
-                val process=Shizuku.newProcess(arrayOf("sh","-c","getevent -lt 2>&1"),null,null)
+                val method=Shizuku::class.java.getDeclaredMethod("newProcess",Array<String>::class.java,Array<String>::class.java,String::class.java).apply{isAccessible=true}
+                val process=method.invoke(null,arrayOf("sh","-c","getevent -lt 2>&1"),null,null) as Process
                 shizukuProcess=process
                 val reader=BufferedReader(InputStreamReader(process.inputStream))
                 var px=0f; var py=0f
