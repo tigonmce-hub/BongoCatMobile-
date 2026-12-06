@@ -420,7 +420,7 @@ class CatOverlayView(context: Context) : View(context) {
         val armPath=Path().apply {
             moveTo(armCurve[0].x,armCurve[0].y)
             for(i in 1..13) lineTo(armCurve[i].x,armCurve[i].y)
-            for(i in 13 downTo 0) lineTo(armCurve[26-i].x,armCurve[26-i].y)
+            for(i in 25 downTo 13) lineTo(armCurve[i].x,armCurve[i].y)
             close()
         }
         c.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
