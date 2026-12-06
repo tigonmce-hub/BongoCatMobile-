@@ -19,6 +19,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.ScrollView
 import android.widget.Toast
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
 
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -38,6 +40,14 @@ class OverlayService : Service() {
     private var fixed = false
     private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
+    private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
+        if(requestCode==501){
+            if(grantResult==PackageManager.PERMISSION_GRANTED){
+                sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+                Toast.makeText(this,"Shizuku autorizado: rastreamento do mouse iniciado",Toast.LENGTH_SHORT).show()
+            }else Toast.makeText(this,"Permissão Shizuku negada",Toast.LENGTH_SHORT).show()
+        }
+    }
     private var keyboardColor = Color.WHITE
         private var mouseColor = Color.rgb(205, 205, 208)
     private var mousepadColor = Color.rgb(150, 150, 153)
@@ -89,6 +99,7 @@ class OverlayService : Service() {
             registerReceiver(inputReceiver, filter)
         }
         mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
+        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         notification()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         buildOverlay()
@@ -147,12 +158,21 @@ class OverlayService : Service() {
     }
 
     private fun openShizuku(){
+        try{
+            if(Shizuku.pingBinder()){
+                if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED){
+                    sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+                    Toast.makeText(this,"Shizuku autorizado",Toast.LENGTH_SHORT).show()
+                }else Shizuku.requestPermission(501)
+                return
+            }
+        }catch(_:Exception){}
         val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
         if(launch!=null){
             try{launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch)}
             catch(_:Exception){Toast.makeText(this,"Não foi possível abrir o Shizuku",Toast.LENGTH_SHORT).show()}
         }else{
-            Toast.makeText(this,"Instale e inicie o Shizuku para configurar esse modo",Toast.LENGTH_LONG).show()
+            Toast.makeText(this,"Instale o Shizuku e inicie o serviço. Depois selecione Shizuku novamente.",Toast.LENGTH_LONG).show()
         }
     }
 
@@ -419,6 +439,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
+        try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
+        sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName))
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
