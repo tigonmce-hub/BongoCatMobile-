@@ -53,7 +53,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
     private var mouseSensitivity = 1f
-    private var mouseSpeed = 1f
+    private var mouseSpeed = 0.65f
     private var leftReach = 0f
     private var rightReachX = 394.5f
     private var rightReachY = 234f
@@ -67,7 +67,7 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMousepadColor(c:Int){padColor=c;padPaint.color=c;invalidate()}
     fun setMouseStyle(style:Int){mouseStyle=style.coerceIn(0,2);invalidate()}
     fun setMouseSensitivity(value:Float){mouseSensitivity=value.coerceIn(0.35f,2.5f)}
-    fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.5f,2.5f)}
+    fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.35f,1.35f)}
     fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
     fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
@@ -101,12 +101,17 @@ class CatOverlayView(context: Context) : View(context) {
 
     /** UP permanece visível até o evento real de pressionar. */
     private val heldKeys = linkedSetOf<Int>()
+    private var ffMode = false
+    private fun isFFKey(code:Int)=code==KeyEvent.KEYCODE_W || code==KeyEvent.KEYCODE_A || code==KeyEvent.KEYCODE_S || code==KeyEvent.KEYCODE_D || code==KeyEvent.KEYCODE_E || code==KeyEvent.KEYCODE_Q || code==KeyEvent.KEYCODE_SHIFT_LEFT || code==KeyEvent.KEYCODE_SHIFT_RIGHT
+    fun setFFMode(enabled:Boolean){ffMode=enabled;heldKeys.clear();pressedKey=-1;keyProgress=0f;postInvalidateOnAnimation()}
     fun keyDown(keyCode:Int) {
+        if(ffMode && !isFFKey(keyCode)) return
         heldKeys.add(keyCode); pressedKey=keyCode
         val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
         keyProgress=1f; invalidate()
     }
     fun keyUp(keyCode:Int) {
+        if(ffMode && !isFFKey(keyCode)) return
         heldKeys.remove(keyCode)
         if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f; keyProgress=0f }
         else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f; keyProgress=1f }
@@ -145,11 +150,11 @@ class CatOverlayView(context: Context) : View(context) {
         // Resposta imediata ao movimento: sem espera/polling artificial.
         // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
         // Preserve the full travel range used by the original sprite-based scene.
-        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed).coerceIn(-94f,94f)
-        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed).coerceIn(-50f,50f)
+        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
+        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
         mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
-        invalidate()
+        postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
 
@@ -333,7 +338,7 @@ class CatOverlayView(context: Context) : View(context) {
         for(i in 5 downTo 1) outline.add(bezierPoint(i/6.0,thirdCurve))
         outline.add(PointF(c1,c2))
 
-        val dx=-38f; val dy=-32f
+        val dx=-38f; val dy=-50f
         val armPoints=(0..25).map { i ->
             val p=bezierPoint(i/25.0,outline)
             PointF(p.x+dx,p.y+dy)
