@@ -140,10 +140,11 @@ class KeyCaptureService : AccessibilityService() {
                 KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> sendBroadcast(Intent(ACTION_SHORTCUT_SMALLER).setPackage(packageName))
                 KeyEvent.KEYCODE_NUMPAD_ADD -> sendBroadcast(Intent(ACTION_SHORTCUT_BIGGER).setPackage(packageName))
             }
-            sendBroadcast(
-                Intent(ACTION_KEY_TAP).setPackage(packageName)
-                    .putExtra(EXTRA_KEY_CODE, event.keyCode)
-            )
+        }
+        if(event.action==KeyEvent.ACTION_DOWN || event.action==KeyEvent.ACTION_UP) {
+            sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
+                .putExtra(EXTRA_KEY_CODE,event.keyCode)
+                .putExtra(EXTRA_KEY_DOWN,event.action==KeyEvent.ACTION_DOWN))
         }
         // Never consume the physical key; the foreground app receives it normally.
         return false
@@ -151,6 +152,10 @@ class KeyCaptureService : AccessibilityService() {
 
     companion object {
         const val ACTION_KEY_TAP = "com.example.bongocat.KEY_TAP"
+        const val ACTION_KEY_STATE = "com.example.bongocat.KEY_STATE"
+        const val EXTRA_KEY_DOWN = "key_down"
+        const val ACTION_MOUSE_BUTTON = "com.example.bongocat.MOUSE_BUTTON"
+        const val EXTRA_MOUSE_DOWN = "mouse_down"
         const val ACTION_MOUSE_MOVE = "com.example.bongocat.MOUSE_MOVE"
         const val ACTION_MOUSE_CLICK = "com.example.bongocat.MOUSE_CLICK"
         const val ACTION_SERVICE_READY = "com.example.bongocat.ACCESSIBILITY_READY"
