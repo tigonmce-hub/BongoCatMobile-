@@ -118,6 +118,10 @@ class OverlayService : Service() {
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
             try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
+            if(mouseMode=="shizuku") {
+                // A configuração é iniciada também quando o serviço é recriado.
+                try { openShizuku() } catch(e:Exception) { android.util.Log.w("BombiOverlay","Não foi possível iniciar Shizuku",e) }
+            }
         } catch (e: Exception) {
             val detail="${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
             android.util.Log.e("BombiOverlay","Falha ao abrir a janela flutuante",e)
@@ -130,6 +134,15 @@ class OverlayService : Service() {
             try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
             stopSelf()
         }
+    }
+
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        if(intent?.action=="com.example.bongocat.CONFIGURE_SHIZUKU") {
+            mouseMode="shizuku"
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode","shizuku").apply()
+            openShizuku()
+        }
+        return START_STICKY
     }
 
     private fun notification() {
