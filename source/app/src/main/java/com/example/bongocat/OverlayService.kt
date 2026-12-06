@@ -232,7 +232,7 @@ class OverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(8, 6, 8, 6)
             setBackgroundColor(0xF7FFFFFF.toInt())
-            visibility = View.GONE
+            visibility = View.VISIBLE
         }
         settings = settingsPanel
         settingsPanel.addView(label("BOMBI  •  ESTÚDIO 3D", 12f))
@@ -370,7 +370,7 @@ class OverlayService : Service() {
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
             setHatStyle(prefs.getInt("hat_style",0))
             setGlassesStyle(prefs.getInt("glasses_style",0))
-            setBackgroundStyle(0)
+            setBackgroundStyle(prefs.getInt("background_style",0))
             setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
             listOf("keyboard","mouse","mousepad").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
