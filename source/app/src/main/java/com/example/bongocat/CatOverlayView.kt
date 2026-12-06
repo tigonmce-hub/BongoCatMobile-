@@ -342,7 +342,7 @@ class CatOverlayView(context: Context) : View(context) {
         val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
         canvas.save()
         canvas.clipPath(padPath)
-        if(mousepadColor!=Color.WHITE) canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=mousepadColor;alpha=70})
+        if(padColor!=Color.WHITE) canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=padColor;alpha=70})
         canvas.restore()
         val keyboardPath=Path().apply{moveTo(246f,221f);lineTo(599f,285f);lineTo(559f,350f);lineTo(245f,286f);close()}
         canvas.save()
