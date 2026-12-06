@@ -54,6 +54,8 @@ class KeyCaptureService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+        // Shizuku mode reads relative pointer deltas directly; ignore coarse view-center hover events.
+        if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku") return
         // Do not require a source for every event: some accessibility events have none.
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
