@@ -256,7 +256,7 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 160 }
         catParams = WindowManager.LayoutParams(
-            catSize, (catSize * .57f).toInt(), type,
+            catSize, (catSize * .579f).toInt(), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -322,14 +322,14 @@ class OverlayService : Service() {
         catParams.x = params.x
         catParams.y = params.y + if (compact) 0 else view.measuredHeight
         catParams.width = catSize
-        catParams.height = (catSize * .57f).toInt()
+        catParams.height = (catSize * .579f).toInt()
         try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (_: Exception) {}
     }
 
     private fun resize(delta: Int) {
         catSize = (catSize + delta).coerceIn(160, 460)
         catParams.width = catSize
-        catParams.height = (catSize * .57f).toInt()
+        catParams.height = (catSize * .579f).toInt()
         updateWindow()
     }
 
