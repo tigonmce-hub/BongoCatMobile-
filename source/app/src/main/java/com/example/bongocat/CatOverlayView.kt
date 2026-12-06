@@ -70,14 +70,10 @@ class CatOverlayView(context: Context) : View(context) {
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
-        when(skin){
-            "midnight" -> { white.color=Color.rgb(65,68,83); pink.color=Color.rgb(125,139,255); softPink.color=Color.rgb(180,190,255) }
-            "strawberry" -> { white.color=Color.rgb(255,224,231); pink.color=Color.rgb(239,92,132); softPink.color=Color.rgb(255,190,207) }
-            "cream" -> { white.color=Color.rgb(247,225,185); pink.color=Color.rgb(214,145,105); softPink.color=Color.rgb(250,211,172) }
-            "mint" -> { white.color=Color.rgb(218,249,235); pink.color=Color.rgb(92,185,151); softPink.color=Color.rgb(174,232,205) }
-            "smoke" -> { white.color=Color.rgb(105,108,118); pink.color=Color.rgb(170,174,190); softPink.color=Color.rgb(205,207,216) }
-            else -> { white.color=Color.WHITE; pink.color=Color.rgb(244,137,157); softPink.color=Color.rgb(255,218,226) }
-        }
+        // Nesta etapa o Bombi permanece apenas com a arte original.
+        white.color=Color.WHITE
+        pink.color=Color.rgb(244,137,157)
+        softPink.color=Color.rgb(255,218,226)
         invalidate()
     }
     fun setTexture(kind:String,uri:Uri?){
@@ -178,7 +174,6 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawOval(body,outline)
         c.drawLine(136f,208f,136f,234f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
         c.drawRoundRect(RectF(130f,218f,142f,234f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
-        if(mouseProgress>0f)c.drawOval(RectF(119f,239f,153f,265f),softPink)
         c.restore()
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
@@ -246,8 +241,8 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun drawLeftArm(c:Canvas){
         // A pata esquerda acompanha exatamente o centro do mouse desenhado em onDraw.
-        val endX=130f+mouseOffsetX*0.80f
-        val endY=239f+mouseOffsetY*0.60f
+        val endX=(80f+mouseOffsetX*0.80f)+50.5f
+        val endY=(210f+mouseOffsetY*0.60f)+29f
         val shoulderX=202f
         val shoulderY=171f
         val armPath=Path().apply {
@@ -306,38 +301,10 @@ class CatOverlayView(context: Context) : View(context) {
         val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
         if(backgroundStyle!=0)c.drawRoundRect(RectF(4f,4f,636f,356f),26f,26f,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
     }
-    private fun drawFaceAccessories(c:Canvas) {
-        if(glassesStyle>0){
-            val frame=when(glassesStyle){1->Color.BLACK;2->Color.rgb(225,85,120);else->Color.rgb(90,145,220)}
-            val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=frame;style=Paint.Style.STROKE;strokeWidth=5f}
-            val lens=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(35,130,190,230)}
-            c.drawRoundRect(RectF(226f,116f,287f,153f),13f,13f,lens);c.drawRoundRect(RectF(376f,132f,435f,169f),13f,13f,lens)
-            c.drawRoundRect(RectF(226f,116f,287f,153f),13f,13f,p);c.drawRoundRect(RectF(376f,132f,435f,169f),13f,13f,p);c.drawLine(287f,133f,376f,148f,p)
-        }
-        when(hatStyle){
-            1->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(235,90,120)};c.drawOval(RectF(270f,24f,430f,78f),p);c.drawRoundRect(RectF(300f,44f,405f,62f),9f,9f,p);c.drawCircle(350f,27f,10f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})}
-            2->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(55,60,82)};c.drawArc(RectF(270f,14f,430f,100f),180f,180f,true,p);c.drawRoundRect(RectF(270f,52f,432f,67f),8f,8f,p);c.drawCircle(350f,18f,7f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,210,90)})}
-            3->{val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(244,190,75)};c.drawOval(RectF(280f,20f,420f,75f),p);c.drawOval(RectF(325f,5f,375f,43f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,220,130)})}
-        }
-    }
+    private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
-    private val leftPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
-    // O decode do WebP pode falhar em alguns aparelhos; use o desenho vetorial como fallback.
-    private val rightPawSprite:Bitmap? by lazy {
-        runCatching { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }.getOrNull()
-    }
-    private val raisedPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
-    private val smokeSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_smoke) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-    private fun drawRaisedPaw(c:Canvas,targetX:Float,targetY:Float,alpha:Int=255) {
-        c.save()
-        c.translate(targetX-419f,targetY-175f)
-        val p=Paint(spritePaint).apply{this.alpha=alpha}
-        c.drawBitmap(raisedPawSprite,null,RectF(0f,0f,612f,354f),p)
-        c.restore()
-    }
 
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)
@@ -376,7 +343,6 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawRect(230f,210f,610f,355f,rgb)
         }
         canvas.restore()
-        drawFaceAccessories(canvas)
         // Mouse gamer fornecido, sobre o mousepad da própria cena.
         val mx=(80f+mouseOffsetX*0.80f).coerceIn(5f,165f)
         val my=(210f+mouseOffsetY*0.60f).coerceIn(195f,245f)
@@ -386,15 +352,9 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),mousePaint)
-        // UP usa o sprite original de repouso. DOWN troca somente a pata acionada.
-        // Não desenhar braços vetoriais extras: causavam braços soltos e mãos duplicadas.
-        canvas.drawBitmap(raisedPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        if(mouseProgress>0.5f) canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        if(keyProgress>0.5f) rightPawSprite?.let { canvas.drawBitmap(it,null,RectF(0f,0f,612f,354f),spritePaint) }
-        if(keyProgress>0.5f) {
-            val effect=Paint(spritePaint).apply { alpha=90 }
-            canvas.drawBitmap(smokeSprite,null,RectF(0f,0f,612f,354f),effect)
-        }
+        // A cena base já contém as patas em repouso (UP); só desenha o braço acionado.
+        if(mouseProgress>0.5f) drawLeftArm(canvas)
+        if(keyProgress>0.5f) drawRightArm(canvas)
         canvas.restore()
     }
 }
