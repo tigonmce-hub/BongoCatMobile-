@@ -51,8 +51,10 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseSensitivity = 1f
     private var mouseSpeed = 1f
     private var leftReach = 0f
-    private var rightReachX = 419f
-    private var rightReachY = 175f
+    private var rightReachX = 394.5f
+    private var rightReachY = 234f
+    private var mousePawX = 394.5f
+    private var mousePawY = 234f
     private var keyAnimator: ValueAnimator? = null
     private var mouseAnimator: ValueAnimator? = null
 
@@ -114,8 +116,8 @@ class CatOverlayView(context: Context) : View(context) {
                 val returning=animator.currentPlayTime >= animator.duration/2
                 val t=if(returning) (1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
                 if(returning) {
-                    rightReachX=targetX+(419f-targetX)*t
-                    rightReachY=targetY+(175f-targetY)*t
+                    rightReachX=targetX+(394.5f-targetX)*t
+                    rightReachY=targetY+(234f-targetY)*t
                 } else {
                     rightReachX=startX+(targetX-startX)*t
                     rightReachY=startY+(targetY-startY)*t
@@ -125,8 +127,8 @@ class CatOverlayView(context: Context) : View(context) {
             }
             addListener(object:AnimatorListenerAdapter(){
                 override fun onAnimationEnd(animation:Animator) {
-                    rightReachX=419f
-                    rightReachY=175f
+                    rightReachX=394.5f
+                    rightReachY=234f
                     keyProgress=0f
                     pressedKey=-1
                     invalidate()
@@ -137,11 +139,29 @@ class CatOverlayView(context: Context) : View(context) {
     }
     fun mouseClick() {
         mouseAnimator?.cancel()
-        mouseProgress=1f
-        invalidate()
-        mouseAnimator=ValueAnimator.ofFloat(1f,0f).apply {
-            duration=85
-            addUpdateListener { mouseProgress=it.animatedValue as Float; invalidate() }
+        mouseProgress=0f
+        mouseAnimator=ValueAnimator.ofFloat(0f,1f,0f).apply {
+            duration=250
+            interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { animator ->
+                val p=animator.animatedValue as Float
+                val returning=animator.currentPlayTime>=animator.duration/2
+                val t=if(returning)(1f-p).coerceIn(0f,1f) else p.coerceIn(0f,1f)
+                if(returning){
+                    mousePawX=130f+(394.5f-130f)*t
+                    mousePawY=239f+(234f-239f)*t
+                }else{
+                    mousePawX=394.5f+(130f-394.5f)*t
+                    mousePawY=234f+(239f-234f)*t
+                }
+                mouseProgress=p
+                invalidate()
+            }
+            addListener(object:AnimatorListenerAdapter(){
+                override fun onAnimationEnd(animation:Animator){
+                    mousePawX=394.5f;mousePawY=234f;mouseProgress=0f;invalidate()
+                }
+            })
             start()
         }
     }
@@ -377,7 +397,7 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawBitmap(rightPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         }
         // No clique, a patinha desce até o mouse e retorna.
-        if(mouseProgress>0.02f) drawRaisedPaw(canvas,103f,236f)
+        if(mouseProgress>0.02f) drawRaisedPaw(canvas,mousePawX,mousePawY)
         if(keyProgress>0.05f) {
             val effect=Paint(spritePaint).apply { alpha=(keyProgress*105f).toInt().coerceIn(0,105) }
             canvas.drawBitmap(smokeSprite,null,RectF(0f,0f,612f,354f),effect)
