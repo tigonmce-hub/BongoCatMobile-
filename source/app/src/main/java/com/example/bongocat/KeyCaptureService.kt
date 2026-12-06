@@ -23,7 +23,17 @@ class KeyCaptureService : AccessibilityService() {
     private var shizukuProcess: Process? = null
     private var shizukuThread: Thread? = null
     private var shizukuReceiver: BroadcastReceiver? = null
+    private var shizukuListenersRegistered = false
     @Volatile private var shizukuMouseActive = false
+
+    private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
+        if (getSharedPreferences("bongo_custom", MODE_PRIVATE).getString("mouse_mode", "safe") == "shizuku") {
+            startShizukuMouseMonitor()
+        }
+    }
+    private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
+        try { shizukuProcess?.destroy() } catch (_: Exception) {}
+    }
 
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
@@ -35,6 +45,7 @@ class KeyCaptureService : AccessibilityService() {
                 AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
+        shizukuReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         shizukuReceiver=object:BroadcastReceiver(){
             override fun onReceive(context:Context?,intent:Intent?){
                 when(intent?.action){
@@ -49,6 +60,15 @@ class KeyCaptureService : AccessibilityService() {
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(shizukuReceiver,filter)
+        }
+        if (!shizukuListenersRegistered) {
+            try {
+                Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+                Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
+                shizukuListenersRegistered = true
+            } catch (e: Exception) {
+                android.util.Log.w("BombiMouse", "Não foi possível observar a conexão do Shizuku", e)
+            }
         }
         if(getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")=="shizuku") startShizukuMouseMonitor()
     }
@@ -66,7 +86,23 @@ class KeyCaptureService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() { stopShizukuMouseMonitor() }
+    override fun onInterrupt() {
+        // Accessibility can be temporarily interrupted by Android. Keep the
+        // independent Shizuku reader alive across settings/app changes.
+        android.util.Log.i("BombiInput", "Acessibilidade interrompida; mantendo captura")
+    }
+
+    override fun onDestroy() {
+        stopShizukuMouseMonitor()
+        shizukuReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+        shizukuReceiver = null
+        if (shizukuListenersRegistered) {
+            try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
+            try { Shizuku.removeBinderDeadListener(shizukuBinderDeadListener) } catch (_: Exception) {}
+            shizukuListenersRegistered = false
+        }
+        super.onDestroy()
+    }
 
     private fun startShizukuMouseMonitor(){
         if(shizukuThread?.isAlive==true) return
