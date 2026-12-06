@@ -75,6 +75,10 @@ class OverlayService : Service() {
             addAction(KeyCaptureService.ACTION_KEY_TAP)
             addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
             addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
+            addAction(KeyCaptureService.ACTION_SHORTCUT_TOGGLE)
+            addAction(KeyCaptureService.ACTION_SHORTCUT_FIXED)
+            addAction(KeyCaptureService.ACTION_SHORTCUT_SMALLER)
+            addAction(KeyCaptureService.ACTION_SHORTCUT_BIGGER)
             addAction(MainActivity.ACTION_TEXTURE_CHANGED)
             addAction(MainActivity.ACTION_SKIN_CHANGED)
         }
@@ -350,6 +354,7 @@ class OverlayService : Service() {
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        if(fixed) return false
                         x0 = e.rawX; y0 = e.rawY; startX = params.x; startY = params.y; moved = false
                         return false
                     }
