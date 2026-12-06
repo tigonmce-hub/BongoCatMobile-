@@ -288,14 +288,32 @@ class CatOverlayView(context: Context) : View(context) {
         if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(270f,352f,622f,302f,strip)}
     }
     private fun drawLeftArm(c:Canvas){
-        val endX=126f+leftReach*.65f+mouseOffsetX*.55f; val endY=255f+(mouseLean*.12f)+(mouseOffsetY*.6f)+(mouseProgress*7f)
-        path(c,white){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f, endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f);close()}
-        path(c,outline){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f,endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f)}
-        // A pata apoiada no mouse também mantém o tamanho de uma mão, não de um dedo.
+        // Ombro e destino usam coordenadas da cena 612x354; onDraw aplica
+        // uma única escala/centralização, então a pata acompanha qualquer tamanho.
+        val endX=mousePawX + mouseOffsetX*0.25f
+        val endY=mousePawY + mouseOffsetY*0.20f
+        val shoulderX=202f
+        val shoulderY=171f
+        path(c,white){
+            moveTo(shoulderX,shoulderY)
+            cubicTo(178f,183f,150f,207f,endX-17f,endY-8f)
+            cubicTo(endX-28f,endY+8f,endX-13f,endY+25f,endX+12f,endY+17f)
+            cubicTo(168f,252f,188f,218f,222f,204f)
+            close()
+        }
+        path(c,outline){
+            moveTo(shoulderX,shoulderY)
+            cubicTo(178f,183f,150f,207f,endX-17f,endY-8f)
+            cubicTo(endX-28f,endY+8f,endX-13f,endY+25f,endX+12f,endY+17f)
+            cubicTo(168f,252f,188f,218f,222f,204f)
+        }
         c.drawOval(RectF(endX-18f,endY-9f,endX+18f,endY+17f),softPink)
         c.drawOval(RectF(endX-16f,endY-7f,endX+16f,endY+15f),white)
         c.drawOval(RectF(endX-8f,endY+2f,endX+8f,endY+11f),pink)
-        c.drawCircle(endX-12f,endY-5f,4f,pink);c.drawCircle(endX-4f,endY-9f,4f,pink);c.drawCircle(endX+5f,endY-9f,4f,pink);c.drawCircle(endX+13f,endY-4f,4f,pink)
+        c.drawCircle(endX-12f,endY-5f,4f,pink)
+        c.drawCircle(endX-4f,endY-9f,4f,pink)
+        c.drawCircle(endX+5f,endY-9f,4f,pink)
+        c.drawCircle(endX+13f,endY-4f,4f,pink)
     }
     private fun drawRightArm(c:Canvas){
         val x=rightReachX
