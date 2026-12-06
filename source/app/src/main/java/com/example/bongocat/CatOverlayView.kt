@@ -304,6 +304,7 @@ class CatOverlayView(context: Context) : View(context) {
         val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
 
         val outline=ArrayList<PointF>(19)
+        outline.add(shoulder)
         val firstCurve=listOf(shoulder,centreLeft,PointF(x,y))
         for(i in 1..5) outline.add(bezierPoint(i/6.0,firstCurve))
         outline.add(PointF(x,y))
@@ -347,7 +348,6 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.save()
-        canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
 
         val armPath=Path().apply {
