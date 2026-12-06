@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -23,6 +24,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
     private var pendingTextureKind = "keyboard"
     private var screen = 0
+    private var refreshingTutorial = false
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
 
     companion object {
@@ -107,69 +109,146 @@ class MainActivity : Activity() {
         when (screen) {
             0 -> buildWelcome(content)
             1 -> buildTutorial(content)
+            1, 2, 3, 4 -> buildTutorial(content)
             else -> buildHome(content)
         }
         return ScrollView(this).apply { isFillViewport = true; addView(content) }
     }
 
     private fun buildWelcome(root: LinearLayout) {
-        root.addView(heading("BEM-VINDO AO SEU NOVO COMPANHEIRO", "Oi! Eu sou o Bombi. 🐾",
-            "Um gatinho que fica pertinho do seu celular e reage ao teclado e ao mouse."))
+        root.addView(heading("BEM-VINDO AO BOMBI", "Seu novo companheiro chegou! 🐾",
+            "Um gatinho que acompanha você enquanto usa o celular. Vamos configurar tudo juntos?"))
         addHero(root)
         val info = card()
-        info.addView(label("UM CANTINHO FEITO PARA VOCÊ", 11f, pink, true))
-        info.addView(label("Seu setup, agora com mais fofura.", 20f, ink, true),
+        info.addView(label("PREPARADO PARA COMEÇAR?", 11f, pink, true))
+        info.addView(label("É só seguir as etapas.", 20f, ink, true),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        info.addView(label("Prepare o Bombi, escolha como ele aparece e aprenda a ativar as animações. Você pode mudar as opções depois.", 14f, muted),
+        info.addView(label("Vamos mostrar para que serve cada permissão, como ativar o teclado, o mouse e o Shizuku. Você pode rever tudo depois em Configurar.", 14f, muted),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
         root.addView(info, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-        root.addView(button("Aceitar opções  •  Continuar", true) { screen = 1; render() },
+        root.addView(button("Próximo  →", true) { screen = 1; render() },
             LinearLayout.LayoutParams(-1, dp(54)))
-        root.addView(label("Você pode alterar tudo nas configurações depois.", 12f, muted).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
-    private fun tutorialStep(root: LinearLayout, number: String, title: String, body: String) {
+    private fun tutorialCard(root: LinearLayout, number: String, title: String, body: String, action: String, onAction: () -> Unit) {
         val item = card()
-        item.orientation = LinearLayout.HORIZONTAL
+        item.orientation = LinearLayout.VERTICAL
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val badge = TextView(this).apply {
             text = number
-            textSize = 19f
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = rounded(pink, 18)
         }
-        item.addView(badge, LinearLayout.LayoutParams(dp(44), dp(44)))
+        top.addView(badge, LinearLayout.LayoutParams(dp(42), dp(42)))
+        top.addView(label(title, 18f, ink, true), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
+        item.addView(top)
+        item.addView(label(body, 14f, muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        item.addView(button(action, true, onAction), LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(14) })
+        root.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+    }
+
+    private fun isBombiAccessibilityEnabled(): Boolean {
+        return try {
+            val manager = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
+            manager.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo.serviceInfo.packageName == packageName &&
+                    it.resolveInfo.serviceInfo.name.endsWith("KeyCaptureService") }
+        } catch (_: Exception) { false }
+    }
+
+    private fun statusRow(root: LinearLayout, title: String, enabled: Boolean, detail: String) {
+        val row = card()
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val mark = label(if (enabled) "✓" else "○", 23f, if (enabled) Color.rgb(55, 160, 112) else pink, true)
+        row.addView(mark, LinearLayout.LayoutParams(dp(34), -2))
         val copy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label(title, 17f, ink, true))
-            addView(label(body, 13f, muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+            addView(label(title, 15f, ink, true))
+            addView(label(detail, 12f, muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         }
-        item.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(13) })
-        root.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
     }
 
     private fun buildTutorial(root: LinearLayout) {
-        root.addView(heading("GUIA RÁPIDO  •  3 PASSOS", "Tudo certo? ✨",
-            "É rapidinho! Veja como deixar o Bombi funcionando."))
-        addHero(root, true)
-        tutorialStep(root, "1", "Permitir sobre outros apps",
-            "Toque em Ligar Bombi. Se o Android pedir, permita que ele apareça por cima dos aplicativos e volte ao Bombi.")
-        tutorialStep(root, "2", "Ativar teclado e mouse",
-            "Abra as configurações de acessibilidade e habilite o serviço do Bombi para receber os eventos que o Android disponibiliza.")
-        tutorialStep(root, "3", "Personalizar seu gatinho",
-            "Na janela flutuante, abra Opções para ajustar tamanho, modo compacto, cores e comportamento. O modo avançado de mouse pode usar Shizuku.")
-        root.addView(button("Tudo certo?  •  Entrar no Bombi", true) {
-            prefs.edit().putBoolean("intro_done", true).apply()
-            screen = 2
-            render()
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(18) })
-        root.addView(button("Pular tutorial", false) {
-            prefs.edit().putBoolean("intro_done", true).apply()
-            screen = 2
-            render()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        val total = 4
+        val progress = when (screen) { 1 -> "ETAPA 1 DE $total"; 2 -> "ETAPA 2 DE $total"; 3 -> "ETAPA 3 DE $total"; else -> "ETAPA 4 DE $total" }
+        root.addView(heading(progress, when (screen) {
+            1 -> "Aceitar opções ✨"
+            2 -> "Ativar teclado e mouse ⌨️"
+            3 -> "Ativar o Shizuku 🖱️"
+            else -> "Verificar configurações"
+        }, when (screen) {
+            1 -> "Esta permissão deixa o Bombi aparecer por cima dos outros aplicativos."
+            2 -> "O serviço de acessibilidade permite detectar as teclas e animar o gatinho."
+            3 -> "O Shizuku libera o modo avançado de captura do mouse. É opcional."
+            else -> "Confira o que já está ativado antes de entrar na tela principal."
+        }))
+        addHero(root, screen == 2)
+        when (screen) {
+            1 -> tutorialCard(root, "1", "Exibir sobre outros apps",
+                "Toque no botão abaixo. Nas configurações do Android, encontre Bombi e permita “Exibir sobre outros apps”. Volte para esta tela quando terminar.",
+                if (Settings.canDrawOverlays(this)) "Permissão ativada ✓" else "Abrir permissão") {
+                    if (!Settings.canDrawOverlays(this)) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    } else Toast.makeText(this, "Essa opção já está ativada!", Toast.LENGTH_SHORT).show()
+                }
+            tutorialCard(root, "2", "Notificações",
+                "No Android 13 ou superior, permita notificações para o serviço do Bombi poder informar quando a janela estiver ativa. Se o sistema não pedir, você pode continuar.",
+                "Continuar") {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+                    screen = 2; render()
+                }
+            root.addView(button("Próximo  →", true) { screen = 2; render() },
+                LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
+            2 -> {
+                tutorialCard(root, "1", "Ativar o serviço Bombi",
+                    "Toque em Ativar acessibilidade. Na lista do Android, abra Bombi e ligue o serviço. Leia o aviso do sistema e confirme. Isso permite animar a patinha quando você digita.",
+                    if (isBombiAccessibilityEnabled()) "Acessibilidade ativada ✓" else "Abrir acessibilidade") {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+                tutorialCard(root, "2", "Como funciona o teclado",
+                    "Quando uma tecla é pressionada, o Bombi abaixa a patinha. No modo FF, só as teclas configuradas animam; as demais continuam funcionando normalmente.",
+                    "Entendi") { Toast.makeText(this, "Você pode alterar o modo no painel flutuante.", Toast.LENGTH_SHORT).show() }
+                root.addView(button("Próximo  →", true) { screen = 3; render() },
+                    LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
+            }
+            3 -> {
+                tutorialCard(root, "1", "Abrir o Shizuku",
+                    "O Shizuku é opcional e serve para o modo avançado do mouse. Instale o aplicativo Shizuku, inicie o serviço seguindo as instruções dele e autorize o Bombi quando aparecer o pedido.",
+                    "Abrir Shizuku") { configureShizuku() }
+                tutorialCard(root, "2", "Não quer usar agora?",
+                    "Sem Shizuku, o Bombi ainda pode funcionar nos modos de mouse disponíveis. Você pode configurar isso depois no painel flutuante.",
+                    "Pular por enquanto") { screen = 4; render() }
+                root.addView(button("Próximo  →", true) { screen = 4; render() },
+                    LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
+            }
+            4 -> {
+                statusRow(root, "Exibir sobre outros apps", Settings.canDrawOverlays(this),
+                    if (Settings.canDrawOverlays(this)) "Permissão liberada" else "Toque em Configurar para liberar")
+                statusRow(root, "Teclado e acessibilidade", isBombiAccessibilityEnabled(),
+                    if (isBombiAccessibilityEnabled()) "Serviço Bombi ativado" else "Ative o serviço na lista do Android")
+                val shizukuInstalled = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") != null
+                statusRow(root, "Shizuku (opcional)", shizukuInstalled,
+                    if (shizukuInstalled) "Aplicativo encontrado; inicie o serviço e autorize o Bombi nele" else "Não instalado — pode pular")
+                root.addView(button("Verificar novamente", false) { render() },
+                    LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(14) })
+                root.addView(button("Tudo certo  •  Abrir Bombi", true) {
+                    prefs.edit().putBoolean("intro_done", true).apply()
+                    screen = 5
+                    render()
+                }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(9) })
+            }
+        }
+        if (screen in 2..4) {
+            root.addView(button("← Voltar", false) { screen -= 1; render() },
+                LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
+        }
     }
 
     private fun sectionTitle(root: LinearLayout, text: String) {
@@ -178,81 +257,47 @@ class MainActivity : Activity() {
     }
 
     private fun buildHome(root: LinearLayout) {
-        root.addView(heading("BOMBI  •  CAT COMPANION", "TELA PRINCIPAL", "Seu mascote está a um toque de distância."))
+        root.addView(heading("BOMBI  •  SEU GATINHO", "TELA PRINCIPAL", "Seu companheiro está pronto para brincar."))
         val hero = card()
-        hero.addView(label("SEU COMPANHEIRO", 11f, pink, true))
         val art = ImageView(this).apply {
             setImageResource(R.drawable.bombi_scene)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Bongo Cat e Bombi"
         }
-        hero.addView(art, LinearLayout.LayoutParams(-1, dp(180)).apply { topMargin = dp(8) })
-        hero.addView(label("Pequeno no tamanho. Gigante na fofura. 🐾", 15f, ink, true).apply { gravity = Gravity.CENTER })
+        hero.addView(art, LinearLayout.LayoutParams(-1, dp(205)))
+        hero.addView(label("BOMBI 🐾", 19f, ink, true).apply { gravity = Gravity.CENTER })
         root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
 
-        val start = card()
-        start.addView(label("PRONTO PARA COMEÇAR?", 11f, pink, true))
-        start.addView(label("Ligar Bombi", 21f, ink, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
-        start.addView(label("Mostre o gatinho por cima dos seus aplicativos.", 13f, muted),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
-        start.addView(button("🐾  Ligar Bombi", true) { enableOverlayAndStart() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(13) })
-        start.addView(button("Desligar Bombi", false) {
+        val controls = card()
+        controls.addView(label("SEU COMPANHEIRO", 11f, pink, true))
+        controls.addView(button("🐾  Ligar Bombi", true) { enableOverlayAndStart() },
+            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
+        controls.addView(button("⚙  Configurar", false) {
+            screen = 1
+            render()
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(9) })
+        controls.addView(button("Desligar Bombi", false) {
             stopService(Intent(this, OverlayService::class.java))
             Toast.makeText(this, "Bombi desligado", Toast.LENGTH_SHORT).show()
-        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
-        root.addView(start, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        root.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 
-        sectionTitle(root, "Personalizar")
-        val skins = card()
-        skins.addView(label("SKINS E APARÊNCIA", 16f, ink, true))
-        skins.addView(label("Veja as artes do Bombi e escolha imagens próprias para o teclado e o mouse.", 13f, muted),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        sectionTitle(root, "Bongo Cat • aparência")
+        val looks = card()
         val previews = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf(R.drawable.bombi_character, R.drawable.bombi_mouse).forEach { imageId ->
+        listOf(R.drawable.bombi_character, R.drawable.bombi_mouse, R.drawable.bombi_paw_left).forEach { imageId ->
             val image = ImageView(this).apply { setImageResource(imageId); scaleType = ImageView.ScaleType.FIT_CENTER }
-            previews.addView(image, LinearLayout.LayoutParams(0, dp(88), 1f).apply { setMargins(dp(4), dp(8), dp(4), dp(8)) })
+            previews.addView(image, LinearLayout.LayoutParams(0, dp(84), 1f).apply { setMargins(dp(3), dp(4), dp(3), dp(4)) })
         }
-        skins.addView(previews)
-        skins.addView(button("Escolher imagem do teclado", false) { chooseTexture("keyboard") },
-            LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
-        skins.addView(button("Escolher imagem do mouse", false) { chooseTexture("mouse") },
-            LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
-        root.addView(skins, LinearLayout.LayoutParams(-1, -2))
-
-        sectionTitle(root, "Janela e fundo")
-        val windowCard = card()
-        windowCard.addView(label("TIPO DE JANELA", 16f, ink, true))
-        windowCard.addView(label("Abra o painel flutuante para alternar entre o modo normal e compacto, mover o Bombi e ajustar o tamanho.", 13f, muted),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
-        windowCard.addView(button("Abrir opções da janela", true) { startBombiService() },
-            LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
-        windowCard.addView(label("FUNDO E TEXTURAS", 16f, ink, true),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(15) })
-        windowCard.addView(label("Use suas próprias imagens para personalizar os elementos compatíveis.", 13f, muted))
-        root.addView(windowCard, LinearLayout.LayoutParams(-1, -2))
-
-        sectionTitle(root, "Configurações")
-        val settings = card()
-        settings.addView(label("TECLADO E ACESSIBILIDADE", 16f, ink, true))
-        settings.addView(label("Ative o serviço de acessibilidade do Bombi para animar as teclas e receber eventos de ponteiro disponíveis no Android.", 13f, muted),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
-        settings.addView(button("Configurar teclado e mouse", false) {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
-        settings.addView(label("MOUSE AVANÇADO  •  SHIZUKU", 15f, ink, true),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(15) })
-        settings.addView(label("O modo Shizuku exige o app instalado, serviço iniciado e autorização concedida.", 13f, muted))
-        settings.addView(button("Ativar e autorizar Shizuku", true) { configureShizuku() },
-            LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(9) })
-        settings.addView(button("Abrir configurações do Shizuku", false) {
-            val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-            if (launch != null) startActivity(launch)
-            else Toast.makeText(this, "Shizuku não encontrado no aparelho.", Toast.LENGTH_SHORT).show()
-        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
-        root.addView(settings, LinearLayout.LayoutParams(-1, -2))
-
-        root.addView(label("Bombi • feito para deixar seu celular mais fofo.", 12f, muted).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
+        looks.addView(previews)
+        looks.addView(label("Personalize as imagens usadas pelo teclado e pelo mouse.", 13f, muted))
+        looks.addView(button("Escolher imagem do teclado", false) { chooseTexture("keyboard") },
+            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(9) })
+        looks.addView(button("Escolher imagem do mouse", false) { chooseTexture("mouse") },
+            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        root.addView(looks, LinearLayout.LayoutParams(-1, -2))
+        root.addView(label("Bombi • feito com carinho.", 12f, muted).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
     }
 
     private fun render() {
@@ -294,7 +339,7 @@ class MainActivity : Activity() {
             } catch (_: Exception) {}
             previousHandler?.uncaughtException(thread, error)
         }
-        screen = if (prefs.getBoolean("intro_done", false)) 2 else 0
+        screen = if (prefs.getBoolean("intro_done", false)) 5 else 0
         render()
         val lastError = prefs.getString("overlay_start_error", null)
         val lastCrash = prefs.getString("last_fatal_crash", null)
@@ -309,6 +354,11 @@ class MainActivity : Activity() {
         } else if (lastError != null) {
             Toast.makeText(this, "Última falha da janela: $lastError", Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (screen in 1..4) render()
     }
 
     private fun startBombiService(action: String? = null) {
