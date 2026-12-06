@@ -331,7 +331,10 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
     private val leftPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
-    private val rightPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
+    // O decode do WebP pode falhar em alguns aparelhos; use o desenho vetorial como fallback.
+    private val rightPawSprite:Bitmap? by lazy {
+        runCatching { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }.getOrNull()
+    }
     private val raisedPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val smokeSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_smoke) }
@@ -394,7 +397,7 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawCircle(target.first,target.second,5f+3f*keyProgress,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb((70*keyProgress).toInt(),255,255,255)})
         } else {
-            canvas.drawBitmap(rightPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+            rightPawSprite?.let { canvas.drawBitmap(it,null,RectF(0f,0f,612f,354f),spritePaint) } ?: drawRightArm(canvas)
         }
         // No clique, a patinha desce até o mouse e retorna.
         if(mouseProgress>0.02f) drawRaisedPaw(canvas,mousePawX,mousePawY)
