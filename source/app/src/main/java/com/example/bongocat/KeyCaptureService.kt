@@ -60,6 +60,12 @@ class KeyCaptureService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when(event.keyCode){
+                KeyEvent.KEYCODE_NUMPAD_DIVIDE -> sendBroadcast(Intent(ACTION_SHORTCUT_TOGGLE).setPackage(packageName))
+                KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> sendBroadcast(Intent(ACTION_SHORTCUT_FIXED).setPackage(packageName))
+                KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> sendBroadcast(Intent(ACTION_SHORTCUT_SMALLER).setPackage(packageName))
+                KeyEvent.KEYCODE_NUMPAD_ADD -> sendBroadcast(Intent(ACTION_SHORTCUT_BIGGER).setPackage(packageName))
+            }
             sendBroadcast(
                 Intent(ACTION_KEY_TAP).setPackage(packageName)
                     .putExtra(EXTRA_KEY_CODE, event.keyCode)
@@ -74,6 +80,10 @@ class KeyCaptureService : AccessibilityService() {
         const val ACTION_MOUSE_MOVE = "com.example.bongocat.MOUSE_MOVE"
         const val ACTION_MOUSE_CLICK = "com.example.bongocat.MOUSE_CLICK"
         const val ACTION_SERVICE_READY = "com.example.bongocat.ACCESSIBILITY_READY"
+        const val ACTION_SHORTCUT_TOGGLE = "com.example.bongocat.SHORTCUT_TOGGLE"
+        const val ACTION_SHORTCUT_FIXED = "com.example.bongocat.SHORTCUT_FIXED"
+        const val ACTION_SHORTCUT_SMALLER = "com.example.bongocat.SHORTCUT_SMALLER"
+        const val ACTION_SHORTCUT_BIGGER = "com.example.bongocat.SHORTCUT_BIGGER"
         const val EXTRA_KEY_CODE = "key_code"
         const val EXTRA_MOUSE_X = "mouse_x"
         const val EXTRA_MOUSE_Y = "mouse_y"
