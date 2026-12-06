@@ -98,24 +98,35 @@ class OverlayService : Service() {
                 addAction(MainActivity.ACTION_TEXTURE_CHANGED)
                 addAction(MainActivity.ACTION_SKIN_CHANGED)
             }
-            if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(inputReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                registerReceiver(inputReceiver, filter)
-            }
-            mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
-            toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)
-            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+            // Start foreground immediately; optional integrations must never prevent the overlay.
             notification()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
+            try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    registerReceiver(inputReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("DEPRECATION")
+                    registerReceiver(inputReceiver, filter)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("BombiOverlay", "Falha ao registrar eventos; janela continuará ativa", e)
+            }
+            mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
+            try { toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume) }
+            catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
+            try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
+            catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
         } catch (e: Exception) {
             val detail="${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
             android.util.Log.e("BombiOverlay","Falha ao abrir a janela flutuante",e)
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("overlay_start_error",detail).apply()
             try { Toast.makeText(this,"Erro ao abrir Bombi: $detail",Toast.LENGTH_LONG).show() } catch (_: Exception) {}
+            try { root?.let { wm.removeView(it) } } catch (_: Exception) {}
+            try { cat?.let { wm.removeView(it) } } catch (_: Exception) {}
+            root = null
+            cat = null
             try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
             stopSelf()
         }
