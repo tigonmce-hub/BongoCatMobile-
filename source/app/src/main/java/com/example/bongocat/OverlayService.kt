@@ -21,6 +21,8 @@ import android.widget.ScrollView
 import android.widget.Toast
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
+import android.media.AudioManager
+import android.media.ToneGenerator
 
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -40,6 +42,9 @@ class OverlayService : Service() {
     private var fixed = false
     private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
+    private var soundEnabled = false
+    private var soundVolume = 70
+    private var toneGenerator: ToneGenerator? = null
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
         if(requestCode==501){
             if(grantResult==PackageManager.PERMISSION_GRANTED){
@@ -56,12 +61,12 @@ class OverlayService : Service() {
     private val inputReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                KeyCaptureService.ACTION_KEY_TAP -> cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A))
+                KeyCaptureService.ACTION_KEY_TAP -> { cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)); playTone(ToneGenerator.TONE_PROP_BEEP) }
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
                 )
-                KeyCaptureService.ACTION_MOUSE_CLICK -> cat?.mouseClick()
+                KeyCaptureService.ACTION_MOUSE_CLICK -> { cat?.mouseClick(); playTone(ToneGenerator.TONE_PROP_ACK) }
                 KeyCaptureService.ACTION_SHORTCUT_TOGGLE -> cat?.visibility = if(cat?.visibility==View.VISIBLE) View.GONE else View.VISIBLE
                 KeyCaptureService.ACTION_SHORTCUT_FIXED -> { fixed=!fixed; Toast.makeText(this@OverlayService,if(fixed)"Bombi fixado" else "Bombi livre",Toast.LENGTH_SHORT).show() }
                 KeyCaptureService.ACTION_SHORTCUT_SMALLER -> resize(-20)
@@ -99,6 +104,7 @@ class OverlayService : Service() {
             registerReceiver(inputReceiver, filter)
         }
         mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
+        toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         notification()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -155,6 +161,11 @@ class OverlayService : Service() {
             })
         }
         panel.addView(bar)
+    }
+
+    private fun playTone(tone:Int){
+        if(!soundEnabled)return
+        try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
     }
 
     private fun openShizuku(){
@@ -228,6 +239,11 @@ class OverlayService : Service() {
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",200,mouseSpeed-50){ value -> mouseSpeed=50+value; cat?.setMouseSpeed(mouseSpeed/100f) }
         settingsPanel.addView(label("ATALHOS DE TECLADO FÍSICO",12f))
+
+        settingsPanel.addView(label("SONS",12f))
+        settingsPanel.addView(button("Sons: ligar / desligar"){soundEnabled=!soundEnabled;Toast.makeText(this,if(soundEnabled)"Sons ligados" else "Sons desligados",Toast.LENGTH_SHORT).show()})
+        addSlider(settingsPanel,"Volume dos sons",100,soundVolume){value->soundVolume=value;try{toneGenerator?.release()}catch(_:Exception){};toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)}
+
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
@@ -440,6 +456,7 @@ class OverlayService : Service() {
     override fun onDestroy() {
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
+        try { toneGenerator?.release() } catch (_: Exception) {}
         sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName))
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
