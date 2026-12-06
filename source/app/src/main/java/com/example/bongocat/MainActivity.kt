@@ -103,6 +103,12 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
             }else{
                 startBombiService("com.example.bongocat.CONFIGURE_SHIZUKU")
+                val shizukuApp=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                if(shizukuApp!=null){
+                    try{startActivity(shizukuApp)}catch(e:Exception){Toast.makeText(this,"Não foi possível abrir Shizuku: ${e.message}",Toast.LENGTH_LONG).show()}
+                }else{
+                    Toast.makeText(this,"Instale o Shizuku, inicie o serviço dele e toque novamente para autorizar o Bombi.",Toast.LENGTH_LONG).show()
+                }
             }
         },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
         advancedCard.addView(action("Abrir configurações do Shizuku",false){
