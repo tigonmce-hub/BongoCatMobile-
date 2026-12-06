@@ -209,8 +209,8 @@ class CatOverlayView(context: Context) : View(context) {
     private fun keyboardPoint(u:Float,v:Float):PointF {
         // Teclado ampliado, com a perspectiva compartilhada pelas teclas e pela animação.
         // Perspectiva diagonal do teclado do desenho original.
-        val topX=224f+(612f-224f)*u; val topY=215f+(264f-215f)*u
-        val bottomX=222f+(550f-222f)*u; val bottomY=280f+(354f-280f)*u
+        val topX=246f+(599f-246f)*u; val topY=221f+(285f-221f)*u
+        val bottomX=245f+(559f-245f)*u; val bottomY=286f+(350f-286f)*u
         return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
@@ -310,14 +310,14 @@ class CatOverlayView(context: Context) : View(context) {
     private val rightPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val raisedPawSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
-    private val glassesSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_glasses) }
+    private val smokeSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_smoke) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     private fun drawRaisedPaw(c:Canvas,targetX:Float,targetY:Float,alpha:Int=255) {
         c.save()
         c.translate(targetX-419f,targetY-175f)
         val p=Paint(spritePaint).apply{this.alpha=alpha}
-        c.drawBitmap(raisedPawSprite,null,Rect(379,130,459,220),p)
+        c.drawBitmap(raisedPawSprite,null,RectF(0f,0f,612f,354f),p)
         c.restore()
     }
 
@@ -333,25 +333,29 @@ class CatOverlayView(context: Context) : View(context) {
             else -> canvas.drawColor(Color.WHITE)
         }
         // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
-        canvas.drawBitmap(sceneSprite,null,Rect(0,0,612,354),spritePaint)
+        canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        drawFaceAccessories(canvas)
         // Mouse gamer fornecido, sobre o mousepad da própria cena.
         val mx=(45f+mouseOffsetX*0.35f).coerceIn(5f,155f)
         val my=(210f+mouseOffsetY*0.25f).coerceIn(198f,245f)
         val mouseScale=if(mouseProgress>0f)0.94f else 1f
         canvas.drawBitmap(mouseSprite,null,RectF(mx,my,mx+101f*mouseScale,my+58f*mouseScale),spritePaint)
         // Patinha esquerda fica apoiada. A direita usa o sprite levantado para alcançar a tecla.
-        canvas.drawBitmap(leftPawSprite,null,Rect(387,204,472,287),spritePaint)
+        canvas.drawBitmap(leftPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(keyProgress>0.02f) {
             drawRaisedPaw(canvas,rightReachX,rightReachY)
             val target=keyCenter(pressedKey)
             canvas.drawCircle(target.first,target.second,5f+3f*keyProgress,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb((70*keyProgress).toInt(),255,255,255)})
         } else {
-            canvas.drawBitmap(rightPawSprite,null,Rect(341,191,448,277),spritePaint)
+            canvas.drawBitmap(rightPawSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         }
         // No clique, a patinha desce até o mouse e retorna.
         if(mouseProgress>0.02f) drawRaisedPaw(canvas,103f,236f)
-        if(glassesStyle>0) canvas.drawBitmap(glassesSprite,null,Rect(61,0,525,293),spritePaint)
+        if(keyProgress>0.05f) {
+            val effect=Paint(spritePaint).apply { alpha=(keyProgress*105f).toInt().coerceIn(0,105) }
+            canvas.drawBitmap(smokeSprite,null,RectF(0f,0f,612f,354f),effect)
+        }
         canvas.restore()
     }
 }
