@@ -163,6 +163,8 @@ class OverlayService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_view).build())
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun label(text: String, size: Float = 14f) = TextView(this).apply {
         this.text = text
         textSize = size
