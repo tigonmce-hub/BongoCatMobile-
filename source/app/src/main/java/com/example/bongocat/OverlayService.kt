@@ -228,8 +228,8 @@ class OverlayService : Service() {
                 mouseMode=id
                 getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
                 when(id){
-                    "safe" -> { mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
-                    "complete" -> { mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                    "safe" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                    "complete" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
                     "shizuku" -> openShizuku()
                 }
             },LinearLayout.LayoutParams(0,-2,1f))
