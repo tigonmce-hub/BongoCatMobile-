@@ -320,9 +320,9 @@ class CatOverlayView(context: Context) : View(context) {
         val fullScene=RectF(0f,0f,612f,354f)
         canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
 
-        // O braço do mouse é uma camada independente: ombro preso à cena.
-        // Nunca deslocar/rotacionar essa imagem junto com o cursor.
-        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
+        // O braço do mouse usa a arte própria do lado esquerdo (mousepad),
+        // nunca a arte DOWN do teclado, que pertence exclusivamente ao teclado.
+        // Desenhar depois do mouse para a ponta do braço não ficar escondida por ele.
 
         // Somente o mouse acompanha os deltas reais recebidos pelo modo Shizuku.
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
@@ -335,6 +335,10 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
         canvas.restore()
+
+        // Braço esquerdo do mouse: imagem original independente, no lado do mousepad.
+        // Mantém o ombro fixo na cena e aparece por cima do mouse no ponto de contato.
+        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
 
         // A pose DOWN do teclado substitui visualmente a UP enquanto a tecla está pressionada.
         if(keyProgress>0.5f) {
