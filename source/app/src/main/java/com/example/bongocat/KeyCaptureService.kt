@@ -131,7 +131,9 @@ class KeyCaptureService : AccessibilityService() {
                 KeyEvent.KEYCODE_NUMPAD_ADD -> sendBroadcast(Intent(ACTION_SHORTCUT_BIGGER).setPackage(packageName))
             }
         }
-        if(event.action==KeyEvent.ACTION_DOWN || event.action==KeyEvent.ACTION_UP) {
+        // Só transmite o primeiro DOWN e o UP real; repetições de tecla não
+        // devem enfileirar broadcasts nem atrasar o desenho da pata.
+        if((event.action==KeyEvent.ACTION_DOWN && event.repeatCount==0) || event.action==KeyEvent.ACTION_UP) {
             sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
                 .putExtra(EXTRA_KEY_CODE,event.keyCode)
                 .putExtra(EXTRA_KEY_DOWN,event.action==KeyEvent.ACTION_DOWN))
