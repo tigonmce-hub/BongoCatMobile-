@@ -308,6 +308,9 @@ class CatOverlayView(context: Context) : View(context) {
     private val originalScene: Bitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.bombi_original_scene) }
 
     private fun drawAnimatedKeyPaw(c:Canvas) {
+        if(keyProgress<=0.01f) return
+        // Hide the original paw pads while the same paw travels to the pressed key.
+        c.drawOval(RectF(394f,151f,440f,211f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})
         val x=rightReachX
         val y=rightReachY
         val scale=1f + keyProgress*0.08f
@@ -326,6 +329,7 @@ class CatOverlayView(context: Context) : View(context) {
 
     private fun drawAnimatedMousePaw(c:Canvas) {
         if(mouseProgress<=0f && mouseOffsetX==0f && mouseOffsetY==0f) return
+        c.drawOval(RectF(111f,208f,169f,267f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(205,205,208)})
         val x=139f+mouseOffsetX*0.18f
         val y=241f+mouseOffsetY*0.12f
         val squash=1f-mouseProgress*0.10f
