@@ -321,17 +321,17 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawRect(230f,210f,610f,355f,rgb)
         }
         canvas.restore()
-        // Mouse e braço DOWN compartilham a mesma transformação: o braço nunca fica parado
-        // enquanto o mouse se desloca. A arte do braço continua sendo o sprite original.
+        // O teclado tem UP em repouso e DOWN somente enquanto uma tecla está segurada.
+        // O mouse NÃO tem pose UP: sua pata DOWN original fica sempre encostada nele.
         val mx=(80f+mouseOffsetX*0.80f).coerceIn(5f,165f)
         val my=(210f+mouseOffsetY*0.60f).coerceIn(195f,245f)
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
-        val mouseScale=styleScale*(if(mouseProgress>0f)0.94f else 1f)
+        val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
         val mousePaint=Paint(spritePaint).apply{
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         val fullScene=RectF(0f,0f,612f,354f)
-        // UP original permanece como pose de repouso.
+        // UP é a pose neutra do braço do teclado; não é usada para o mouse.
         canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
         canvas.save()
         val moveX=mx-80f
@@ -339,12 +339,11 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.translate(moveX,moveY)
         canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        if(mouseProgress>0.5f) {
-            // Braço/pata do mouse é deslocado e girado junto com o mouse.
-            canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
-        }
+        // Pata DOWN do mouse permanece colada ao mouse mesmo sem clique e acompanha
+        // cada deslocamento/rotação do ponteiro. Não existe estado mouse-UP.
+        canvas.drawBitmap(pawMouseDownSprite,null,fullScene,spritePaint)
         canvas.restore()
-        // DOWN do teclado substitui a pose UP apenas enquanto há tecla pressionada.
+        // A pose DOWN do teclado substitui a UP enquanto a tecla estiver pressionada.
         if(keyProgress>0.5f) canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
         canvas.restore()
     }
