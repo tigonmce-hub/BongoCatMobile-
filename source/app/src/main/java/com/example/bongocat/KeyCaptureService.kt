@@ -74,52 +74,70 @@ class KeyCaptureService : AccessibilityService() {
             if(!Shizuku.pingBinder() || Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) return
         }catch(_:Exception){return}
         shizukuThread=Thread{
-            try{
-                val method=Shizuku::class.java.getDeclaredMethod("newProcess",Array<String>::class.java,Array<String>::class.java,String::class.java).apply{isAccessible=true}
-                val process=method.invoke(null,arrayOf("sh","-c","getevent -lt 2>&1"),null,null) as Process
-                shizukuProcess=process
-                shizukuMouseActive=true
-                val reader=BufferedReader(InputStreamReader(process.inputStream))
-                var px=0f; var py=0f
-                var frameDx=0f; var frameDy=0f
-                while(!Thread.currentThread().isInterrupted){
-                    val line=reader.readLine()?:break
-                    when {
-                        line.contains("BTN_LEFT") && line.contains("DOWN") -> sendBroadcast(Intent(ACTION_MOUSE_BUTTON).setPackage(packageName).putExtra(EXTRA_MOUSE_DOWN,true))
-                        line.contains("BTN_LEFT") && line.contains("UP") -> sendBroadcast(Intent(ACTION_MOUSE_BUTTON).setPackage(packageName).putExtra(EXTRA_MOUSE_DOWN,false))
-                        line.contains("REL_X") || line.contains("REL_Y") -> {
-                            val raw=line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
-                            val delta=if(raw>0x7fffffffL) raw-0x100000000L else raw
-                            if(line.contains("REL_X")) frameDx+=delta.toFloat() else frameDy+=delta.toFloat()
-                        }
-                        // Envia uma única atualização por quadro do dispositivo, não uma
-                        // transmissão separada para REL_X e outra para REL_Y.
-                        line.contains("SYN_REPORT") -> {
-                            if(frameDx!=0f || frameDy!=0f) {
-                                px+=frameDx; py+=frameDy
-                                sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                                    .putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
-                                frameDx=0f; frameDy=0f
+            // Keep the reader alive across getevent EOF/process exits. Some devices
+            // terminate long-running shell processes after a period of inactivity.
+            while(!Thread.currentThread().isInterrupted){
+                var process:Process?=null
+                try{
+                    if(!Shizuku.pingBinder() || Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED){
+                        shizukuMouseActive=false
+                        Thread.sleep(1500)
+                        continue
+                    }
+                    val method=Shizuku::class.java.getDeclaredMethod("newProcess",Array<String>::class.java,Array<String>::class.java,String::class.java).apply{isAccessible=true}
+                    process=method.invoke(null,arrayOf("sh","-c","getevent -lt 2>&1"),null,null) as Process
+                    shizukuProcess=process
+                    shizukuMouseActive=true
+                    android.util.Log.i("BombiMouse","Leitor getevent iniciado")
+                    BufferedReader(InputStreamReader(process.inputStream)).use{reader->
+                        var px=0f; var py=0f
+                        var frameDx=0f; var frameDy=0f
+                        while(!Thread.currentThread().isInterrupted){
+                            val line=reader.readLine()?:break
+                            when {
+                                line.contains("BTN_LEFT") && line.contains("DOWN") -> sendBroadcast(Intent(ACTION_MOUSE_BUTTON).setPackage(packageName).putExtra(EXTRA_MOUSE_DOWN,true))
+                                line.contains("BTN_LEFT") && line.contains("UP") -> sendBroadcast(Intent(ACTION_MOUSE_BUTTON).setPackage(packageName).putExtra(EXTRA_MOUSE_DOWN,false))
+                                line.contains("REL_X") || line.contains("REL_Y") -> {
+                                    val raw=line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                                    val delta=if(raw>0x7fffffffL) raw-0x100000000L else raw
+                                    if(line.contains("REL_X")) frameDx+=delta.toFloat() else frameDy+=delta.toFloat()
+                                }
+                                line.contains("SYN_REPORT") -> {
+                                    if(frameDx!=0f || frameDy!=0f) {
+                                        px+=frameDx; py+=frameDy
+                                        sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                                            .putExtra(EXTRA_MOUSE_X,px).putExtra(EXTRA_MOUSE_Y,py))
+                                        frameDx=0f; frameDy=0f
+                                    }
+                                }
                             }
                         }
                     }
+                }catch(e:InterruptedException){
+                    Thread.currentThread().interrupt()
+                }catch(e:Exception){
+                    android.util.Log.w("BombiMouse","Leitor getevent caiu; tentando reconectar",e)
+                }finally{
+                    shizukuMouseActive=false
+                    try{process?.destroy()}catch(_:Exception){}
+                    if(shizukuProcess===process) shizukuProcess=null
                 }
-            }catch(_:Exception){}
-            finally{shizukuMouseActive=false;try{shizukuProcess?.destroy()}catch(_:Exception){};shizukuProcess=null}
+                if(!Thread.currentThread().isInterrupted){
+                    try{Thread.sleep(1000)}catch(_:InterruptedException){Thread.currentThread().interrupt()}
+                }
+            }
+            shizukuMouseActive=false
+            shizukuProcess=null
         }.apply{name="Bombi-Shizuku-Mouse";isDaemon=true;start()}
     }
 
     private fun stopShizukuMouseMonitor(){
-        try{shizukuThread?.interrupt();shizukuProcess?.destroy()}catch(_:Exception){}
+        val thread=shizukuThread
+        shizukuThread=null
         shizukuMouseActive=false
-        shizukuThread=null;shizukuProcess=null
-    }
-
-    override fun onDestroy(){
-        stopShizukuMouseMonitor()
-        try{shizukuReceiver?.let{unregisterReceiver(it)}}catch(_:Exception){}
-        shizukuReceiver=null
-        super.onDestroy()
+        try{thread?.interrupt()}catch(_:Exception){}
+        try{shizukuProcess?.destroy()}catch(_:Exception){}
+        shizukuProcess=null
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
