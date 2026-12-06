@@ -62,6 +62,12 @@ class OverlayService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 KeyCaptureService.ACTION_KEY_TAP -> { cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                KeyCaptureService.ACTION_KEY_STATE -> {
+                    val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
+                    val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
+                    if(down) { cat?.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
+                }
+                KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) cat?.mouseDown() else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
@@ -89,6 +95,8 @@ class OverlayService : Service() {
         try {
             val filter = IntentFilter().apply {
                 addAction(KeyCaptureService.ACTION_KEY_TAP)
+                addAction(KeyCaptureService.ACTION_KEY_STATE)
+                addAction(KeyCaptureService.ACTION_MOUSE_BUTTON)
                 addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
                 addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
                 addAction(KeyCaptureService.ACTION_SHORTCUT_TOGGLE)
