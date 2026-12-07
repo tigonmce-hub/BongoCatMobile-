@@ -315,7 +315,27 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
-    private val smokeSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_smoke_puff) }
+    private val smokeSprite:Bitmap by lazy(LazyThreadSafetyMode.NONE) {
+        // Alguns aparelhos/ROMs podem falhar ao decodificar um drawable; nunca deixe isso derrubar o overlay.
+        runCatching { BitmapFactory.decodeResource(resources,R.drawable.skin_smoke_puff) }
+            .getOrNull()
+            ?.takeUnless { it.isRecycled }
+            ?: createSmokeFallback()
+    }
+    private fun createSmokeFallback():Bitmap {
+        val bitmap=Bitmap.createBitmap(72,86,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(bitmap)
+        val haze=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE
+            alpha=105
+            maskFilter=android.graphics.BlurMaskFilter(9f,android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(25f,57f,16f,haze)
+        canvas.drawCircle(39f,43f,18f,haze)
+        canvas.drawCircle(28f,27f,13f,haze)
+        canvas.drawCircle(48f,19f,10f,haze)
+        return bitmap
+    }
     // Skin 2D adicional licenciada sob MIT (QueenDekim).
     private val dekimIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_idle) }
     private val dekimLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_left) }
@@ -354,7 +374,7 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawSmokeEffect(canvas:Canvas) {
         if(!smokeEnabled || activeSkin!="classic") return
         val smokePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=175}
-        canvas.drawBitmap(smokeSprite,null,RectF(300f,8f,390f,116f),smokePaint)
+        runCatching { canvas.drawBitmap(smokeSprite,null,RectF(300f,8f,390f,116f),smokePaint) }
     }
 
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
