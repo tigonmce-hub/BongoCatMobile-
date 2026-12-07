@@ -577,14 +577,12 @@ class OverlayService : Service() {
         settingsPanel.addView(button("⌨️  Testar teclado e mouse (interativo)") { showInputTestDialog() })
         sectionHeader(settingsPanel,"SMOKE • CLASSIC")
         var smokeOn=prefs.getBoolean("smoke_enabled",false)
-        lateinit var smokeToggle:TextView
-        smokeToggle=button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
+        settingsPanel.addView(button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
             smokeOn=!smokeOn
             prefs.edit().putBoolean("smoke_enabled",smokeOn).apply()
             cat?.setSmokeEnabled(smokeOn)
-            smokeToggle.text=if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada"
-        }
-        settingsPanel.addView(smokeToggle)
+            Toast.makeText(this,if(smokeOn) "Efeito Smoke ativado" else "Efeito Smoke desativado",Toast.LENGTH_SHORT).show()
+        })
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
