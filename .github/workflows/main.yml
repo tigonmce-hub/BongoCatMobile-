@@ -18,7 +18,7 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar Bombi 2.9.9 • Braço clássico e skins 2D
+      - name: Selecionar Bombi 3.0.0 • Braço clássico e skins 2D
         shell: bash
         run: |
           set -euo pipefail
@@ -87,6 +87,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-2.9.9
+          name: Bombi-APK-3.0.0
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
