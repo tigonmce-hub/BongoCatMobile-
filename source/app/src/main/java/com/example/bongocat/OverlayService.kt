@@ -428,6 +428,10 @@ class OverlayService : Service() {
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","dekim_cat").apply()
             cat?.setSkin("dekim_cat")
         })
+        settingsPanel.addView(button("Skin BongoCat React • patas independentes") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","bongoreact").apply()
+            cat?.setSkin("bongoreact")
+        })
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
         settingsPanel.addView(label("Tamanho do gato"))
