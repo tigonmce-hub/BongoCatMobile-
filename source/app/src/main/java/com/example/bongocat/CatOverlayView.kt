@@ -123,6 +123,23 @@ class CatOverlayView(context: Context) : View(context) {
         c.save();c.clipPath(shape);val bounds=RectF();shape.computeBounds(bounds,true)
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
+    private fun drawClassicBackgroundTexture(c:Canvas) {
+        val bmp = textures["background"] ?: return
+        // A imagem ocupa somente a área atrás da cabeça; a mesa, o mouse e o teclado
+        // continuam sendo desenhados por cima pela cena original.
+        val target = RectF(0f, 0f, 612f, 232f)
+        val scale = maxOf(target.width() / bmp.width, target.height() / bmp.height)
+        val w = bmp.width * scale
+        val h = bmp.height * scale
+        val dst = RectF(
+            target.centerX() - w / 2f, target.centerY() - h / 2f,
+            target.centerX() + w / 2f, target.centerY() + h / 2f
+        )
+        c.save()
+        c.clipRect(target)
+        c.drawBitmap(bmp, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        c.restore()
+    }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
     override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
     override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
@@ -134,27 +151,27 @@ class CatOverlayView(context: Context) : View(context) {
     fun setFFMode(enabled:Boolean){ffMode=enabled;heldKeys.clear();pressedKey=-1;keyProgress=0f;postInvalidateOnAnimation()}
     fun keyDown(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
-        heldKeys.add(keyCode); pressedKey=keyCode
+        if (!heldKeys.add(keyCode)) return
+        pressedKey=keyCode
         val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
+        // A pata muda no mesmo frame do evento físico, sem animação atrasada de entrada.
         keyAnimator?.cancel()
-        keyAnimator=ValueAnimator.ofFloat(keyProgress,1f).apply {
-            duration=72L; interpolator=AccelerateDecelerateInterpolator()
-            addUpdateListener { keyProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
-            start()
-        }
+        keyProgress=1f
+        postInvalidateOnAnimation()
     }
     fun keyUp(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
-        heldKeys.remove(keyCode)
-        if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f }
-        else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f }
-        keyAnimator?.cancel()
-        val targetProgress=if(heldKeys.isEmpty())0f else 1f
-        keyAnimator=ValueAnimator.ofFloat(keyProgress,targetProgress).apply {
-            duration=86L; interpolator=AccelerateDecelerateInterpolator()
-            addUpdateListener { keyProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
-            start()
+        if (!heldKeys.remove(keyCode)) return
+        if(heldKeys.isEmpty()) {
+            pressedKey=-1; rightReachX=394.5f; rightReachY=234f
+            keyProgress=0f
+        } else {
+            pressedKey=heldKeys.last()
+            val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f
+            keyProgress=1f
         }
+        keyAnimator?.cancel()
+        postInvalidateOnAnimation()
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
     fun mouseDown() {
@@ -605,6 +622,8 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.restore()
             return
         }
+        // A imagem de fundo é exclusiva do Classic e fica atrás da cabeça.
+        if(activeSkin=="classic") drawClassicBackgroundTexture(canvas)
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="classic") {

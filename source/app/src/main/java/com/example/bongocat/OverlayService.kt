@@ -123,7 +123,7 @@ class OverlayService : Service() {
                 KeyCaptureService.ACTION_KEY_STATE -> {
                     val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
-                    if(down) { cat?.keyDown(code); if(!ffMode || code in ffKeyCodes) playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
+                    if(down) cat?.keyDown(code) else cat?.keyUp(code)
                 }
                 KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) cat?.mouseDown() else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
@@ -168,6 +168,14 @@ class OverlayService : Service() {
             notification()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
+            KeyCaptureService.keyStateListener = { code, down ->
+                val target = cat
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    if (down) target?.keyDown(code) else target?.keyUp(code)
+                } else {
+                    target?.let { view -> view.post { if (down) view.keyDown(code) else view.keyUp(code) } }
+                }
+            }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -688,6 +696,22 @@ class OverlayService : Service() {
             backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(backgrounds)
+        sectionHeader(settingsPanel,"FUNDO PERSONALIZADO DO CLASSIC")
+        settingsPanel.addView(label("Escolha uma imagem para aparecer atrás do gato Classic, sem cobrir o teclado, o mouse ou a mesa.",12f))
+        settingsPanel.addView(button("Escolher imagem atrás do gato") {
+            try {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(MainActivity.EXTRA_PICK_TEXTURE_KIND, "background"))
+            } catch (e: Exception) {
+                Toast.makeText(this, "Não foi possível abrir a galeria: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        })
+        settingsPanel.addView(button("Remover imagem de fundo") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("texture_background").apply()
+            cat?.setTexture("background",null)
+            Toast.makeText(this,"Imagem de fundo removida",Toast.LENGTH_SHORT).show()
+        })
         sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
         settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques, cliques longos e eventos de foco/hover são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
@@ -729,7 +753,7 @@ class OverlayService : Service() {
             setSkin(currentSkin)
             setSkinScale(prefs.getFloat("skin_scale_$currentSkin",1f))
             setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
-            listOf("keyboard","mouse","mousepad").forEach { kind ->
+            listOf("keyboard","mouse","mousepad","background").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
         }
@@ -842,6 +866,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        KeyCaptureService.keyStateListener = null
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
