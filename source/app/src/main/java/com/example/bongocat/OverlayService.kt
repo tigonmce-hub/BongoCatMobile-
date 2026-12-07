@@ -1,6 +1,10 @@
 package com.example.bongocat
 
 import android.app.*
+import android.os.Looper
+import android.os.Handler
+import android.content.ServiceConnection
+import android.content.ComponentName
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -47,11 +51,57 @@ class OverlayService : Service() {
     private var soundEnabled = false
     private var soundVolume = 70
     private var toneGenerator: ToneGenerator? = null
+    private var inputMonitor: IInputMonitor? = null
+    private var inputMonitorBound = false
+    private val inputMonitorHandler = Handler(Looper.getMainLooper())
+    private val inputMonitorArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(packageName, ShizukuInputUserService::class.java.name))
+            .tag("bombi-input-reader").version(1).daemon(false).processNameSuffix("bombi_input")
+    }
+    private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
+        override fun onMouseMove(x: Float, y: Float) {
+            sendBroadcast(Intent(KeyCaptureService.ACTION_MOUSE_MOVE).setPackage(packageName)
+                .putExtra(KeyCaptureService.EXTRA_MOUSE_X, x).putExtra(KeyCaptureService.EXTRA_MOUSE_Y, y))
+        }
+        override fun onMouseButton(down: Boolean) {
+            sendBroadcast(Intent(KeyCaptureService.ACTION_MOUSE_BUTTON).setPackage(packageName)
+                .putExtra(KeyCaptureService.EXTRA_MOUSE_DOWN, down))
+        }
+        override fun onReaderStatus(status: String) {
+            android.util.Log.i("BombiMouse", status)
+        }
+    }
+    private val inputMonitorConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            inputMonitor = IInputMonitor.Stub.asInterface(service)
+            inputMonitorBound = true
+            try { inputMonitor?.start(inputMonitorCallback) }
+            catch (e: Exception) {
+                android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
+                inputMonitor = null
+                inputMonitorBound = false
+            }
+        }
+        override fun onServiceDisconnected(name: ComponentName?) {
+            inputMonitor = null
+            inputMonitorBound = false
+            if (mouseMode == "shizuku") {
+                inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            }
+        }
+    }
+    private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
+        if (mouseMode == "shizuku") startShizukuInputMonitor()
+    }
+    private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
+        inputMonitor = null
+        inputMonitorBound = false
+    }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
         if(requestCode==501){
             if(grantResult==PackageManager.PERMISSION_GRANTED){
-                sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
-                Toast.makeText(this,"Permissão Shizuku concedida; tentando iniciar o rastreamento",Toast.LENGTH_SHORT).show()
+                startShizukuInputMonitor()
+                Toast.makeText(this,"Shizuku autorizado; iniciando captura persistente do mouse",Toast.LENGTH_SHORT).show()
             }else Toast.makeText(this,"Permissão Shizuku negada",Toast.LENGTH_SHORT).show()
         }
     }
@@ -128,6 +178,13 @@ class OverlayService : Service() {
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
             try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
+            try {
+                Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+                Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
+                if (mouseMode == "shizuku") startShizukuInputMonitor()
+            } catch (e: Exception) {
+                android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
+            }
         } catch (e: Exception) {
             val detail="${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
             android.util.Log.e("BombiOverlay","Falha ao abrir a janela flutuante",e)
@@ -235,11 +292,37 @@ class OverlayService : Service() {
         try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
     }
 
+    private fun startShizukuInputMonitor() {
+        if (mouseMode != "shizuku" || inputMonitorBound || inputMonitor != null) return
+        try {
+            if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
+            inputMonitorBound = true
+            Shizuku.bindUserService(inputMonitorArgs, inputMonitorConnection)
+            android.util.Log.i("BombiMouse", "Solicitada conexão com UserService")
+        } catch (e: Exception) {
+            inputMonitorBound = false
+            inputMonitor = null
+            android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
+        }
+    }
+
+    private fun stopShizukuInputMonitor() {
+        inputMonitorHandler.removeCallbacksAndMessages(null)
+        try { inputMonitor?.stop() } catch (_: Exception) {}
+        try {
+            if (inputMonitorBound) Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true)
+        } catch (e: Exception) {
+            android.util.Log.w("BombiMouse", "Falha ao encerrar UserService", e)
+        }
+        inputMonitor = null
+        inputMonitorBound = false
+    }
+
     private fun openShizuku(){
         try{
             if(Shizuku.pingBinder()){
                 if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED){
-                    sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+                    startShizukuInputMonitor()
                     Toast.makeText(this,"Shizuku autorizado",Toast.LENGTH_SHORT).show()
                 }else Shizuku.requestPermission(501)
                 return
@@ -519,8 +602,10 @@ class OverlayService : Service() {
     override fun onDestroy() {
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
+        try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
+        try { Shizuku.removeBinderDeadListener(shizukuBinderDeadListener) } catch (_: Exception) {}
+        stopShizukuInputMonitor()
         try { toneGenerator?.release() } catch (_: Exception) {}
-        sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName))
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
