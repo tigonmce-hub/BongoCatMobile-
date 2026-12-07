@@ -22,6 +22,8 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.ScrollView
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.Toast
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
@@ -261,6 +263,8 @@ class OverlayService : Service() {
             setStroke(dp(1), Color.rgb(246, 218, 226))
         }
         setPadding(dp(10), dp(9), dp(10), dp(9))
+        elevation=dp(2).toFloat()
+        stateListAnimator=null
         setOnClickListener { action() }
     }
 
@@ -348,7 +352,11 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
             setPadding(4, 3, 4, 3)
-            background = GradientDrawable().apply { setColor(0xF7FFF7F8.toInt()); cornerRadius = 22f; setStroke(1, 0xFFE8DDE1.toInt()) }
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xFFFFFCFD.toInt(),0xFFF9EAF0.toInt())
+            ).apply { cornerRadius = dp(25).toFloat(); setStroke(dp(1),0xFFE8DDE1.toInt()) }
+            elevation=dp(9).toFloat()
         }
         bar.addView(button("🐾 Bombi") { toggleSettings() })
         bar.addView(button("☰ Opções") { toggleSettings() })
@@ -361,19 +369,91 @@ class OverlayService : Service() {
         val settingsPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(14))
-            background=GradientDrawable().apply{
-                setColor(0xF9FFFFFF.toInt())
-                cornerRadius=dp(20).toFloat()
-                setStroke(dp(1),Color.rgb(246,224,231))
+            background=GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xFCFFFFFF.toInt(),0xFFFDF4F7.toInt())
+            ).apply{
+                cornerRadius=dp(24).toFloat()
+                setStroke(dp(1),Color.rgb(244,218,228))
             }
+            elevation=dp(10).toFloat()
             visibility = View.VISIBLE
         }
         settings = settingsPanel
         settingsPanel.addView(label("BOMBI  •  PAINEL DE CONTROLE", 12f).apply{
             setTextColor(Color.rgb(194,86,114))
             typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
-            letterSpacing=0.06f
+            letterSpacing=0.10f
+            setPadding(dp(8),dp(8),dp(8),dp(4))
         })
+
+        // Seletor visual compacto: os personagens aparecem como miniaturas
+        // no canto superior do painel, sem precisar procurar uma lista longa.
+        sectionHeader(settingsPanel,"PERSONAGENS • TOQUE PARA TROCAR")
+        val skinScroller=HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false
+            overScrollMode=View.OVER_SCROLL_NEVER
+        }
+        val skinRow=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(2),dp(3),dp(2),dp(5))
+        }
+        val selectedSkin=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("cat_skin","classic") ?: "classic"
+        val skinCards=mutableListOf<LinearLayout>()
+        val skinOptions=listOf(
+            Triple("Classic",R.drawable.bombi_character,"classic"),
+            Triple("Hachi",R.drawable.skin_hachi_idle,"hachi"),
+            Triple("Momonga",R.drawable.skin_momonga_idle,"momonga"),
+            Triple("Usagi",R.drawable.skin_usagi_idle,"usagi"),
+            Triple("Dekim",R.drawable.skin_dekim_idle,"dekim_cat"),
+            Triple("React",R.drawable.skin_bongoreact_base,"bongoreact")
+        )
+        skinOptions.forEach { (name,imageRes,skinId) ->
+            val card=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL
+                gravity=Gravity.CENTER
+                setPadding(dp(6),dp(5),dp(6),dp(5))
+                tag=skinId
+                background=GradientDrawable().apply {
+                    setColor(if(skinId==selectedSkin)0xFFFFE8EF.toInt() else 0xFFF8F5F6.toInt())
+                    cornerRadius=dp(14).toFloat()
+                    setStroke(dp(1),if(skinId==selectedSkin)Color.rgb(225,143,166) else Color.rgb(239,229,233))
+                }
+                setOnClickListener {
+                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply()
+                    cat?.setSkin(skinId)
+                    skinCards.forEach { item ->
+                        val active=item.tag==skinId
+                        item.background=GradientDrawable().apply {
+                            setColor(if(active)0xFFFFE8EF.toInt() else 0xFFF8F5F6.toInt())
+                            cornerRadius=dp(14).toFloat()
+                            setStroke(dp(1),if(active)Color.rgb(225,143,166) else Color.rgb(239,229,233))
+                        }
+                    }
+                }
+            }
+            val preview=ImageView(this).apply {
+                setImageResource(imageRes)
+                scaleType=ImageView.ScaleType.FIT_CENTER
+                contentDescription="Prévia da skin $name"
+            }
+            card.addView(preview,LinearLayout.LayoutParams(dp(62),dp(43)))
+            card.addView(TextView(this).apply {
+                text=name
+                textSize=10.5f
+                gravity=Gravity.CENTER
+                setTextColor(Color.rgb(83,68,76))
+                typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
+                setPadding(0,dp(3),0,0)
+            },LinearLayout.LayoutParams(-1,-2))
+            skinCards.add(card)
+            skinRow.addView(card,LinearLayout.LayoutParams(dp(78),dp(76)).apply {
+                rightMargin=dp(7)
+            })
+        }
+        skinScroller.addView(skinRow)
+        settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
@@ -412,29 +492,13 @@ class OverlayService : Service() {
 
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
-        settingsPanel.addView(button("Skin original") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","classic").apply()
-            cat?.setSkin("classic")
+        settingsPanel.addView(button("RGB Pack • ativar/desativar") {
+            rgbEnabled=!rgbEnabled
+            cat?.setRgbEnabled(rgbEnabled)
         })
-        settingsPanel.addView(button("Skin RGB Pack • boné colorido + teclado RGB") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","rgb_pack").apply()
-            cat?.setSkin("rgb_pack")
-        })
-        settingsPanel.addView(button("Skin Green Screen Pack #4") {
+        settingsPanel.addView(button("Green Screen Pack #4") {
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","greenscreen_pack").apply()
             cat?.setSkin("greenscreen_pack")
-        })
-        settingsPanel.addView(button("Skin Hachi • gato azul 2D") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","hachi").apply()
-            cat?.setSkin("hachi")
-        })
-        settingsPanel.addView(button("Skin Momonga • esquilo voador 2D") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","momonga").apply()
-            cat?.setSkin("momonga")
-        })
-        settingsPanel.addView(button("Skin Usagi • coelho 2D") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","usagi").apply()
-            cat?.setSkin("usagi")
         })
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
