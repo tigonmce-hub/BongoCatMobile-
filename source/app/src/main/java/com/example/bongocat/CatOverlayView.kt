@@ -335,12 +335,6 @@ class CatOverlayView(context: Context) : View(context) {
     private val bongoReactRightUp:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_up) }
     private val bongoReactRightDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_down) }
     // Três personagens 2D completos, cada um com poses idle/left/right.
-    private val hachiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_hachi_idle) }
-    private val hachiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_hachi_left) }
-    private val hachiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_hachi_right) }
-    private val momongaIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_momonga_idle) }
-    private val momongaLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_momonga_left) }
-    private val momongaRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_momonga_right) }
     private val usagiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_idle) }
     private val usagiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_left) }
     private val usagiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_right) }
@@ -480,11 +474,7 @@ class CatOverlayView(context: Context) : View(context) {
                 KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
             )
             val leftDown=heldKeys.isNotEmpty() && pressedKey in leftKeys
-            val frame=when(activeSkin) {
-                "hachi" -> if(heldKeys.isEmpty()) hachiIdle else if(leftDown) hachiLeft else hachiRight
-                "momonga" -> if(heldKeys.isEmpty()) momongaIdle else if(leftDown) momongaLeft else momongaRight
-                else -> if(heldKeys.isEmpty()) usagiIdle else if(leftDown) usagiLeft else usagiRight
-            }
+            val frame=if(heldKeys.isEmpty()) usagiIdle else if(leftDown) usagiLeft else usagiRight
             val scale=min(612f/frame.width.toFloat(),354f/frame.height.toFloat())*skinScale
             val w=frame.width*scale; val h=frame.height*scale
             val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
