@@ -359,7 +359,7 @@ class CatOverlayView(context: Context) : View(context) {
             val color=pixels[index]
             if(Color.alpha(color)<16) { seen[index]=true; return }
             val dr=Color.red(color)-er; val dg=Color.green(color)-eg; val db=Color.blue(color)-eb
-            if(dr*dr+dg*dg+db*db<=42*42) {
+            if(dr*dr+dg*dg+db*db<=56*56) {
                 seen[index]=true
                 queue[tail++]=index
             }
@@ -522,20 +522,14 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
 
-    // Mesa limpa para as skins que usam somente teclado: sem mousepad nem mouse.
-    private fun drawKeyboardOnlyDesk(canvas:Canvas) {
-        val deskPath=Path().apply {
-            moveTo(0f,184f); lineTo(612f,294f); lineTo(612f,354f); lineTo(0f,354f); close()
+    // Reaproveita o teclado original do Classic; não desenha teclado ou mesa substitutos.
+    private fun drawOriginalClassicKeyboard(canvas:Canvas) {
+        val keyboard=Path().apply {
+            moveTo(235f,212f); lineTo(535f,242f); lineTo(520f,354f); lineTo(215f,300f); close()
         }
-        canvas.drawPath(deskPath,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; style=Paint.Style.FILL })
-        canvas.drawLine(0f,184f,612f,294f,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; strokeWidth=5.5f; strokeCap=Paint.Cap.ROUND
-        })
-    }
-    private fun drawCenteredKeyboard(canvas:Canvas) {
         canvas.save()
-        canvas.translate(-65f,0f)
-        drawKeyboard(canvas)
+        canvas.clipPath(keyboard)
+        canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         canvas.restore()
     }
 
@@ -591,7 +585,6 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
             drawClassicCatMask(canvas)
-            drawKeyboardOnlyDesk(canvas)
         }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
@@ -632,7 +625,7 @@ class CatOverlayView(context: Context) : View(context) {
                 pressedKey in leftSideKeys->dekimLeft
                 else->dekimRight
             }
-            drawContainedBitmap(canvas,pose,RectF(92f,12f,540f,226f))
+            drawContainedBitmap(canvas,pose,RectF(50f,0f,560f,238f))
         } else if(activeSkin=="bongoreact") {
             val leftSideKeys=setOf(
                 KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
@@ -643,7 +636,7 @@ class CatOverlayView(context: Context) : View(context) {
             )
             val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
             val rightDown=heldKeys.isNotEmpty() && !leftDown
-            val catBounds=RectF(92f,12f,540f,226f)
+            val catBounds=RectF(50f,0f,560f,238f)
             drawContainedBitmap(canvas,bongoReactBase,catBounds)
             drawContainedBitmap(canvas,if(leftDown)bongoReactLeftDown else bongoReactLeftUp,catBounds)
             drawContainedBitmap(canvas,if(rightDown)bongoReactRightDown else bongoReactRightUp,catBounds)
@@ -655,8 +648,8 @@ class CatOverlayView(context: Context) : View(context) {
         }
 
         if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
-            // Teclado centralizado sobre a mesa limpa. Só o Classic possui mouse.
-            drawCenteredKeyboard(canvas)
+            // Teclado original do Classic, sem mesa ou periférico recriado.
+            drawOriginalClassicKeyboard(canvas)
         } else if(activeSkin=="classic" || activeSkin=="rgb_pack" || activeSkin=="greenscreen_pack") {
             // Braço e mouse continuam exclusivos do Classic e dos pacotes derivados.
             drawMouseAndArm(canvas)
