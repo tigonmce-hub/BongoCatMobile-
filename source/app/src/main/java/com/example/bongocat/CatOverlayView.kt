@@ -522,13 +522,23 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
 
-    // PNG do teclado: recorta somente os pixels do teclado original da cena Classic.
-    // O recorte é feito uma vez e reutilizado nas skins Dekim e React.
+    // Recorta o teclado real da cena Classic (não a mesa nem o mousepad),
+    // preservando a perspectiva e a transparência fora do contorno.
     private val classicKeyboardPng:Bitmap by lazy {
-        Bitmap.createBitmap(sceneSprite,120,103,183,63)
+        val left=230; val top=210; val w=382; val h=144
+        Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also { out ->
+            val cc=Canvas(out)
+            val mask=Path().apply {
+                moveTo(15f,11f); lineTo(369f,75f); lineTo(329f,140f); lineTo(15f,76f); close()
+            }
+            cc.save()
+            cc.clipPath(mask)
+            cc.drawBitmap(sceneSprite,-left.toFloat(),-top.toFloat(),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            cc.restore()
+        }
     }
     private fun drawCenteredClassicKeyboard(canvas:Canvas) {
-        canvas.drawBitmap(classicKeyboardPng,null,RectF(132f,220f,570f,351f),spritePaint)
+        canvas.drawBitmap(classicKeyboardPng,null,RectF(158f,222f,548f,351f),spritePaint)
     }
 
     private fun skinBounds(left:Float,top:Float,right:Float,bottom:Float):RectF {
@@ -582,7 +592,8 @@ class CatOverlayView(context: Context) : View(context) {
                 KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
                 KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
             )
-            val catBounds=RectF(45f,0f,567f,260f)
+            // Personagens ficam atrás do teclado, alinhados à mesma linha de bancada.
+            val catBounds=RectF(64f,12f,548f,246f)
             if(activeSkin=="dekim_cat") {
                 val pose=when {
                     heldKeys.isEmpty()->dekimIdle
@@ -605,7 +616,13 @@ class CatOverlayView(context: Context) : View(context) {
         }
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        if(activeSkin=="classic") drawMouseAndArm(canvas)
+        if(activeSkin=="classic") {
+            drawMouseAndArm(canvas)
+            // A mão do teclado é um overlay PNG original em coordenadas da cena.
+            // Repouso e pressionamento usam os sprites existentes, sem desenhar braços vetoriais.
+            val keyboardHand=if(heldKeys.isEmpty()) pawUpSprite else pawKeyboardDownSprite
+            canvas.drawBitmap(keyboardHand,null,RectF(0f,0f,612f,354f),spritePaint)
+        }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
