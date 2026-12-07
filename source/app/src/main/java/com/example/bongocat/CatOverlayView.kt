@@ -489,8 +489,13 @@ class CatOverlayView(context: Context) : View(context) {
             val w=frame.width*scale; val h=frame.height*scale
             val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
             canvas.drawBitmap(frame,null,dst,spritePaint)
-            // A cena de Usagi mantém teclado/mesa; o braço e o mouse dinâmicos ficam por cima.
+            // A cena de Usagi mantém teclado/mesa; o braço e o mouse dinâmicos
+            // acompanham exatamente a escala e o deslocamento escolhidos para essa skin.
+            canvas.save()
+            canvas.translate(0f,skinYOffset)
+            canvas.scale(skinScale,skinScale,306f,177f)
             drawMouseAndArm(canvas)
+            canvas.restore()
             canvas.restore()
             return
         }
