@@ -116,7 +116,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
-    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
+    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawMouseSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
     override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
 
     /** UP permanece visível até o evento real de pressionar. */
@@ -314,62 +314,21 @@ class CatOverlayView(context: Context) : View(context) {
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    // Replica o braço dinâmico do Bongo Cat original: curva de Bézier entre
-    // o ombro fixo e a posição atual do mouse. O mouse e a mão usam a mesma geometria.
-    private fun bezierPoint(t:Double, points:List<PointF>):PointF {
-        val n=points.size-1
-        fun choose(n:Int,k:Int):Double {
-            var v=1.0
-            for(i in 1..k) v=v*(n-k+i)/i
-            return v
-        }
-        var x=0.0; var y=0.0
-        for(i in 0..n) {
-            val weight=choose(n,i)*Math.pow(t,i.toDouble())*Math.pow(1.0-t,(n-i).toDouble())
-            x+=points[i].x*weight; y+=points[i].y*weight
-        }
-        return PointF(x.toFloat(),y.toFloat())
-    }
-
+    // Braço original em sprite transparente: mantém o contorno fino e a forma
+    // natural que já existia antes da tentativa de redesenhar o braço por Bézier.
     private fun drawMouseAndArm(canvas:Canvas) {
-        // A pata esquerda sai da lateral do gato e termina junto ao mouse.
-        // Um único traço arredondado evita o polígono fechado que virava uma
-        // faixa branca enorme sobre o mousepad.
-        val x=157.5f+mouseOffsetX
-        val y=266f+mouseOffsetY
-        val shoulder=PointF(211f,158f)
-        val end=PointF(x+8f,y-5f)
-        val arm=Path().apply {
-            moveTo(shoulder.x,shoulder.y)
-            cubicTo(194f,188f,x+42f,y-56f,end.x,end.y)
-        }
-        val edge=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.rgb(35,32,36)
-            style=Paint.Style.STROKE
-            strokeWidth=31f
-            strokeCap=Paint.Cap.ROUND
-            strokeJoin=Paint.Join.ROUND
-        }
-        val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE
-            style=Paint.Style.STROKE
-            strokeWidth=25f
-            strokeCap=Paint.Cap.ROUND
-            strokeJoin=Paint.Join.ROUND
-        }
-        canvas.drawPath(arm,edge)
-        canvas.drawPath(arm,fur)
-
-        // Mouse fica em primeiro plano, sem deslocar a mão dezenas de pixels
-        // para o lado oposto do ponteiro.
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
-        val mouseLeft=x-52f
-        val mouseTop=y-31f
-        val tintedMouse=Paint(spritePaint).apply {
+        val mousePaint=Paint(spritePaint).apply {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
-        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),tintedMouse)
+        canvas.save()
+        canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
+        canvas.rotate(mouseTurn,130f,239f)
+        canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
+        // Sprite original do braço/pata: sem haste branca vetorial.
+        canvas.drawBitmap(pawMouseSprite,null,RectF(-100f,178f,205f,354f),spritePaint)
+        canvas.restore()
     }
 
     override fun onDraw(canvas:Canvas) {
