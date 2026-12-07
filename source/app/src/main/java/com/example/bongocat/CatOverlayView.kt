@@ -618,10 +618,10 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="classic") {
             drawMouseAndArm(canvas)
-            // A mão do teclado é um overlay PNG original em coordenadas da cena.
-            // Repouso e pressionamento usam os sprites existentes, sem desenhar braços vetoriais.
-            val keyboardHand=if(heldKeys.isEmpty()) pawUpSprite else pawKeyboardDownSprite
-            canvas.drawBitmap(keyboardHand,null,RectF(0f,0f,612f,354f),spritePaint)
+            // A mão esquerda fica apoiada no teclado também em repouso.
+            // No pressionamento, o mesmo PNG desce alguns pixels junto com a tecla.
+            val handOffset=if(heldKeys.isEmpty()) 0f else 5f*keyProgress
+            canvas.drawBitmap(pawKeyboardDownSprite,null,RectF(0f,handOffset,612f,354f+handOffset),spritePaint)
         }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
