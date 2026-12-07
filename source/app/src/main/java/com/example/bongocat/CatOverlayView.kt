@@ -37,6 +37,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var backgroundStyle=0
     private var rgbEnabled=false
     private var activeSkin="classic"
+    private var skinScale=1f
+    private var skinYOffset=0f
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
     private var rgbAnimator:ValueAnimator?=null
@@ -77,6 +79,8 @@ class CatOverlayView(context: Context) : View(context) {
         rgbEnabled=activeSkin=="rgb_pack"
         invalidate()
     }
+    fun setSkinScale(value:Float){skinScale=value.coerceIn(0.75f,1.30f);invalidate()}
+    fun setSkinYOffset(value:Float){skinYOffset=value.coerceIn(-42f,42f);invalidate()}
 
     private fun drawSkinDecorations(c:Canvas) {
         if(activeSkin=="rgb_pack") {
@@ -328,7 +332,7 @@ class CatOverlayView(context: Context) : View(context) {
     private val usagiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_idle) }
     private val usagiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_left) }
     private val usagiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_right) }
-    private fun isFullSceneSkin() = activeSkin=="hachi" || activeSkin=="momonga" || activeSkin=="usagi"
+    private fun isFullSceneSkin() = activeSkin=="usagi"
 
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
@@ -431,6 +435,12 @@ class CatOverlayView(context: Context) : View(context) {
         // termina sobre o mouse. O sprite adicional criava a pata branca solta.
     }
 
+    private fun skinBounds(left:Float,top:Float,right:Float,bottom:Float):RectF {
+        val cx=(left+right)/2f; val cy=(top+bottom)/2f
+        val w=(right-left)*skinScale; val h=(bottom-top)*skinScale
+        return RectF(cx-w/2f,cy-h/2f+skinYOffset,cx+w/2f,cy+h/2f+skinYOffset)
+    }
+
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)
         canvas.save()
@@ -463,10 +473,12 @@ class CatOverlayView(context: Context) : View(context) {
                 "momonga" -> if(heldKeys.isEmpty()) momongaIdle else if(leftDown) momongaLeft else momongaRight
                 else -> if(heldKeys.isEmpty()) usagiIdle else if(leftDown) usagiLeft else usagiRight
             }
-            val scale=min(612f/frame.width.toFloat(),354f/frame.height.toFloat())
+            val scale=min(612f/frame.width.toFloat(),354f/frame.height.toFloat())*skinScale
             val w=frame.width*scale; val h=frame.height*scale
-            val dst=RectF((612f-w)/2f,(354f-h)/2f,(612f+w)/2f,(354f+h)/2f)
+            val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
             canvas.drawBitmap(frame,null,dst,spritePaint)
+            // A cena de Usagi mantém teclado/mesa; o braço e o mouse dinâmicos ficam por cima.
+            drawMouseAndArm(canvas)
             canvas.restore()
             return
         }
@@ -506,7 +518,7 @@ class CatOverlayView(context: Context) : View(context) {
                 pressedKey in leftSideKeys->dekimLeft
                 else->dekimRight
             }
-            canvas.drawBitmap(pose,null,RectF(0f,24f,272f,155f),spritePaint)
+            canvas.drawBitmap(pose,null,skinBounds(0f,24f,272f,155f),spritePaint)
         } else if(activeSkin=="bongoreact") {
             val leftSideKeys=setOf(
                 KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
@@ -517,7 +529,7 @@ class CatOverlayView(context: Context) : View(context) {
             )
             val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
             val rightDown=heldKeys.isNotEmpty() && !leftDown
-            val catBounds=RectF(0f,28f,272f,144f)
+            val catBounds=skinBounds(0f,28f,272f,144f)
             canvas.drawBitmap(bongoReactBase,null,catBounds,spritePaint)
             canvas.drawBitmap(if(leftDown)bongoReactLeftDown else bongoReactLeftUp,null,catBounds,spritePaint)
             canvas.drawBitmap(if(rightDown)bongoReactRightDown else bongoReactRightUp,null,catBounds,spritePaint)
