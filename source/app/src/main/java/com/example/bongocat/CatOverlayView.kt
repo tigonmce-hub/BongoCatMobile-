@@ -9,7 +9,6 @@ import android.animation.ValueAnimator
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.LinearInterpolator
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -51,7 +50,6 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseOffsetX = 0f
     private var mouseOffsetY = 0f
     private var mouseTurnAnimator: ValueAnimator? = null
-    private var mouseMoveAnimator: ValueAnimator? = null
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
     private var mouseSensitivity = 1f
@@ -117,8 +115,8 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
-    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawMouseSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
-    override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();mouseMoveAnimator?.cancel();super.onDetachedFromWindow()}
+    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
+    override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
 
     /** UP permanece visível até o evento real de pressionar. */
     private val heldKeys = linkedSetOf<Int>()
@@ -334,8 +332,6 @@ class CatOverlayView(context: Context) : View(context) {
 
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
-    // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
-    private val pawMouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
