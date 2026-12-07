@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.bongocat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 26
-        versionName = "3.1.1"
+        versionCode = 27
+        versionName = "3.1.2"
     }
 }
 
