@@ -337,15 +337,58 @@ class CatOverlayView(context: Context) : View(context) {
         return bitmap
     }
     // Skin 2D adicional licenciada sob MIT (QueenDekim).
-    private val dekimIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_idle) }
-    private val dekimLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_left) }
-    private val dekimRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_right) }
+
+    // Remove somente o fundo chapado conectado às bordas dos sprites importados.
+    // Isso preserva o contorno interno e evita o retângulo cinza/preto atrás do personagem.
+    private fun decodeCharacterSprite(resId:Int, clearEdgeBackground:Boolean=true):Bitmap {
+        val decoded=BitmapFactory.decodeResource(resources,resId)
+            ?: return Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888)
+        if(!clearEdgeBackground || decoded.width<2 || decoded.height<2) return decoded
+        val source=decoded.copy(Bitmap.Config.ARGB_8888,true)
+        if(source===decoded) return source
+        val w=source.width; val h=source.height
+        val edge=source.getPixel(0,0)
+        if(Color.alpha(edge)<250) return source
+        val er=Color.red(edge); val eg=Color.green(edge); val eb=Color.blue(edge)
+        val pixels=IntArray(w*h); source.getPixels(pixels,0,w,0,0,w,h)
+        val seen=BooleanArray(w*h)
+        val queue=IntArray(w*h)
+        var head=0; var tail=0
+        fun add(index:Int) {
+            if(index !in pixels.indices || seen[index]) return
+            val color=pixels[index]
+            if(Color.alpha(color)<16) { seen[index]=true; return }
+            val dr=Color.red(color)-er; val dg=Color.green(color)-eg; val db=Color.blue(color)-eb
+            if(dr*dr+dg*dg+db*db<=42*42) {
+                seen[index]=true
+                queue[tail++]=index
+            }
+        }
+        for(x in 0 until w) { add(x); add((h-1)*w+x) }
+        for(y in 0 until h) { add(y*w); add(y*w+w-1) }
+        while(head<tail) {
+            val i=queue[head++]
+            pixels[i]=Color.TRANSPARENT
+            val x=i%w; val y=i/w
+            if(x>0) add(i-1)
+            if(x<w-1) add(i+1)
+            if(y>0) add(i-w)
+            if(y<h-1) add(i+w)
+        }
+        source.setPixels(pixels,0,w,0,0,w,h)
+        decoded.recycle()
+        return source
+    }
+
+    private val dekimIdle:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_dekim_idle,true) }
+    private val dekimLeft:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_dekim_left,true) }
+    private val dekimRight:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_dekim_right,true) }
     // Skin BongoCat React: base e quatro estados independentes das patas.
-    private val bongoReactBase:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_base) }
-    private val bongoReactLeftUp:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_left_up) }
-    private val bongoReactLeftDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_left_down) }
-    private val bongoReactRightUp:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_up) }
-    private val bongoReactRightDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_down) }
+    private val bongoReactBase:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_base,true) }
+    private val bongoReactLeftUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_up,true) }
+    private val bongoReactLeftDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_down,true) }
+    private val bongoReactRightUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_up,true) }
+    private val bongoReactRightDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_down,true) }
     // Três personagens 2D completos, cada um com poses idle/left/right.
     private val usagiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_idle) }
     private val usagiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_left) }
@@ -478,6 +521,24 @@ class CatOverlayView(context: Context) : View(context) {
         // termina sobre o mouse. O sprite adicional criava a pata branca solta.
     }
 
+
+    // Mesa limpa para as skins que usam somente teclado: sem mousepad nem mouse.
+    private fun drawKeyboardOnlyDesk(canvas:Canvas) {
+        val deskPath=Path().apply {
+            moveTo(0f,184f); lineTo(612f,294f); lineTo(612f,354f); lineTo(0f,354f); close()
+        }
+        canvas.drawPath(deskPath,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; style=Paint.Style.FILL })
+        canvas.drawLine(0f,184f,612f,294f,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK; strokeWidth=5.5f; strokeCap=Paint.Cap.ROUND
+        })
+    }
+    private fun drawCenteredKeyboard(canvas:Canvas) {
+        canvas.save()
+        canvas.translate(-65f,0f)
+        drawKeyboard(canvas)
+        canvas.restore()
+    }
+
     private fun skinBounds(left:Float,top:Float,right:Float,bottom:Float):RectF {
         val cx=(left+right)/2f; val cy=(top+bottom)/2f
         val w=(right-left)*skinScale; val h=(bottom-top)*skinScale
@@ -516,19 +577,22 @@ class CatOverlayView(context: Context) : View(context) {
             val w=frame.width*scale; val h=frame.height*scale
             val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
             canvas.drawBitmap(frame,null,dst,spritePaint)
-            // A cena de Usagi mantém teclado/mesa; o braço e o mouse dinâmicos
-            // acompanham exatamente a escala e o deslocamento escolhidos para essa skin.
+            // Usagi usa somente as duas patas do próprio personagem e o teclado.
+            // Não desenha mouse, mousepad ou braço exclusivo do Classic.
             canvas.save()
-            canvas.translate(0f,skinYOffset)
-            canvas.scale(skinScale,skinScale,306f,177f)
-            drawMouseAndArm(canvas)
+            canvas.translate(-65f,12f+skinYOffset)
+            canvas.scale(0.86f*skinScale,0.86f*skinScale,306f,270f)
+            drawKeyboard(canvas)
             canvas.restore()
             canvas.restore()
             return
         }
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") drawClassicCatMask(canvas)
+        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
+            drawClassicCatMask(canvas)
+            drawKeyboardOnlyDesk(canvas)
+        }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
         // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
@@ -586,8 +650,13 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,downPaint)
         }
 
-        // Braço dinâmico ligado ao mouse, usando a curva do Bongo Cat original.
-        drawMouseAndArm(canvas)
+        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
+            // Teclado centralizado sobre a mesa limpa. Só o Classic possui mouse.
+            drawCenteredKeyboard(canvas)
+        } else if(activeSkin=="classic" || activeSkin=="rgb_pack" || activeSkin=="greenscreen_pack") {
+            // Braço e mouse continuam exclusivos do Classic e dos pacotes derivados.
+            drawMouseAndArm(canvas)
+        }
 
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
 
