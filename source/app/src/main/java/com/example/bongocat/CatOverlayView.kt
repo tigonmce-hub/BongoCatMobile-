@@ -326,8 +326,7 @@ class CatOverlayView(context: Context) : View(context) {
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    // Braço clássico do Bongo Cat: uma única curva com contorno fino.
-    // O traço branco fica dentro do contorno preto; não há linha atravessando a pata.
+    // Braço clássico largo do Bongo Cat: usa o sprite da patinha, não uma haste vetorial.
     private fun drawMouseAndArm(canvas:Canvas) {
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
@@ -336,20 +335,22 @@ class CatOverlayView(context: Context) : View(context) {
         }
         canvas.save()
         canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
-        val armPath=Path().apply {
-            moveTo(211f,159f)
-            cubicTo(190f,180f,177f,222f,150f,254f)
-        }
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK;style=Paint.Style.STROKE;strokeWidth=19f
-            strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
-        })
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=12f
-            strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
-        })
         canvas.rotate(mouseTurn,130f,239f)
+        // Primeiro o mouse; a pata larga fica por cima, como na referência original.
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
+        canvas.drawBitmap(pawMouseSprite,null,RectF(-100f,178f,205f,354f),spritePaint)
+        // Apaga apenas a emenda diagonal que atravessava o meio da pata.
+        // O traço é interno à silhueta; o contorno externo preto do sprite permanece intacto.
+        canvas.drawPath(Path().apply {
+            moveTo(187f,82f)
+            lineTo(248f,168f)
+        },Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE
+            style=Paint.Style.STROKE
+            strokeWidth=8.5f
+            strokeCap=Paint.Cap.ROUND
+            strokeJoin=Paint.Join.ROUND
+        })
         canvas.restore()
     }
 
