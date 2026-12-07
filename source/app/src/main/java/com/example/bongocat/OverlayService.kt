@@ -506,13 +506,14 @@ class OverlayService : Service() {
             setPadding(dp(2),dp(3),dp(2),dp(5))
         }
         val prefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
-        val selectedSkin=prefs.getString("cat_skin","classic") ?: "classic"
+        val storedSkin=prefs.getString("cat_skin","classic") ?: "classic"
+        val selectedSkin=if(storedSkin=="dekim_cat") "bongoreact" else storedSkin
+        if(storedSkin!=selectedSkin) prefs.edit().putString("cat_skin",selectedSkin).apply()
         selectedSkinForOptions=selectedSkin
         val skinCards=mutableListOf<LinearLayout>()
         val skinOptions=listOf(
             Triple("Classic",R.drawable.bombi_character,"classic"),
             Triple("Usagi",R.drawable.skin_usagi_idle,"usagi"),
-            Triple("Dekim",R.drawable.skin_dekim_idle,"dekim_cat"),
             Triple("React",R.drawable.skin_bongoreact_base,"bongoreact")
         )
         skinOptions.forEach { (name,imageRes,skinId) ->
