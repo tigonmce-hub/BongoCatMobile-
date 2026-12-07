@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     companion object {
         const val ACTION_TEXTURE_CHANGED = "com.example.bongocat.TEXTURE_CHANGED"
         const val EXTRA_TEXTURE_KIND = "texture_kind"
+        const val EXTRA_PICK_TEXTURE_KIND = "pick_texture_kind"
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
         private const val PICK_TEXTURE = 401
@@ -400,6 +401,7 @@ class MainActivity : Activity() {
         }
         screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
         render()
+        handlePendingTexturePicker(intent)
         val lastError = prefs.getString("overlay_start_error", null)
         val lastCrash = prefs.getString("last_fatal_crash", null)
         if (lastCrash != null) {
@@ -413,6 +415,18 @@ class MainActivity : Activity() {
         } else if (lastError != null) {
             Toast.makeText(this, "Última falha da janela: $lastError", Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePendingTexturePicker(intent)
+    }
+
+    private fun handlePendingTexturePicker(intent: Intent?) {
+        val kind = intent?.getStringExtra(EXTRA_PICK_TEXTURE_KIND) ?: return
+        intent.removeExtra(EXTRA_PICK_TEXTURE_KIND)
+        chooseTexture(kind)
     }
 
     override fun onResume() {
