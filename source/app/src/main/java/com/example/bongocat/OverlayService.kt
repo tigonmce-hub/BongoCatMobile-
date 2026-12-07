@@ -490,8 +490,8 @@ class OverlayService : Service() {
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
         val maxX=(resources.displayMetrics.widthPixels-dp(140)).coerceAtLeast(0)
         val maxY=(resources.displayMetrics.heightPixels-dp(180)).coerceAtLeast(0)
-        addSlider(settingsPanel,"Posição horizontal da janela",maxX,55){ value -> params.x=value; updateWindow() }
-        addSlider(settingsPanel,"Posição vertical da janela",maxY,160){ value -> params.y=value; updateWindow() }
+        addSlider(settingsPanel,"Posição horizontal da janela",maxX,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_x",55).coerceIn(0,maxX)){ value -> params.x=value; updateWindow() }
+        addSlider(settingsPanel,"Posição vertical da janela",maxY,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_y",160).coerceIn(0,maxY)){ value -> params.y=value; updateWindow() }
         settingsPanel.addView(button("Centralizar janela") {
             params.x=(resources.displayMetrics.widthPixels-dp(220))/2
             params.y=(resources.displayMetrics.heightPixels-dp(180))/3
