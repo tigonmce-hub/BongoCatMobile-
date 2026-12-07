@@ -173,7 +173,7 @@ class OverlayService : Service() {
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     if (down) target?.keyDown(code) else target?.keyUp(code)
                 } else {
-                    target?.post { if (down) target.keyDown(code) else target.keyUp(code) }
+                    target?.let { view -> view.post { if (down) view.keyDown(code) else view.keyUp(code) } }
                 }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
