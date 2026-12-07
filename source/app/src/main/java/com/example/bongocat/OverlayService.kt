@@ -1,6 +1,9 @@
 package com.example.bongocat
 
 import android.app.*
+import android.app.Dialog
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Looper
 import android.os.Handler
 import android.content.ServiceConnection
@@ -292,6 +295,106 @@ class OverlayService : Service() {
         })
     }
 
+
+    private fun showInputTestDialog() {
+        val dialog=Dialog(this)
+        val panel=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            setPadding(dp(16),dp(14),dp(16),dp(14))
+            background=GradientDrawable().apply {
+                setColor(Color.WHITE); cornerRadius=dp(22).toFloat()
+                setStroke(dp(1),Color.rgb(244,218,228))
+            }
+        }
+        panel.addView(TextView(this).apply {
+            text="TESTE DO MOUSE E TECLADO"
+            textSize=16f; gravity=Gravity.CENTER
+            setTextColor(Color.rgb(190,83,112))
+            typeface=android.graphics.Typeface.DEFAULT_BOLD
+        })
+        panel.addView(label("Arraste o ponto dentro do quadrado para movimentar o braço do mouse.",12f),
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        var pointerX=0.5f
+        var pointerY=0.5f
+        val pad=object:View(this) {
+            private val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,239,244)}
+            private val grid=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(231,196,208);strokeWidth=dp(1).toFloat()}
+            private val dot=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(190,83,112)}
+            override fun onDraw(canvas:Canvas) {
+                super.onDraw(canvas)
+                canvas.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),dp(18).toFloat(),dp(18).toFloat(),fill)
+                for(i in 1..3) {
+                    val x=width*i/4f; val y=height*i/4f
+                    canvas.drawLine(x,dp(10).toFloat(),x,height-dp(10).toFloat(),grid)
+                    canvas.drawLine(dp(10).toFloat(),y,width-dp(10).toFloat(),y,grid)
+                }
+                canvas.drawCircle(pointerX*width,pointerY*height,dp(9).toFloat(),dot)
+            }
+        }.apply {
+            isClickable=true
+            setOnTouchListener { v,event ->
+                when(event.action) {
+                    MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE -> {
+                        pointerX=(event.x/width.coerceAtLeast(1)).coerceIn(0f,1f)
+                        pointerY=(event.y/height.coerceAtLeast(1)).coerceIn(0f,1f)
+                        cat?.globalMouseMove(event.x,event.y)
+                        invalidate()
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> { performClick(); true }
+                    else -> true
+                }
+            }
+        }
+        panel.addView(pad,LinearLayout.LayoutParams(-1,dp(190)).apply{topMargin=dp(10)})
+        panel.addView(button("Clique do mouse") { cat?.mouseClick() },
+            LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(8)})
+        panel.addView(label("Toque nas teclas para testar a animação:",12f),
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
+        val rows=listOf(
+            listOf("Q","W","E","R","T","Y","U","I","O","P"),
+            listOf("A","S","D","F","G","H","J","K","L"),
+            listOf("Z","X","C","V","B","N","M"),
+            listOf("ESPAÇO")
+        )
+        val codes=mapOf(
+            "Q" to android.view.KeyEvent.KEYCODE_Q,"W" to android.view.KeyEvent.KEYCODE_W,"E" to android.view.KeyEvent.KEYCODE_E,
+            "R" to android.view.KeyEvent.KEYCODE_R,"T" to android.view.KeyEvent.KEYCODE_T,"Y" to android.view.KeyEvent.KEYCODE_Y,
+            "U" to android.view.KeyEvent.KEYCODE_U,"I" to android.view.KeyEvent.KEYCODE_I,"O" to android.view.KeyEvent.KEYCODE_O,
+            "P" to android.view.KeyEvent.KEYCODE_P,"A" to android.view.KeyEvent.KEYCODE_A,"S" to android.view.KeyEvent.KEYCODE_S,
+            "D" to android.view.KeyEvent.KEYCODE_D,"F" to android.view.KeyEvent.KEYCODE_F,"G" to android.view.KeyEvent.KEYCODE_G,
+            "H" to android.view.KeyEvent.KEYCODE_H,"J" to android.view.KeyEvent.KEYCODE_J,"K" to android.view.KeyEvent.KEYCODE_K,
+            "L" to android.view.KeyEvent.KEYCODE_L,"Z" to android.view.KeyEvent.KEYCODE_Z,"X" to android.view.KeyEvent.KEYCODE_X,
+            "C" to android.view.KeyEvent.KEYCODE_C,"V" to android.view.KeyEvent.KEYCODE_V,"B" to android.view.KeyEvent.KEYCODE_B,
+            "N" to android.view.KeyEvent.KEYCODE_N,"M" to android.view.KeyEvent.KEYCODE_M,
+            "ESPAÇO" to android.view.KeyEvent.KEYCODE_SPACE
+        )
+        rows.forEach { row ->
+            val line=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+            row.forEach { key ->
+                line.addView(button(if(key=="ESPAÇO") "␣" else key) {
+                    cat?.keyTap(codes[key] ?: android.view.KeyEvent.KEYCODE_A)
+                },LinearLayout.LayoutParams(0,dp(39),if(key=="ESPAÇO") 3f else 1f).apply{
+                    setMargins(dp(2),dp(3),dp(2),dp(3))
+                })
+            }
+            panel.addView(line,LinearLayout.LayoutParams(-1,-2))
+        }
+        panel.addView(button("Fechar teste") { dialog.dismiss() },
+            LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)})
+        dialog.setContentView(panel)
+        dialog.window?.let { window ->
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window.setLayout(dp(330),WindowManager.LayoutParams.WRAP_CONTENT)
+            window.setGravity(Gravity.CENTER)
+        }
+        cat?.resetMouseTracking()
+        dialog.setOnDismissListener { cat?.resetMouseTracking() }
+        dialog.show()
+        dialog.window?.setLayout(dp(330),WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
     private fun playTone(tone:Int){
         if(!soundEnabled)return
         try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
@@ -471,20 +574,15 @@ class OverlayService : Service() {
             prefs.edit().putFloat("skin_y_$selectedSkinForOptions",offset).apply()
             cat?.setSkinYOffset(offset)
         }
-        settingsPanel.addView(button("Testar animação do teclado (A)") { cat?.keyTap(android.view.KeyEvent.KEYCODE_A) })
-        settingsPanel.addView(button("Testar clique e patinha do mouse") { cat?.mouseClick() })
-        settingsPanel.addView(button("Testar movimento visual do mouse") {
-            cat?.globalMouseMove(0f,0f); cat?.globalMouseMove(36f,18f)
+        settingsPanel.addView(button("⌨️  Testar teclado e mouse (interativo)") { showInputTestDialog() })
+        sectionHeader(settingsPanel,"SMOKE • CLASSIC")
+        var smokeOn=prefs.getBoolean("smoke_enabled",false)
+        settingsPanel.addView(button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
+            smokeOn=!smokeOn
+            prefs.edit().putBoolean("smoke_enabled",smokeOn).apply()
+            cat?.setSmokeEnabled(smokeOn)
+            (it as? TextView)?.text=if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada"
         })
-        sectionHeader(settingsPanel,"ACESSÓRIOS DO CLASSIC")
-        val smokeOptions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        listOf("Sem acessório" to 0,"Smoke • óculos pixelados" to 1,"Smoke • brilho" to 2).forEach{(name,value)->
-            smokeOptions.addView(button(name){
-                prefs.edit().putInt("glasses_style",value).apply()
-                cat?.setGlassesStyle(value)
-            },LinearLayout.LayoutParams(0,-2,1f))
-        }
-        settingsPanel.addView(smokeOptions)
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
@@ -623,7 +721,8 @@ class OverlayService : Service() {
             ffMode=prefs.getBoolean("ff_mode",false)
             setFFMode(ffMode)
             setHatStyle(prefs.getInt("hat_style",0))
-            setGlassesStyle(prefs.getInt("glasses_style",0))
+            setGlassesStyle(0)
+            setSmokeEnabled(prefs.getBoolean("smoke_enabled",false))
             setBackgroundStyle(prefs.getInt("background_style",0))
             val currentSkin=prefs.getString("cat_skin", "classic") ?: "classic"
             setSkin(currentSkin)
