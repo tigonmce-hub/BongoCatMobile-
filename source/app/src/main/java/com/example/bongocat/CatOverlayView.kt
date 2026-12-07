@@ -522,14 +522,21 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
 
-    // Reaproveita o teclado original do Classic; não desenha teclado ou mesa substitutos.
-    private fun drawOriginalClassicKeyboard(canvas:Canvas) {
-        val keyboard=Path().apply {
-            moveTo(235f,212f); lineTo(535f,242f); lineTo(520f,354f); lineTo(215f,300f); close()
+    // Recorta apenas o teclado da cena Classic e move-o para o centro.
+    // Não copia mousepad, mesa ou o restante da imagem.
+    private fun drawCenteredClassicKeyboard(canvas:Canvas) {
+        val shiftX = -110f
+        val keyboard = Path().apply {
+            moveTo(246f+shiftX,221f)
+            lineTo(599f+shiftX,285f)
+            lineTo(559f+shiftX,350f)
+            lineTo(245f+shiftX,286f)
+            close()
         }
         canvas.save()
         canvas.clipPath(keyboard)
-        canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        val matrix = Matrix().apply { setTranslate(shiftX,0f) }
+        canvas.drawBitmap(sceneSprite,matrix,spritePaint)
         canvas.restore()
     }
 
@@ -571,21 +578,42 @@ class CatOverlayView(context: Context) : View(context) {
             val w=frame.width*scale; val h=frame.height*scale
             val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
             canvas.drawBitmap(frame,null,dst,spritePaint)
-            // Usagi usa somente as duas patas do próprio personagem e o teclado.
-            // Não desenha mouse, mousepad ou braço exclusivo do Classic.
-            canvas.save()
-            canvas.translate(-65f,12f+skinYOffset)
-            canvas.scale(0.86f*skinScale,0.86f*skinScale,306f,270f)
-            drawKeyboard(canvas)
+            // O próprio sprite do Usagi já inclui o teclado. Não adicionar periféricos.
             canvas.restore()
+            return
+        }
+        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
+            canvas.drawColor(if(backgroundStyle==1) Color.rgb(255,226,234) else Color.WHITE)
+            val leftSideKeys=setOf(
+                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
+                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
+                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
+                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
+                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
+            )
+            val catBounds=RectF(45f,0f,567f,260f)
+            if(activeSkin=="dekim_cat") {
+                val pose=when {
+                    heldKeys.isEmpty()->dekimIdle
+                    pressedKey in leftSideKeys->dekimLeft
+                    else->dekimRight
+                }
+                drawContainedBitmap(canvas,pose,catBounds)
+                drawCenteredClassicKeyboard(canvas)
+            } else {
+                val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
+                val rightDown=heldKeys.isNotEmpty() && !leftDown
+                drawContainedBitmap(canvas,bongoReactBase,catBounds)
+                drawCenteredClassicKeyboard(canvas)
+                // As patas são desenhadas por cima do teclado para não parecerem suspensas.
+                drawContainedBitmap(canvas,if(leftDown)bongoReactLeftDown else bongoReactLeftUp,catBounds)
+                drawContainedBitmap(canvas,if(rightDown)bongoReactRightDown else bongoReactRightUp,catBounds)
+            }
             canvas.restore()
             return
         }
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
-            drawClassicCatMask(canvas)
-        }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
@@ -610,51 +638,6 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.restore()
     
         }
-        // Personagem alternativo 2D com poses próprias: idle, pata esquerda e pata direita.
-        val fullScene=RectF(0f,0f,612f,354f)
-        if(activeSkin=="dekim_cat") {
-            val leftSideKeys=setOf(
-                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
-                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
-                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
-                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
-                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
-            )
-            val pose=when {
-                heldKeys.isEmpty()->dekimIdle
-                pressedKey in leftSideKeys->dekimLeft
-                else->dekimRight
-            }
-            drawContainedBitmap(canvas,pose,RectF(50f,0f,560f,238f))
-        } else if(activeSkin=="bongoreact") {
-            val leftSideKeys=setOf(
-                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
-                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
-                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
-                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
-                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
-            )
-            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
-            val rightDown=heldKeys.isNotEmpty() && !leftDown
-            val catBounds=RectF(50f,0f,560f,238f)
-            drawContainedBitmap(canvas,bongoReactBase,catBounds)
-            drawContainedBitmap(canvas,if(leftDown)bongoReactLeftDown else bongoReactLeftUp,catBounds)
-            drawContainedBitmap(canvas,if(rightDown)bongoReactRightDown else bongoReactRightUp,catBounds)
-        } else {
-            val upPaint=Paint(spritePaint).apply { alpha=(255f*(1f-keyProgress)).toInt().coerceIn(0,255) }
-            val downPaint=Paint(spritePaint).apply { alpha=(255f*keyProgress).toInt().coerceIn(0,255) }
-            canvas.drawBitmap(pawUpSprite,null,fullScene,upPaint)
-            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,downPaint)
-        }
-
-        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
-            // Teclado original do Classic, sem mesa ou periférico recriado.
-            drawOriginalClassicKeyboard(canvas)
-        } else if(activeSkin=="classic" || activeSkin=="rgb_pack" || activeSkin=="greenscreen_pack") {
-            // Braço e mouse continuam exclusivos do Classic e dos pacotes derivados.
-            drawMouseAndArm(canvas)
-        }
-
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
 
         canvas.restore()
