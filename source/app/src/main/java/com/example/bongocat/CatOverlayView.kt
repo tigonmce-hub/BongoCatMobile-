@@ -522,22 +522,13 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
 
-    // Recorta apenas o teclado da cena Classic e move-o para o centro.
-    // Não copia mousepad, mesa ou o restante da imagem.
+    // PNG do teclado: recorta somente os pixels do teclado original da cena Classic.
+    // O recorte é feito uma vez e reutilizado nas skins Dekim e React.
+    private val classicKeyboardPng:Bitmap by lazy {
+        Bitmap.createBitmap(sceneSprite,120,103,183,63)
+    }
     private fun drawCenteredClassicKeyboard(canvas:Canvas) {
-        val shiftX = -110f
-        val keyboard = Path().apply {
-            moveTo(246f+shiftX,221f)
-            lineTo(599f+shiftX,285f)
-            lineTo(559f+shiftX,350f)
-            lineTo(245f+shiftX,286f)
-            close()
-        }
-        canvas.save()
-        canvas.clipPath(keyboard)
-        val matrix = Matrix().apply { setTranslate(shiftX,0f) }
-        canvas.drawBitmap(sceneSprite,matrix,spritePaint)
-        canvas.restore()
+        canvas.drawBitmap(classicKeyboardPng,null,RectF(132f,220f,570f,351f),spritePaint)
     }
 
     private fun skinBounds(left:Float,top:Float,right:Float,bottom:Float):RectF {
@@ -614,6 +605,7 @@ class CatOverlayView(context: Context) : View(context) {
         }
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        if(activeSkin=="classic") drawMouseAndArm(canvas)
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
