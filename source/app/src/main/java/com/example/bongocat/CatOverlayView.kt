@@ -327,29 +327,86 @@ class CatOverlayView(context: Context) : View(context) {
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     // Braço clássico largo do Bongo Cat: usa o sprite da patinha, não uma haste vetorial.
+    private fun bezierPoint(t:Double, points:List<PointF>):PointF {
+        val n=points.size-1
+        fun choose(n:Int,k:Int):Double {
+            var v=1.0
+            for(i in 1..k) v=v*(n-k+i)/i
+            return v
+        }
+        var x=0.0; var y=0.0
+        for(i in 0..n) {
+            val weight=choose(n,i)*Math.pow(t,i.toDouble())*Math.pow(1.0-t,(n-i).toDouble())
+            x+=points[i].x*weight; y+=points[i].y*weight
+        }
+        return PointF(x.toFloat(),y.toFloat())
+    }
+
     private fun drawMouseAndArm(canvas:Canvas) {
+        val x=157.5f+mouseOffsetX
+        val y=266f+mouseOffsetY
+        val shoulder=PointF(211f,159f)
+        val dist=kotlin.math.hypot((shoulder.x-x).toDouble(),(shoulder.y-y).toDouble()).toFloat()
+        val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
+
+        val outline=ArrayList<PointF>(19)
+        val firstCurve=listOf(shoulder,centreLeft,PointF(x,y))
+        for(i in 1..5) outline.add(bezierPoint(i/6.0,firstCurve))
+        outline.add(PointF(x,y))
+
+        var vx=y-centreLeft.y
+        var vy=centreLeft.x-x
+        var len=kotlin.math.hypot(vx,vy).coerceAtLeast(0.001f)
+        val a=x+vx/len*60f
+        val b=y+vy/len*60f
+
+        val c1=258f; val c2=228f
+        val rightDist=kotlin.math.hypot((c1-a).toDouble(),(c2-b).toDouble()).toFloat()
+        val centreRight=PointF(c1-0.6f*rightDist/2f,c2+0.8f*rightDist/2f)
+
+        val push=20f
+        var s=x-centreLeft.x; var t=y-centreLeft.y
+        len=kotlin.math.hypot(s,t).coerceAtLeast(0.001f); s=s/len*push; t=t/len*push
+        var s2=a-centreRight.x; var t2=b-centreRight.y
+        len=kotlin.math.hypot(s2,t2).coerceAtLeast(0.001f); s2=s2/len*push; t2=t2/len*push
+
+        val secondCurve=listOf(PointF(x,y),PointF(x+s,y+t),PointF(a+s2,b+t2),PointF(a,b))
+        for(i in 1..5) outline.add(bezierPoint(i/6.0,secondCurve))
+        outline.add(PointF(a,b))
+
+        val thirdCurve=listOf(PointF(c1,c2),centreRight,PointF(a,b))
+        for(i in 5 downTo 1) outline.add(bezierPoint(i/6.0,thirdCurve))
+        outline.add(PointF(c1,c2))
+
+        val dx=-38f; val dy=-32f
+        val armPoints=(0..25).map { i ->
+            val p=bezierPoint(i/25.0,outline)
+            PointF(p.x+dx,p.y+dy)
+        }
+
+        // O sprite do mouse é posicionado pelo mesmo cálculo do braço original.
+        val mouseLeft=(a+x)/2f-105f
+        val mouseTop=(b+y)/2f-61f
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
         val mousePaint=Paint(spritePaint).apply {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.save()
-        canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
         canvas.rotate(mouseTurn,130f,239f)
-        // Primeiro o mouse; a pata larga fica por cima, como na referência original.
-        canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        canvas.drawBitmap(pawMouseSprite,null,RectF(-100f,178f,205f,354f),spritePaint)
-        // Apaga apenas a emenda diagonal que atravessava o meio da pata.
-        // O traço é interno à silhueta; o contorno externo preto do sprite permanece intacto.
-        canvas.drawPath(Path().apply {
-            moveTo(187f,82f)
-            lineTo(248f,168f)
-        },Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE
-            style=Paint.Style.STROKE
-            strokeWidth=8.5f
-            strokeCap=Paint.Cap.ROUND
-            strokeJoin=Paint.Join.ROUND
+        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
+
+        val armPath=Path().apply {
+            moveTo(armPoints.first().x,armPoints.first().y)
+            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
+            close()
+        }
+        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE; style=Paint.Style.FILL
+        })
+        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
         })
         canvas.restore()
     }
