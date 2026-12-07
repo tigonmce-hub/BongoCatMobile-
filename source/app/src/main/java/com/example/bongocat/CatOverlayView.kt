@@ -183,20 +183,12 @@ class CatOverlayView(context: Context) : View(context) {
         val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
         val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseMoveAnimator?.cancel()
-        val startX=mouseOffsetX; val startY=mouseOffsetY; val startTurn=mouseTurn
-        mouseMoveAnimator=ValueAnimator.ofFloat(0f,1f).apply {
-            duration=78L
-            interpolator=LinearInterpolator()
-            addUpdateListener { animator ->
-                val t=animator.animatedValue as Float
-                mouseOffsetX=startX+(targetX-startX)*t
-                mouseOffsetY=startY+(targetY-startY)*t
-                mouseTurn=startTurn+(targetTurn-startTurn)*t
-                postInvalidateOnAnimation()
-            }
-            start()
-        }
+        // Atualização direta por pacote de movimento: evita cancelar/reiniciar
+        // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
+        mouseOffsetX=targetX
+        mouseOffsetY=targetY
+        mouseTurn=targetTurn
+        postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
 
@@ -344,8 +336,6 @@ class CatOverlayView(context: Context) : View(context) {
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
     private val pawMouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
-    // Recorte transparente da patinha DOWN do sprite original (306x177).
-    private val mousePawCrop:Bitmap by lazy { Bitmap.createBitmap(pawMouseSprite,191,100,47,46) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -441,19 +431,8 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
         canvas.restore()
 
-        // A patinha original do recurso DOWN acompanha a ponta do braço e
-        // gira junto com o mouse, em vez de ficar desenhada como uma haste.
-        val pawWidth=52f*(0.96f+mouseProgress*0.06f)
-        val pawHeight=52f*(0.96f+mouseProgress*0.06f)
-        val pawCenterX=x
-        val pawCenterY=y-22f
-        canvas.save()
-        canvas.rotate(mouseTurn,pawCenterX,pawCenterY)
-        canvas.drawBitmap(mousePawCrop,null,RectF(
-            pawCenterX-pawWidth/2f,pawCenterY-pawHeight/2f,
-            pawCenterX+pawWidth/2f,pawCenterY+pawHeight/2f
-        ),spritePaint)
-        canvas.restore()
+        // Não desenhar um segundo recorte de pata aqui: o braço clássico já
+        // termina sobre o mouse. O sprite adicional criava a pata branca solta.
     }
 
     override fun onDraw(canvas:Canvas) {
