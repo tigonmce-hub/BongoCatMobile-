@@ -611,11 +611,15 @@ class CatOverlayView(context: Context) : View(context) {
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="classic") {
+            // UP original fica visível em repouso. O PNG DOWN só entra ao pressionar
+            // uma tecla; ambos são sprites transparentes de tela inteira do pacote original.
+            val fullScene=RectF(0f,0f,612f,354f)
+            canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
+            // Mantém o braço/mouse clássico por cima da camada UP para não duplicar o braço.
             drawMouseAndArm(canvas)
-            // A mão esquerda fica apoiada no teclado também em repouso.
-            // No pressionamento, o mesmo PNG desce alguns pixels junto com a tecla.
-            val handOffset=if(heldKeys.isEmpty()) 0f else 5f*keyProgress
-            canvas.drawBitmap(pawKeyboardDownSprite,null,RectF(0f,handOffset,612f,354f+handOffset),spritePaint)
+            if(keyProgress>0.5f) {
+                canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
+            }
         }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
