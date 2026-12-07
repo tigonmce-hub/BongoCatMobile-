@@ -37,6 +37,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var glassesStyle=0
     private var backgroundStyle=0
     private var rgbEnabled=false
+    private var activeSkin="classic"
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
     private var rgbAnimator:ValueAnimator?=null
@@ -73,11 +74,30 @@ class CatOverlayView(context: Context) : View(context) {
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
-        // Nesta etapa o Bombi permanece apenas com a arte original.
-        white.color=Color.WHITE
-        pink.color=Color.rgb(244,137,157)
-        softPink.color=Color.rgb(255,218,226)
+        activeSkin=skin.lowercase()
+        rgbEnabled=activeSkin=="rgb_pack"
         invalidate()
+    }
+
+    private fun drawSkinDecorations(c:Canvas) {
+        if(activeSkin=="rgb_pack") {
+            val brim=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(35,155,100)}
+            val capOutline=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(65,48,58);style=Paint.Style.STROKE;strokeWidth=3f}
+            c.drawOval(RectF(286f,91f,405f,119f),brim)
+            val panels=listOf(Color.rgb(255,190,35),Color.rgb(235,65,75),Color.rgb(65,105,220),Color.rgb(75,190,115))
+            val cap=Path().apply{moveTo(300f,91f);quadTo(308f,48f,352f,48f);quadTo(393f,49f,402f,92f);close()}
+            c.save();c.clipPath(cap)
+            val bounds=RectF(296f,45f,406f,96f);val w=bounds.width()/4f
+            panels.forEachIndexed{index,color->c.drawRect(bounds.left+index*w,bounds.top,bounds.left+(index+1)*w,bounds.bottom,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})}
+            c.restore()
+            c.drawPath(cap,capOutline);c.drawLine(352f,48f,352f,92f,capOutline)
+            c.drawCircle(352f,45f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,170,35)})
+            c.drawOval(RectF(345f,31f,359f,37f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(85,85,190)})
+        } else if(activeSkin=="greenscreen_pack") {
+            val frame=RectF(430f,28f,590f,132f)
+            c.drawRoundRect(frame,5f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(48,43,49)})
+            c.drawRect(RectF(438f,36f,582f,124f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(0,255,0)})
+        }
     }
     fun setTexture(kind:String,uri:Uri?){
         textures.remove(kind)?.recycle()
@@ -305,68 +325,26 @@ class CatOverlayView(context: Context) : View(context) {
         val x=157.5f+mouseOffsetX
         val y=266f+mouseOffsetY
         val shoulder=PointF(211f,159f)
-        val dist=kotlin.math.hypot((shoulder.x-x).toDouble(),(shoulder.y-y).toDouble()).toFloat()
-        val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
-
-        val outline=ArrayList<PointF>(19)
-        outline.add(shoulder)
-        val firstCurve=listOf(shoulder,centreLeft,PointF(x,y))
-        for(i in 1..5) outline.add(bezierPoint(i/6.0,firstCurve))
-        outline.add(PointF(x,y))
-
-        var vx=y-centreLeft.y
-        var vy=centreLeft.x-x
-        var len=kotlin.math.hypot(vx,vy).coerceAtLeast(0.001f)
-        val a=x+vx/len*60f
-        val b=y+vy/len*60f
-
-        val c1=258f; val c2=228f
-        val rightDist=kotlin.math.hypot((c1-a).toDouble(),(c2-b).toDouble()).toFloat()
-        val centreRight=PointF(c1-0.6f*rightDist/2f,c2+0.8f*rightDist/2f)
-
-        val push=20f
-        var s=x-centreLeft.x; var t=y-centreLeft.y
-        len=kotlin.math.hypot(s,t).coerceAtLeast(0.001f); s=s/len*push; t=t/len*push
-        var s2=a-centreRight.x; var t2=b-centreRight.y
-        len=kotlin.math.hypot(s2,t2).coerceAtLeast(0.001f); s2=s2/len*push; t2=t2/len*push
-
-        val secondCurve=listOf(PointF(x,y),PointF(x+s,y+t),PointF(a+s2,b+t2),PointF(a,b))
-        for(i in 1..5) outline.add(bezierPoint(i/6.0,secondCurve))
-        outline.add(PointF(a,b))
-
-        val thirdCurve=listOf(PointF(c1,c2),centreRight,PointF(a,b))
-        for(i in 5 downTo 1) outline.add(bezierPoint(i/6.0,thirdCurve))
-        outline.add(PointF(c1,c2))
-
-        val dx=-38f; val dy=-50f
-        val armPoints=(0..25).map { i ->
-            val p=bezierPoint(i/25.0,outline)
-            PointF(p.x+dx,p.y+dy)
-        }
-
-        // O sprite do mouse é posicionado pelo mesmo cálculo do braço original.
-        val mouseLeft=(a+x)/2f-105f
-        val mouseTop=(b+y)/2f-61f
+        val dx=x-shoulder.x;val dy=y-shoulder.y
+        val length=kotlin.math.hypot(dx.toDouble(),dy.toDouble()).toFloat().coerceAtLeast(1f)
+        val nx=-dy/length;val ny=dx/length
+        val handX=x+nx*60f;val handY=y+ny*60f
+        val mouseLeft=(handX+x)/2f-105f;val mouseTop=(handY+y)/2f-61f
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
-        val mousePaint=Paint(spritePaint).apply {
-            if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
-        }
+        val tintedMouse=Paint(spritePaint).apply{if(mouseColor!=Color.WHITE)colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)}
         canvas.save()
-        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
-
-        val armPath=Path().apply {
-            moveTo(armPoints.first().x,armPoints.first().y)
-            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
+        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),tintedMouse)
+        // Curva Bézier enxuta: elimina dezenas de cálculos por quadro e o traço preto comprido.
+        val arm=Path().apply{
+            moveTo(shoulder.x,shoulder.y)
+            cubicTo(184f,177f,x-34f,y-42f,x,y)
+            cubicTo(x+8f,y+30f,handX+22f,handY+18f,handX,handY)
+            cubicTo(handX+15f,handY-26f,252f,188f,258f,228f)
+            cubicTo(236f,194f,222f,171f,shoulder.x,shoulder.y)
             close()
         }
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE; style=Paint.Style.FILL
-        })
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        })
+        canvas.drawPath(arm,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.FILL})
         canvas.restore()
     }
 
@@ -389,6 +367,7 @@ class CatOverlayView(context: Context) : View(context) {
         }
         // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        drawSkinDecorations(canvas)
         // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
         val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
         canvas.save()
