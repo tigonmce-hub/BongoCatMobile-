@@ -315,6 +315,7 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
+    private val smokeSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_smoke_puff) }
     // Skin 2D adicional licenciada sob MIT (QueenDekim).
     private val dekimIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_idle) }
     private val dekimLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_left) }
@@ -352,13 +353,8 @@ class CatOverlayView(context: Context) : View(context) {
 
     private fun drawSmokeEffect(canvas:Canvas) {
         if(!smokeEnabled || activeSkin!="classic") return
-        val puff=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;alpha=118}
-        val haze=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(230,225,232);alpha=34}
-        canvas.drawOval(RectF(300f,28f,365f,105f),haze)
-        canvas.drawCircle(326f,73f,24f,puff)
-        canvas.drawCircle(347f,54f,30f,puff)
-        canvas.drawCircle(368f,72f,22f,puff)
-        canvas.drawCircle(346f,88f,20f,puff)
+        val smokePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=175}
+        canvas.drawBitmap(smokeSprite,null,RectF(300f,8f,390f,116f),smokePaint)
     }
 
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
