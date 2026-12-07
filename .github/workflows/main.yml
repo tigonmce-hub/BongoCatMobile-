@@ -18,7 +18,7 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar Bombi 2.9.3 • Captura persistente por Shizuku UserService
+      - name: Selecionar Bombi 2.9.4 • Skins RGB e Green Screen, braço do mouse e menor latência
         shell: bash
         run: |
           set -euo pipefail
@@ -87,6 +87,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-2.9.3
+          name: Bombi-APK-2.9.4
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
