@@ -111,8 +111,7 @@ class MainActivity : Activity() {
         }
         when (screen) {
             0 -> buildWelcome(content)
-            1 -> buildTutorial(content)
-            1, 2, 3, 4 -> buildTutorial(content)
+            in 1..5 -> buildTutorial(content)
             else -> buildHome(content)
         }
         return ScrollView(this).apply { isFillViewport = true; addView(content) }
@@ -177,90 +176,135 @@ class MainActivity : Activity() {
         root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
     }
 
+    private fun addTutorialIllustration(root: LinearLayout, imageIds: List<Int>, description: String) {
+        val frame = card().apply {
+            gravity = Gravity.CENTER
+            background = rounded(Color.WHITE, 24, Color.rgb(250, 224, 235))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        imageIds.forEach { imageId ->
+            val art = ImageView(this).apply {
+                setImageResource(imageId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = description
+            }
+            row.addView(art, LinearLayout.LayoutParams(0, dp(124), 1f).apply {
+                setMargins(dp(4), dp(2), dp(4), dp(2))
+            })
+        }
+        frame.addView(row, LinearLayout.LayoutParams(-1, dp(128)))
+        root.addView(frame, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(16)
+            bottomMargin = dp(4)
+        })
+    }
+
+    private fun addStepProgress(root: LinearLayout) {
+        val progress = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        for (step in 1..5) {
+            val segment = View(this).apply {
+                background = rounded(
+                    if (step <= screen) pink else Color.rgb(239, 220, 229),
+                    8
+                )
+            }
+            progress.addView(segment, LinearLayout.LayoutParams(0, dp(5), 1f).apply {
+                setMargins(dp(3), dp(2), dp(3), dp(2))
+            })
+        }
+        root.addView(progress, LinearLayout.LayoutParams(-1, dp(10)).apply {
+            topMargin = dp(12)
+        })
+    }
+
     private fun buildTutorial(root: LinearLayout) {
-        val total = 4
-        val progress = when (screen) { 1 -> "ETAPA 1 DE $total"; 2 -> "ETAPA 2 DE $total"; 3 -> "ETAPA 3 DE $total"; else -> "ETAPA 4 DE $total" }
-        root.addView(heading(progress, when (screen) {
-            1 -> "Aceitar opções ✨"
-            2 -> "Ativar teclado e mouse ⌨️"
-            3 -> "Ativar o Shizuku 🖱️"
-            else -> "Verificar configurações"
-        }, when (screen) {
-            1 -> "Esta permissão deixa o Bombi aparecer por cima dos outros aplicativos."
-            2 -> "O serviço de acessibilidade permite detectar as teclas e animar o gatinho."
-            3 -> "O Shizuku libera o modo avançado de captura do mouse. É opcional."
-            else -> "Confira o que já está ativado antes de entrar na tela principal."
-        }))
-        addHero(root, screen == 2)
+        val titles = mapOf(
+            1 to Triple("ETAPA 1 DE 5", "Deixe o Bombi aparecer ✨", "Ative a permissão de sobreposição para o gatinho ficar visível enquanto você usa outros aplicativos."),
+            2 to Triple("ETAPA 2 DE 5", "Notificações 🔔", "Permita a notificação do serviço para o Android mostrar quando o Bombi estiver ativo."),
+            3 to Triple("ETAPA 3 DE 5", "Teclado e patinhas ⌨️", "Ative o serviço de acessibilidade. Ele detecta as teclas sem bloquear a digitação nos outros aplicativos."),
+            4 to Triple("ETAPA 4 DE 5", "Movimento do mouse 🖱️", "O modo avançado usa o Shizuku para acompanhar o ponteiro. É opcional e pode ser configurado depois."),
+            5 to Triple("ETAPA 5 DE 5", "Quase pronto! 🐾", "Confira as permissões e evite que o Android suspenda o Bombi em segundo plano.")
+        )
+        val copy = titles[screen] ?: titles.getValue(5)
+        root.addView(heading(copy.first, copy.second, copy.third))
+        addStepProgress(root)
+
         when (screen) {
             1 -> {
+                addTutorialIllustration(root, listOf(R.drawable.bombi_original_scene), "Bombi sobre os aplicativos")
                 tutorialCard(root, "1", "Exibir sobre outros apps",
-                "Toque no botão abaixo. Nas configurações do Android, encontre Bombi e permita “Exibir sobre outros apps”. Volte para esta tela quando terminar.",
-                if (Settings.canDrawOverlays(this)) "Permissão ativada ✓" else "Abrir permissão") {
+                    "Toque abaixo. Nas configurações do Android, encontre Bombi e permita “Exibir sobre outros apps”. Depois volte para continuar.",
+                    if (Settings.canDrawOverlays(this)) "Permissão ativada ✓" else "Abrir permissão") {
                     if (!Settings.canDrawOverlays(this)) {
                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                    } else Toast.makeText(this, "Essa opção já está ativada!", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(this, "Essa permissão já está ativada!", Toast.LENGTH_SHORT).show()
                 }
-            tutorialCard(root, "2", "Notificações",
-                "No Android 13 ou superior, permita notificações para o serviço do Bombi poder informar quando a janela estiver ativa. Se o sistema não pedir, você pode continuar.",
-                "Ativar notificações") {
-                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
-                    else Toast.makeText(this, "Notificações já liberadas ou não exigidas.", Toast.LENGTH_SHORT).show()
-                }
-                root.addView(button("Próximo  →", true) { screen = 2; render() },
+                root.addView(button("Próxima etapa  →", true) { screen = 2; render() },
                     LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
             }
             2 -> {
-                tutorialCard(root, "1", "Ativar o serviço Bombi",
-                    "Toque em Ativar acessibilidade. Na lista do Android, abra Bombi e ligue o serviço. Leia o aviso do sistema e confirme. Isso permite animar a patinha quando você digita.",
-                    if (isBombiAccessibilityEnabled()) "Acessibilidade ativada ✓" else "Abrir acessibilidade") {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                addTutorialIllustration(root, listOf(R.drawable.bombi_character), "Bombi e notificações")
+                tutorialCard(root, "2", "Permitir notificações",
+                    "No Android 13 ou superior, toque em permitir quando o sistema pedir. Isso mantém visível o aviso de que o Bombi está funcionando.",
+                    if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) "Notificações liberadas ✓" else "Ativar notificações") {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+                    } else Toast.makeText(this, "Notificações já liberadas ou não exigidas.", Toast.LENGTH_SHORT).show()
                 }
-                tutorialCard(root, "2", "Como funciona o teclado",
-                    "Quando uma tecla é pressionada, o Bombi abaixa a patinha. No modo FF, só as teclas configuradas animam; as demais continuam funcionando normalmente.",
-                    "Entendi") { Toast.makeText(this, "Você pode alterar o modo no painel flutuante.", Toast.LENGTH_SHORT).show() }
-                root.addView(button("Próximo  →", true) { screen = 3; render() },
+                root.addView(button("Próxima etapa  →", true) { screen = 3; render() },
                     LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
             }
             3 -> {
-                tutorialCard(root, "1", "Abrir o Shizuku",
-                    "O Shizuku é opcional e serve para o modo avançado do mouse. Instale o aplicativo Shizuku, inicie o serviço seguindo as instruções dele e autorize o Bombi quando aparecer o pedido.",
-                    "Abrir Shizuku") { configureShizuku() }
-                tutorialCard(root, "2", "Permitir atividade em segundo plano",
-                    "Para o Android não pausar o Bombi quando você sair dele: abra as informações do app, entre em Bateria e selecione “Sem restrições” ou “Permitir atividade em segundo plano”, se essas opções aparecerem. Desative também “Pausar atividade do app se não for usado”.",
-                    "Configurar Bombi") {
-                    openAppDetails(packageName)
+                addTutorialIllustration(root, listOf(R.drawable.bombi_paw_right, R.drawable.bombi_character), "Patinha do Bombi e personagem")
+                tutorialCard(root, "3", "Ativar o serviço Bombi",
+                    "Abra as configurações de acessibilidade, encontre Bombi e ligue o serviço. Leia o aviso do Android e confirme. O serviço só observa os eventos para animar o personagem; não consome as teclas.",
+                    if (isBombiAccessibilityEnabled()) "Acessibilidade ativada ✓" else "Abrir acessibilidade") {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
-                tutorialCard(root, "3", "Não deixar o Shizuku ser pausado",
-                    "Faça o mesmo nas informações do aplicativo Shizuku: permita uso em segundo plano e bateria sem restrições. O nome das opções muda conforme a marca do celular.",
-                    "Configurar Shizuku") {
-                    openAppDetails("moe.shizuku.privileged.api")
-                }
-                tutorialCard(root, "4", "Não quer usar agora?",
-                    "O Shizuku é opcional. Você pode pular esta etapa, mas, para o modo avançado do mouse, deixe o Bombi e o Shizuku liberados em segundo plano.",
-                    "Pular por enquanto") { screen = 4; render() }
-                root.addView(button("Próximo  →", true) { screen = 4; render() },
+                root.addView(button("Próxima etapa  →", true) { screen = 4; render() },
                     LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
             }
             4 -> {
+                addTutorialIllustration(root, listOf(R.drawable.bombi_mouse, R.drawable.bombi_paw_left), "Mouse e braço do Bombi")
+                tutorialCard(root, "4", "Configurar o mouse avançado",
+                    "Para acompanhar o movimento global do mouse, instale e inicie o Shizuku e autorize o Bombi. Se não quiser usar agora, pule esta etapa: o restante do aplicativo continua disponível.",
+                    "Abrir Shizuku") { configureShizuku() }
+                root.addView(button("Pular Shizuku e continuar  →", true) { screen = 5; render() },
+                    LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
+            }
+            5 -> {
+                addTutorialIllustration(root, listOf(R.drawable.bombi_scene), "Bombi pronto para iniciar")
                 statusRow(root, "Exibir sobre outros apps", Settings.canDrawOverlays(this),
-                    if (Settings.canDrawOverlays(this)) "Permissão liberada" else "Toque em Configurar para liberar")
+                    if (Settings.canDrawOverlays(this)) "Permissão liberada" else "Volte à etapa 1 para liberar")
                 statusRow(root, "Teclado e acessibilidade", isBombiAccessibilityEnabled(),
-                    if (isBombiAccessibilityEnabled()) "Serviço Bombi ativado" else "Ative o serviço na lista do Android")
+                    if (isBombiAccessibilityEnabled()) "Serviço Bombi ativado" else "Ative na etapa 3 para animar as teclas")
+                val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                statusRow(root, "Notificações", notificationsAllowed,
+                    if (notificationsAllowed) "Liberadas ou não exigidas nesta versão do Android" else "Ative na etapa 2")
                 val shizukuInstalled = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") != null
                 statusRow(root, "Shizuku (opcional)", shizukuInstalled,
-                    if (shizukuInstalled) "Aplicativo encontrado; inicie o serviço e autorize o Bombi nele" else "Não instalado — pode pular")
+                    if (shizukuInstalled) "Aplicativo encontrado; inicie o serviço e autorize o Bombi" else "Não instalado — o modo avançado do mouse pode ser configurado depois")
+                tutorialCard(root, "DICA", "Evitar que o Android pause o Bombi",
+                    "Se o gatinho sumir depois de algum tempo, abra as informações do Bombi, entre em Bateria e selecione “Sem restrições” ou a opção equivalente do seu aparelho.",
+                    "Abrir configurações do Bombi") { openAppDetails(packageName) }
                 root.addView(button("Verificar novamente", false) { render() },
-                    LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(14) })
-                root.addView(button("Tudo certo  •  Abrir Bombi", true) {
+                    LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
+                root.addView(button("Concluir  •  Abrir Bombi", true) {
                     prefs.edit().putBoolean("intro_done", true).apply()
-                    screen = 5
+                    screen = 6
                     render()
                 }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(9) })
             }
         }
-        if (screen in 2..4) {
+        if (screen > 1) {
             root.addView(button("← Voltar", false) { screen -= 1; render() },
                 LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
         }
@@ -354,7 +398,7 @@ class MainActivity : Activity() {
             } catch (_: Exception) {}
             previousHandler?.uncaughtException(thread, error)
         }
-        screen = if (prefs.getBoolean("intro_done", false)) 5 else 0
+        screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
         render()
         val lastError = prefs.getString("overlay_start_error", null)
         val lastCrash = prefs.getString("last_fatal_crash", null)
@@ -373,7 +417,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (screen in 1..4) render()
+        if (screen in 1..5) render()
     }
 
     private fun startBombiService(action: String? = null) {
@@ -426,6 +470,6 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 100) startBombiService()
+        if (requestCode == 100) { if (screen in 1..5) render() else startBombiService() }
     }
 }
