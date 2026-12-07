@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
+    buildFeatures { aidl = true }
     namespace = "com.example.bongocat"
     compileSdk = 35
     compileOptions {
@@ -13,8 +14,8 @@ android {
         applicationId = "com.example.bongocat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.9.2"
+        versionCode = 17
+        versionName = "2.9.3"
     }
 }
 
