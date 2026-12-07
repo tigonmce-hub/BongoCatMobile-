@@ -48,6 +48,7 @@ class OverlayService : Service() {
     private var ffMode = false
     private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
     private var fixed = false
+    private var selectedSkinForOptions = "classic"
     private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
     private var soundEnabled = false
@@ -358,6 +359,8 @@ class OverlayService : Service() {
             ).apply { cornerRadius = dp(25).toFloat(); setStroke(dp(1),0xFFE8DDE1.toInt()) }
             elevation=dp(9).toFloat()
         }
+        val moveHandle = button("↕ Mover") { }
+        bar.addView(moveHandle)
         bar.addView(button("🐾 Bombi") { toggleSettings() })
         bar.addView(button("☰ Opções") { toggleSettings() })
         bar.addView(button("−") { resize(-30) })
@@ -399,12 +402,12 @@ class OverlayService : Service() {
             gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(2),dp(3),dp(2),dp(5))
         }
-        val selectedSkin=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("cat_skin","classic") ?: "classic"
+        val prefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
+        val selectedSkin=prefs.getString("cat_skin","classic") ?: "classic"
+        selectedSkinForOptions=selectedSkin
         val skinCards=mutableListOf<LinearLayout>()
         val skinOptions=listOf(
             Triple("Classic",R.drawable.bombi_character,"classic"),
-            Triple("Hachi",R.drawable.skin_hachi_idle,"hachi"),
-            Triple("Momonga",R.drawable.skin_momonga_idle,"momonga"),
             Triple("Usagi",R.drawable.skin_usagi_idle,"usagi"),
             Triple("Dekim",R.drawable.skin_dekim_idle,"dekim_cat"),
             Triple("React",R.drawable.skin_bongoreact_base,"bongoreact")
@@ -421,8 +424,11 @@ class OverlayService : Service() {
                     setStroke(dp(1),if(skinId==selectedSkin)Color.rgb(225,143,166) else Color.rgb(239,229,233))
                 }
                 setOnClickListener {
+                    selectedSkinForOptions=skinId
                     getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply()
                     cat?.setSkin(skinId)
+                    cat?.setSkinScale(prefs.getFloat("skin_scale_$skinId",1f))
+                    cat?.setSkinYOffset(prefs.getFloat("skin_y_$skinId",0f))
                     skinCards.forEach { item ->
                         val active=item.tag==skinId
                         item.background=GradientDrawable().apply {
@@ -454,9 +460,43 @@ class OverlayService : Service() {
         }
         skinScroller.addView(skinRow)
         settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
+        sectionHeader(settingsPanel,"AJUSTES DO PERSONAGEM SELECIONADO")
+        addSlider(settingsPanel,"Tamanho da skin",55,((prefs.getFloat("skin_scale_$selectedSkin",1f)-0.75f)*100f).toInt().coerceIn(0,55)){ value ->
+            val scale=0.75f+value/100f
+            prefs.edit().putFloat("skin_scale_$selectedSkinForOptions",scale).apply()
+            cat?.setSkinScale(scale)
+        }
+        addSlider(settingsPanel,"Posição vertical da skin",84,(prefs.getFloat("skin_y_$selectedSkin",0f)+42f).toInt().coerceIn(0,84)){ value ->
+            val offset=value-42f
+            prefs.edit().putFloat("skin_y_$selectedSkinForOptions",offset).apply()
+            cat?.setSkinYOffset(offset)
+        }
+        settingsPanel.addView(button("Testar animação do teclado (A)") { cat?.keyTap(android.view.KeyEvent.KEYCODE_A) })
+        settingsPanel.addView(button("Testar clique e patinha do mouse") { cat?.mouseClick() })
+        settingsPanel.addView(button("Testar movimento visual do mouse") {
+            cat?.globalMouseMove(0f,0f); cat?.globalMouseMove(36f,18f)
+        })
+        sectionHeader(settingsPanel,"ACESSÓRIOS DO CLASSIC")
+        val smokeOptions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("Sem acessório" to 0,"Smoke • óculos pixelados" to 1,"Smoke • brilho" to 2).forEach{(name,value)->
+            smokeOptions.addView(button(name){
+                prefs.edit().putInt("glasses_style",value).apply()
+                cat?.setGlassesStyle(value)
+            },LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(smokeOptions)
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
+        val maxX=(resources.displayMetrics.widthPixels-dp(140)).coerceAtLeast(0)
+        val maxY=(resources.displayMetrics.heightPixels-dp(180)).coerceAtLeast(0)
+        addSlider(settingsPanel,"Posição horizontal da janela",maxX,55){ value -> params.x=value; updateWindow() }
+        addSlider(settingsPanel,"Posição vertical da janela",maxY,160){ value -> params.y=value; updateWindow() }
+        settingsPanel.addView(button("Centralizar janela") {
+            params.x=(resources.displayMetrics.widthPixels-dp(220))/2
+            params.y=(resources.displayMetrics.heightPixels-dp(180))/3
+            updateWindow()
+        })
         addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
         addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
         addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
@@ -585,7 +625,10 @@ class OverlayService : Service() {
             setHatStyle(prefs.getInt("hat_style",0))
             setGlassesStyle(prefs.getInt("glasses_style",0))
             setBackgroundStyle(prefs.getInt("background_style",0))
-            setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
+            val currentSkin=prefs.getString("cat_skin", "classic") ?: "classic"
+            setSkin(currentSkin)
+            setSkinScale(prefs.getFloat("skin_scale_$currentSkin",1f))
+            setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
             listOf("keyboard","mouse","mousepad").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
@@ -608,43 +651,53 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 160 }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val positionPrefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
+            x=positionPrefs.getInt("window_x",55); y=positionPrefs.getInt("window_y",160)
+        }
         catParams = WindowManager.LayoutParams(
             catSize, (catSize * .579f).toInt(), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; this.alpha = 1f }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = params.x; y = params.y + dp(90); this.alpha = 1f }
         wm.addView(container, params)
         wm.addView(cat!!, catParams)
         syncCatWindow()
-        makeDraggable(bar)
+        makeDraggable(moveHandle)
     }
 
     private fun makeDraggable(view: View) {
         view.setOnTouchListener(object : View.OnTouchListener {
             var x0 = 0f; var y0 = 0f; var startX = 0; var startY = 0
-            var moved = false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
-                when (e.action) {
+                if(fixed) return false
+                when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        if(fixed) return false
-                        x0 = e.rawX; y0 = e.rawY; startX = params.x; startY = params.y; moved = false
-                        return false
+                        x0=e.rawX; y0=e.rawY; startX=params.x; startY=params.y
+                        v.isPressed=true
+                        return true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = (e.rawX - x0).toInt(); val dy = (e.rawY - y0).toInt()
-                        if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 12) moved = true
-                        if (moved) {
-                            params.x = startX + dx; params.y = startY + dy
-                            try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
-                            syncCatWindow()
-                            return true
-                        }
+                        val dx=(e.rawX-x0).toInt(); val dy=(e.rawY-y0).toInt()
+                        val maxX=(resources.displayMetrics.widthPixels-dp(100)).coerceAtLeast(0)
+                        val maxY=(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(0)
+                        params.x=(startX+dx).coerceIn(0,maxX)
+                        params.y=(startY+dy).coerceIn(0,maxY)
+                        try { root?.let { wm.updateViewLayout(it,params) } } catch (_: Exception) {}
+                        syncCatWindow()
+                        return true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.isPressed=false
+                        getSharedPreferences("bongo_custom",MODE_PRIVATE).edit()
+                            .putInt("window_x",params.x).putInt("window_y",params.y).apply()
+                        return true
                     }
                 }
-                return false
+                return true
             }
         })
     }
