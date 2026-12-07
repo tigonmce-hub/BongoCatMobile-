@@ -306,6 +306,18 @@ class CatOverlayView(context: Context) : View(context) {
     private val bongoReactLeftDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_left_down) }
     private val bongoReactRightUp:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_up) }
     private val bongoReactRightDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_down) }
+    // Três personagens 2D completos, cada um com poses idle/left/right.
+    private val hachiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_hachi_idle) }
+    private val hachiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_hachi_left) }
+    private val hachiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_hachi_right) }
+    private val momongaIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_momonga_idle) }
+    private val momongaLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_momonga_left) }
+    private val momongaRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_momonga_right) }
+    private val usagiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_idle) }
+    private val usagiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_left) }
+    private val usagiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_right) }
+    private fun isFullSceneSkin() = activeSkin=="hachi" || activeSkin=="momonga" || activeSkin=="usagi"
+
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
@@ -314,8 +326,8 @@ class CatOverlayView(context: Context) : View(context) {
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    // Braço original em sprite transparente: mantém o contorno fino e a forma
-    // natural que já existia antes da tentativa de redesenhar o braço por Bézier.
+    // Braço clássico do Bongo Cat: uma única curva com contorno fino.
+    // O traço branco fica dentro do contorno preto; não há linha atravessando a pata.
     private fun drawMouseAndArm(canvas:Canvas) {
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
@@ -324,10 +336,20 @@ class CatOverlayView(context: Context) : View(context) {
         }
         canvas.save()
         canvas.translate(mouseOffsetX*0.80f,mouseOffsetY*0.60f)
+        val armPath=Path().apply {
+            moveTo(211f,159f)
+            cubicTo(190f,180f,177f,222f,150f,254f)
+        }
+        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK;style=Paint.Style.STROKE;strokeWidth=19f
+            strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
+        })
+        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=12f
+            strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
+        })
         canvas.rotate(mouseTurn,130f,239f)
         canvas.drawBitmap(mouseSprite,null,RectF(80f,210f,80f+101f*mouseScale,210f+58f*mouseScale),mousePaint)
-        // Sprite original do braço/pata: sem haste branca vetorial.
-        canvas.drawBitmap(pawMouseSprite,null,RectF(-100f,178f,205f,354f),spritePaint)
         canvas.restore()
     }
 
@@ -348,7 +370,29 @@ class CatOverlayView(context: Context) : View(context) {
             4 -> canvas.drawColor(Color.rgb(31,27,43))
             else -> Unit
         }
-        // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
+        // Personagens 2D completos: usam os próprios arquivos de animação e a cena/mesa incluída.
+        if(isFullSceneSkin()) {
+            val leftKeys=setOf(
+                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
+                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
+                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
+                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
+                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
+            )
+            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftKeys
+            val frame=when(activeSkin) {
+                "hachi" -> if(heldKeys.isEmpty()) hachiIdle else if(leftDown) hachiLeft else hachiRight
+                "momonga" -> if(heldKeys.isEmpty()) momongaIdle else if(leftDown) momongaLeft else momongaRight
+                else -> if(heldKeys.isEmpty()) usagiIdle else if(leftDown) usagiLeft else usagiRight
+            }
+            val scale=min(612f/frame.width.toFloat(),354f/frame.height.toFloat())
+            val w=frame.width*scale; val h=frame.height*scale
+            val dst=RectF((612f-w)/2f,(354f-h)/2f,(612f+w)/2f,(354f+h)/2f)
+            canvas.drawBitmap(frame,null,dst,spritePaint)
+            canvas.restore()
+            return
+        }
+        // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         drawSkinDecorations(canvas)
         // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
