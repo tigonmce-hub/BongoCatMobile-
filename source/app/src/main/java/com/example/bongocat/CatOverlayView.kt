@@ -417,7 +417,7 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawSmokeEffect(canvas:Canvas) {
         if(!smokeEnabled || activeSkin!="classic") return
         val smokePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=175}
-        runCatching { canvas.drawBitmap(smokeSprite,null,RectF(300f,8f,390f,116f),smokePaint) }
+        runCatching { canvas.drawBitmap(smokeSprite,null,RectF(300f,66f,390f,174f),smokePaint) }
     }
 
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
