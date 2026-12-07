@@ -101,6 +101,18 @@ class CatOverlayView(context: Context) : View(context) {
             c.drawRoundRect(frame,5f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(48,43,49)})
             c.drawRect(RectF(438f,36f,582f,124f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(0,255,0)})
         }
+        if(activeSkin=="classic" && glassesStyle>0){
+            val shade=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(24,25,32)}
+            val bridge=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(15,15,18)}
+            c.drawRect(255f,112f,302f,143f,shade)
+            c.drawRect(365f,128f,412f,159f,shade)
+            c.drawRect(300f,121f,366f,130f,bridge)
+            if(glassesStyle>1){
+                val shine=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(100,220,255)}
+                c.drawRect(264f,118f,278f,124f,shine)
+                c.drawRect(374f,134f,388f,140f,shine)
+            }
+        }
     }
     fun setTexture(kind:String,uri:Uri?){
         textures.remove(kind)?.recycle()
