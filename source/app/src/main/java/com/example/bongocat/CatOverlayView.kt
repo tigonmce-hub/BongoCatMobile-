@@ -78,7 +78,9 @@ class CatOverlayView(context: Context) : View(context) {
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
-        activeSkin=skin.lowercase()
+        val requested=skin.lowercase()
+        // Migra instalações antigas: Dekim foi removido; React é a skin de teclado mantida.
+        activeSkin=if(requested=="dekim_cat") "bongoreact" else requested
         rgbEnabled=activeSkin=="rgb_pack"
         invalidate()
     }
@@ -374,9 +376,6 @@ class CatOverlayView(context: Context) : View(context) {
         return source
     }
 
-    private val dekimIdle:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_dekim_idle,true) }
-    private val dekimLeft:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_dekim_left,true) }
-    private val dekimRight:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_dekim_right,true) }
     // Skin BongoCat React: base e quatro estados independentes das patas.
     private val bongoReactBase:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_base,true) }
     private val bongoReactLeftUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_up,true) }
@@ -402,10 +401,15 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
     private fun drawContainedBitmap(canvas:Canvas, bitmap:Bitmap, bounds:RectF) {
+        drawContainedBitmapAlpha(canvas,bitmap,bounds,255)
+    }
+    private fun drawContainedBitmapAlpha(canvas:Canvas, bitmap:Bitmap, bounds:RectF, alpha:Int) {
+        if(alpha<=0) return
         val scale=min(bounds.width()/bitmap.width.toFloat(),bounds.height()/bitmap.height.toFloat())
         val w=bitmap.width*scale; val h=bitmap.height*scale
         val dst=RectF(bounds.centerX()-w/2f,bounds.centerY()-h/2f,bounds.centerX()+w/2f,bounds.centerY()+h/2f)
-        canvas.drawBitmap(bitmap,null,dst,spritePaint)
+        val paint=Paint(spritePaint).apply{this.alpha=alpha.coerceIn(0,255)}
+        canvas.drawBitmap(bitmap,null,dst,paint)
     }
 
     private fun drawSmokeEffect(canvas:Canvas) {
@@ -577,7 +581,7 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.restore()
             return
         }
-        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") {
+        if(activeSkin=="bongoreact") {
             canvas.drawColor(if(backgroundStyle==1) Color.rgb(255,226,234) else Color.WHITE)
             val leftSideKeys=setOf(
                 KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
@@ -586,25 +590,18 @@ class CatOverlayView(context: Context) : View(context) {
                 KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
                 KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
             )
-            // Personagens ficam atrás do teclado, alinhados à mesma linha de bancada.
+            // React usa o teclado PNG recortado da cena Classic; não gera um teclado vetorial novo.
             val catBounds=RectF(64f,12f,548f,246f)
-            if(activeSkin=="dekim_cat") {
-                val pose=when {
-                    heldKeys.isEmpty()->dekimIdle
-                    pressedKey in leftSideKeys->dekimLeft
-                    else->dekimRight
-                }
-                drawContainedBitmap(canvas,pose,catBounds)
-                drawCenteredClassicKeyboard(canvas)
-            } else {
-                val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
-                val rightDown=heldKeys.isNotEmpty() && !leftDown
-                drawContainedBitmap(canvas,bongoReactBase,catBounds)
-                drawCenteredClassicKeyboard(canvas)
-                // As patas são desenhadas por cima do teclado para não parecerem suspensas.
-                drawContainedBitmap(canvas,if(leftDown)bongoReactLeftDown else bongoReactLeftUp,catBounds)
-                drawContainedBitmap(canvas,if(rightDown)bongoReactRightDown else bongoReactRightUp,catBounds)
-            }
+            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
+            val rightDown=heldKeys.isNotEmpty() && !leftDown
+            val progress=keyProgress.coerceIn(0f,1f)
+            drawContainedBitmap(canvas,bongoReactBase,catBounds)
+            drawCenteredClassicKeyboard(canvas)
+            // UP e DOWN de cada lado são estados exclusivos, com crossfade curto (72–86 ms).
+            drawContainedBitmapAlpha(canvas,bongoReactLeftUp,catBounds,if(leftDown)(255*(1f-progress)).toInt() else 255)
+            drawContainedBitmapAlpha(canvas,bongoReactLeftDown,catBounds,if(leftDown)(255*progress).toInt() else 0)
+            drawContainedBitmapAlpha(canvas,bongoReactRightUp,catBounds,if(rightDown)(255*(1f-progress)).toInt() else 255)
+            drawContainedBitmapAlpha(canvas,bongoReactRightDown,catBounds,if(rightDown)(255*progress).toInt() else 0)
             canvas.restore()
             return
         }
@@ -614,12 +611,15 @@ class CatOverlayView(context: Context) : View(context) {
             // UP original fica visível em repouso. O PNG DOWN só entra ao pressionar
             // uma tecla; ambos são sprites transparentes de tela inteira do pacote original.
             val fullScene=RectF(0f,0f,612f,354f)
-            canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
-            // Mantém o braço/mouse clássico por cima da camada UP para não duplicar o braço.
+            // UP e DOWN são mutuamente exclusivos visualmente: ao apertar, UP some
+            // enquanto DOWN entra; ao soltar, DOWN sai e UP retorna suavemente.
+            val progress=keyProgress.coerceIn(0f,1f)
+            val upPaint=Paint(spritePaint).apply{alpha=(255*(1f-progress)).toInt()}
+            val downPaint=Paint(spritePaint).apply{alpha=(255*progress).toInt()}
+            if(upPaint.alpha>0) canvas.drawBitmap(pawUpSprite,null,fullScene,upPaint)
+            if(downPaint.alpha>0) canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,downPaint)
+            // O braço e o mouse originais permanecem na camada superior.
             drawMouseAndArm(canvas)
-            if(keyProgress>0.5f) {
-                canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
-            }
         }
         drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
