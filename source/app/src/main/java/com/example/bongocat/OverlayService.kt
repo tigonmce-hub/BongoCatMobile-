@@ -80,6 +80,7 @@ class OverlayService : Service() {
                 android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
                 inputMonitor = null
                 inputMonitorBound = false
+                if (mouseMode == "shizuku") inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
             }
         }
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -303,6 +304,7 @@ class OverlayService : Service() {
             inputMonitorBound = false
             inputMonitor = null
             android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
+            if (mouseMode == "shizuku") inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
 
