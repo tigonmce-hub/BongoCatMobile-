@@ -51,6 +51,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseOffsetX = 0f
     private var mouseOffsetY = 0f
     private var mouseTurnAnimator: ValueAnimator? = null
+    private var mouseMoveAnimator: ValueAnimator? = null
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
     private var mouseSensitivity = 1f
@@ -117,7 +118,7 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
     override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawMouseSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
-    override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();mouseMoveAnimator?.cancel();super.onDetachedFromWindow()}
 
     /** UP permanece visível até o evento real de pressionar. */
     private val heldKeys = linkedSetOf<Int>()
@@ -128,38 +129,49 @@ class CatOverlayView(context: Context) : View(context) {
         if(ffMode && !isFFKey(keyCode)) return
         heldKeys.add(keyCode); pressedKey=keyCode
         val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
-        keyProgress=1f; invalidate()
+        keyAnimator?.cancel()
+        keyAnimator=ValueAnimator.ofFloat(keyProgress,1f).apply {
+            duration=72L; interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { keyProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
     fun keyUp(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
         heldKeys.remove(keyCode)
-        if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f; keyProgress=0f }
-        else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f; keyProgress=1f }
-        invalidate()
+        if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f }
+        else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f }
+        keyAnimator?.cancel()
+        val targetProgress=if(heldKeys.isEmpty())0f else 1f
+        keyAnimator=ValueAnimator.ofFloat(keyProgress,targetProgress).apply {
+            duration=86L; interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { keyProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
     fun mouseDown() {
         mouseButtonHeld=true
-        mouseProgress=1f
-        invalidate()
+        mouseAnimator?.cancel()
+        mouseAnimator=ValueAnimator.ofFloat(mouseProgress,1f).apply {
+            duration=70L; interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { mouseProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
     fun mouseUp() {
         mouseButtonHeld=false
-        mouseProgress=0f
-        invalidate()
+        mouseAnimator?.cancel()
+        mouseAnimator=ValueAnimator.ofFloat(mouseProgress,0f).apply {
+            duration=90L; interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { mouseProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
     fun mouseClick() {
-        // Clique de acessibilidade é apenas um pulso. Se o botão físico estiver
-        // pressionado, nunca deixa o pulso sintético soltar a pata antes do ACTION_UP.
         if(mouseButtonHeld) return
-        mouseProgress=1f
-        invalidate()
-        postDelayed({
-            if(!mouseButtonHeld) {
-                mouseProgress=0f
-                invalidate()
-            }
-        },105L)
+        mouseDown()
+        postDelayed({ if(!mouseButtonHeld) mouseUp() },105L)
     }
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
@@ -167,14 +179,24 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        // Resposta imediata ao movimento: sem espera/polling artificial.
-        // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
-        // Preserve the full travel range used by the original sprite-based scene.
-        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
+        val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
+        val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
+        val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
-        postInvalidateOnAnimation()
+        mouseMoveAnimator?.cancel()
+        val startX=mouseOffsetX; val startY=mouseOffsetY; val startTurn=mouseTurn
+        mouseMoveAnimator=ValueAnimator.ofFloat(0f,1f).apply {
+            duration=78L
+            interpolator=LinearInterpolator()
+            addUpdateListener { animator ->
+                val t=animator.animatedValue as Float
+                mouseOffsetX=startX+(targetX-startX)*t
+                mouseOffsetY=startY+(targetY-startY)*t
+                mouseTurn=startTurn+(targetTurn-startTurn)*t
+                postInvalidateOnAnimation()
+            }
+            start()
+        }
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
 
@@ -322,6 +344,8 @@ class CatOverlayView(context: Context) : View(context) {
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
     private val pawMouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
+    // Recorte transparente da patinha DOWN do sprite original (306x177).
+    private val mousePawCrop:Bitmap by lazy { Bitmap.createBitmap(pawMouseSprite,191,100,47,46) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -349,7 +373,11 @@ class CatOverlayView(context: Context) : View(context) {
         val dist=kotlin.math.hypot((shoulder.x-x).toDouble(),(shoulder.y-y).toDouble()).toFloat()
         val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
 
-        val outline=ArrayList<PointF>(19)
+        // A curva começa no ombro verdadeiro. O segmento de fechamento fica
+        // apenas no preenchimento branco: não é contornado, para não criar
+        // uma listra preta atravessando o braço.
+        val outline=ArrayList<PointF>(20)
+        outline.add(shoulder)
         val firstCurve=listOf(shoulder,centreLeft,PointF(x,y))
         for(i in 1..5) outline.add(bezierPoint(i/6.0,firstCurve))
         outline.add(PointF(x,y))
@@ -365,12 +393,12 @@ class CatOverlayView(context: Context) : View(context) {
         val centreRight=PointF(c1-0.6f*rightDist/2f,c2+0.8f*rightDist/2f)
 
         val push=20f
-        var s=x-centreLeft.x; var t=y-centreLeft.y
-        len=kotlin.math.hypot(s,t).coerceAtLeast(0.001f); s=s/len*push; t=t/len*push
-        var s2=a-centreRight.x; var t2=b-centreRight.y
-        len=kotlin.math.hypot(s2,t2).coerceAtLeast(0.001f); s2=s2/len*push; t2=t2/len*push
+        var dx1=x-centreLeft.x; var dy1=y-centreLeft.y
+        len=kotlin.math.hypot(dx1,dy1).coerceAtLeast(0.001f); dx1=dx1/len*push; dy1=dy1/len*push
+        var dx2=a-centreRight.x; var dy2=b-centreRight.y
+        len=kotlin.math.hypot(dx2,dy2).coerceAtLeast(0.001f); dx2=dx2/len*push; dy2=dy2/len*push
 
-        val secondCurve=listOf(PointF(x,y),PointF(x+s,y+t),PointF(a+s2,b+t2),PointF(a,b))
+        val secondCurve=listOf(PointF(x,y),PointF(x+dx1,y+dy1),PointF(a+dx2,b+dy2),PointF(a,b))
         for(i in 1..5) outline.add(bezierPoint(i/6.0,secondCurve))
         outline.add(PointF(a,b))
 
@@ -378,13 +406,29 @@ class CatOverlayView(context: Context) : View(context) {
         for(i in 5 downTo 1) outline.add(bezierPoint(i/6.0,thirdCurve))
         outline.add(PointF(c1,c2))
 
-        val dx=-38f; val dy=-32f
+        // Geometria da versão 2.9.3: braço largo e arredondado.
         val armPoints=(0..25).map { i ->
             val p=bezierPoint(i/25.0,outline)
-            PointF(p.x+dx,p.y+dy)
+            PointF(p.x-38f,p.y-50f)
         }
+        val armFill=Path().apply {
+            moveTo(armPoints.first().x,armPoints.first().y)
+            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
+            close()
+        }
+        val armContour=Path().apply {
+            moveTo(armPoints.first().x,armPoints.first().y)
+            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
+            // Intencionalmente aberto no encaixe com o corpo: sem traço interno.
+        }
+        canvas.drawPath(armFill,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE; style=Paint.Style.FILL
+        })
+        canvas.drawPath(armContour,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+        })
 
-        // O sprite do mouse é posicionado pelo mesmo cálculo do braço original.
         val mouseLeft=(a+x)/2f-105f
         val mouseTop=(b+y)/2f-61f
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
@@ -393,21 +437,22 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.save()
-        canvas.rotate(mouseTurn,130f,239f)
+        canvas.rotate(mouseTurn,mouseLeft+50.5f,mouseTop+29f)
         canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
+        canvas.restore()
 
-        val armPath=Path().apply {
-            moveTo(armPoints.first().x,armPoints.first().y)
-            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
-            close()
-        }
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE; style=Paint.Style.FILL
-        })
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        })
+        // A patinha original do recurso DOWN acompanha a ponta do braço e
+        // gira junto com o mouse, em vez de ficar desenhada como uma haste.
+        val pawWidth=52f*(0.96f+mouseProgress*0.06f)
+        val pawHeight=52f*(0.96f+mouseProgress*0.06f)
+        val pawCenterX=x
+        val pawCenterY=y-22f
+        canvas.save()
+        canvas.rotate(mouseTurn,pawCenterX,pawCenterY)
+        canvas.drawBitmap(mousePawCrop,null,RectF(
+            pawCenterX-pawWidth/2f,pawCenterY-pawHeight/2f,
+            pawCenterX+pawWidth/2f,pawCenterY+pawHeight/2f
+        ),spritePaint)
         canvas.restore()
     }
 
@@ -501,17 +546,18 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.drawBitmap(bongoReactBase,null,catBounds,spritePaint)
             canvas.drawBitmap(if(leftDown)bongoReactLeftDown else bongoReactLeftUp,null,catBounds,spritePaint)
             canvas.drawBitmap(if(rightDown)bongoReactRightDown else bongoReactRightUp,null,catBounds,spritePaint)
-        } else if(heldKeys.isEmpty()) {
-            canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
+        } else {
+            val upPaint=Paint(spritePaint).apply { alpha=(255f*(1f-keyProgress)).toInt().coerceIn(0,255) }
+            val downPaint=Paint(spritePaint).apply { alpha=(255f*keyProgress).toInt().coerceIn(0,255) }
+            canvas.drawBitmap(pawUpSprite,null,fullScene,upPaint)
+            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,downPaint)
         }
 
         // Braço dinâmico ligado ao mouse, usando a curva do Bongo Cat original.
         drawMouseAndArm(canvas)
 
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
-        if(activeSkin!="dekim_cat" && activeSkin!="bongoreact" && heldKeys.isNotEmpty()) {
-            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
-        }
+
         canvas.restore()
     }
 
