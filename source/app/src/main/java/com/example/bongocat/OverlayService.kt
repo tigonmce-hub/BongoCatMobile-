@@ -386,14 +386,14 @@ class OverlayService : Service() {
                 mouseMode=id
                 getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
                 when(id){
-                    "safe" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
-                    "complete" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                    "safe" -> { stopShizukuInputMonitor(); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                    "complete" -> { stopShizukuInputMonitor(); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
                     "shizuku" -> openShizuku()
                 }
             },LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(modes)
-        settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade. Shizuku pede autorização e tenta ler o mouse físico global sem bloquear; se o aparelho impedir getevent, o Bombi volta aos eventos de acessibilidade.",12f))
+        settingsPanel.addView(label("Seguro e Completo reconhecem cliques disponibilizados pelo Android. Para acompanhar o movimento do mouse físico dentro e fora dos apps, selecione Shizuku e autorize; a captura roda em um processo separado e tenta se reconectar se o Shizuku reiniciar.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
         settingsPanel.addView(button(if(ffMode) "Modo FF: ligado (WASD, E, Q, SHIFT)" else "Modo FF: desligado") {
