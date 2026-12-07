@@ -300,6 +300,12 @@ class CatOverlayView(context: Context) : View(context) {
     private val dekimIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_idle) }
     private val dekimLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_left) }
     private val dekimRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_dekim_right) }
+    // Skin BongoCat React: base e quatro estados independentes das patas.
+    private val bongoReactBase:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_base) }
+    private val bongoReactLeftUp:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_left_up) }
+    private val bongoReactLeftDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_left_down) }
+    private val bongoReactRightUp:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_up) }
+    private val bongoReactRightDown:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_bongoreact_right_down) }
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
@@ -405,7 +411,21 @@ class CatOverlayView(context: Context) : View(context) {
                 pressedKey in leftSideKeys->dekimLeft
                 else->dekimRight
             }
-            canvas.drawBitmap(pose,null,RectF(0f,5f,272f,170f),spritePaint)
+            canvas.drawBitmap(pose,null,RectF(0f,24f,272f,155f),spritePaint)
+        } else if(activeSkin=="bongoreact") {
+            val leftSideKeys=setOf(
+                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
+                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
+                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
+                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
+                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
+            )
+            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
+            val rightDown=heldKeys.isNotEmpty() && !leftDown
+            val catBounds=RectF(0f,28f,272f,144f)
+            canvas.drawBitmap(bongoReactBase,null,catBounds,spritePaint)
+            canvas.drawBitmap(if(leftDown)bongoReactLeftDown else bongoReactLeftUp,null,catBounds,spritePaint)
+            canvas.drawBitmap(if(rightDown)bongoReactRightDown else bongoReactRightUp,null,catBounds,spritePaint)
         } else if(heldKeys.isEmpty()) {
             canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
         }
@@ -414,7 +434,7 @@ class CatOverlayView(context: Context) : View(context) {
         drawMouseAndArm(canvas)
 
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
-        if(activeSkin!="dekim_cat" && heldKeys.isNotEmpty()) {
+        if(activeSkin!="dekim_cat" && activeSkin!="bongoreact" && heldKeys.isNotEmpty()) {
             canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
         }
         canvas.restore()
