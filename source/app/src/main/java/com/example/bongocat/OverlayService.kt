@@ -424,13 +424,17 @@ class OverlayService : Service() {
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","greenscreen_pack").apply()
             cat?.setSkin("greenscreen_pack")
         })
-        settingsPanel.addView(button("Skin Dekim Cat • 2D animado") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","dekim_cat").apply()
-            cat?.setSkin("dekim_cat")
+        settingsPanel.addView(button("Skin Hachi • gato azul 2D") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","hachi").apply()
+            cat?.setSkin("hachi")
         })
-        settingsPanel.addView(button("Skin BongoCat React • patas independentes") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","bongoreact").apply()
-            cat?.setSkin("bongoreact")
+        settingsPanel.addView(button("Skin Momonga • esquilo voador 2D") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","momonga").apply()
+            cat?.setSkin("momonga")
+        })
+        settingsPanel.addView(button("Skin Usagi • coelho 2D") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","usagi").apply()
+            cat?.setSkin("usagi")
         })
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
