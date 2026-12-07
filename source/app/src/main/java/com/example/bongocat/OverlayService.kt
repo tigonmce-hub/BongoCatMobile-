@@ -60,12 +60,11 @@ class OverlayService : Service() {
     }
     private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
         override fun onMouseMove(x: Float, y: Float) {
-            sendBroadcast(Intent(KeyCaptureService.ACTION_MOUSE_MOVE).setPackage(packageName)
-                .putExtra(KeyCaptureService.EXTRA_MOUSE_X, x).putExtra(KeyCaptureService.EXTRA_MOUSE_Y, y))
+            // Evita uma ida e volta por broadcast para cada pacote de movimento.
+            inputMonitorHandler.post { cat?.globalMouseMove(x, y) }
         }
         override fun onMouseButton(down: Boolean) {
-            sendBroadcast(Intent(KeyCaptureService.ACTION_MOUSE_BUTTON).setPackage(packageName)
-                .putExtra(KeyCaptureService.EXTRA_MOUSE_DOWN, down))
+            inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
@@ -413,6 +412,18 @@ class OverlayService : Service() {
 
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
+        settingsPanel.addView(button("Skin original") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","classic").apply()
+            cat?.setSkin("classic")
+        })
+        settingsPanel.addView(button("Skin RGB Pack • boné colorido + teclado RGB") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","rgb_pack").apply()
+            cat?.setSkin("rgb_pack")
+        })
+        settingsPanel.addView(button("Skin Green Screen Pack #4") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","greenscreen_pack").apply()
+            cat?.setSkin("greenscreen_pack")
+        })
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
         settingsPanel.addView(label("Tamanho do gato"))
