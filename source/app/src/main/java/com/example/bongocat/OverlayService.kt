@@ -335,13 +335,13 @@ class OverlayService : Service() {
             setOnTouchListener { v,event ->
                 when(event.action) {
                     MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE -> {
-                        pointerX=(event.x/width.coerceAtLeast(1)).coerceIn(0f,1f)
-                        pointerY=(event.y/height.coerceAtLeast(1)).coerceIn(0f,1f)
+                        pointerX=(event.x/v.width.coerceAtLeast(1)).coerceIn(0f,1f)
+                        pointerY=(event.y/v.height.coerceAtLeast(1)).coerceIn(0f,1f)
                         cat?.globalMouseMove(event.x,event.y)
-                        invalidate()
+                        v.invalidate()
                         true
                     }
-                    MotionEvent.ACTION_UP -> { performClick(); true }
+                    MotionEvent.ACTION_UP -> { v.performClick(); true }
                     else -> true
                 }
             }
@@ -577,12 +577,14 @@ class OverlayService : Service() {
         settingsPanel.addView(button("⌨️  Testar teclado e mouse (interativo)") { showInputTestDialog() })
         sectionHeader(settingsPanel,"SMOKE • CLASSIC")
         var smokeOn=prefs.getBoolean("smoke_enabled",false)
-        settingsPanel.addView(button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
+        lateinit var smokeToggle:TextView
+        smokeToggle=button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
             smokeOn=!smokeOn
             prefs.edit().putBoolean("smoke_enabled",smokeOn).apply()
             cat?.setSmokeEnabled(smokeOn)
-            (it as? TextView)?.text=if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada"
-        })
+            smokeToggle.text=if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada"
+        }
+        settingsPanel.addView(smokeToggle)
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
