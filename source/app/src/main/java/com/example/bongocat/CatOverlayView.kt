@@ -332,30 +332,44 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
     private fun drawMouseAndArm(canvas:Canvas) {
+        // A pata esquerda sai da lateral do gato e termina junto ao mouse.
+        // Um único traço arredondado evita o polígono fechado que virava uma
+        // faixa branca enorme sobre o mousepad.
         val x=157.5f+mouseOffsetX
         val y=266f+mouseOffsetY
-        val shoulder=PointF(211f,159f)
-        val dx=x-shoulder.x;val dy=y-shoulder.y
-        val length=kotlin.math.hypot(dx.toDouble(),dy.toDouble()).toFloat().coerceAtLeast(1f)
-        val nx=-dy/length;val ny=dx/length
-        val handX=x+nx*60f;val handY=y+ny*60f
-        val mouseLeft=(handX+x)/2f-105f;val mouseTop=(handY+y)/2f-61f
+        val shoulder=PointF(211f,158f)
+        val end=PointF(x+8f,y-5f)
+        val arm=Path().apply {
+            moveTo(shoulder.x,shoulder.y)
+            cubicTo(194f,188f,x+42f,y-56f,end.x,end.y)
+        }
+        val edge=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.rgb(35,32,36)
+            style=Paint.Style.STROKE
+            strokeWidth=31f
+            strokeCap=Paint.Cap.ROUND
+            strokeJoin=Paint.Join.ROUND
+        }
+        val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE
+            style=Paint.Style.STROKE
+            strokeWidth=25f
+            strokeCap=Paint.Cap.ROUND
+            strokeJoin=Paint.Join.ROUND
+        }
+        canvas.drawPath(arm,edge)
+        canvas.drawPath(arm,fur)
+
+        // Mouse fica em primeiro plano, sem deslocar a mão dezenas de pixels
+        // para o lado oposto do ponteiro.
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
-        val tintedMouse=Paint(spritePaint).apply{if(mouseColor!=Color.WHITE)colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)}
-        canvas.save()
-        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),tintedMouse)
-        // Curva Bézier enxuta: elimina dezenas de cálculos por quadro e o traço preto comprido.
-        val arm=Path().apply{
-            moveTo(shoulder.x,shoulder.y)
-            cubicTo(184f,177f,x-34f,y-42f,x,y)
-            cubicTo(x+8f,y+30f,handX+22f,handY+18f,handX,handY)
-            cubicTo(handX+15f,handY-26f,252f,188f,258f,228f)
-            cubicTo(236f,194f,222f,171f,shoulder.x,shoulder.y)
-            close()
+        val mouseLeft=x-52f
+        val mouseTop=y-31f
+        val tintedMouse=Paint(spritePaint).apply {
+            if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
-        canvas.drawPath(arm,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.FILL})
-        canvas.restore()
+        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),tintedMouse)
     }
 
     override fun onDraw(canvas:Canvas) {
