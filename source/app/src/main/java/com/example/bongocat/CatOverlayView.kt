@@ -34,6 +34,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseStyle=0
     private var hatStyle=0
     private var glassesStyle=0
+    private var smokeEnabled=false
     private var backgroundStyle=0
     private var rgbEnabled=false
     private var activeSkin="classic"
@@ -71,7 +72,9 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseSensitivity(value:Float){mouseSensitivity=value.coerceIn(0.35f,2.5f)}
     fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.35f,1.35f)}
     fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
-    fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
+    fun setGlassesStyle(style:Int){glassesStyle=0;invalidate()}
+    fun setSmokeEnabled(enabled:Boolean){smokeEnabled=enabled;invalidate()}
+    fun resetMouseTracking(){lastMouseX=Float.NaN;lastMouseY=Float.NaN}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
@@ -100,18 +103,6 @@ class CatOverlayView(context: Context) : View(context) {
             val frame=RectF(430f,28f,590f,132f)
             c.drawRoundRect(frame,5f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(48,43,49)})
             c.drawRect(RectF(438f,36f,582f,124f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(0,255,0)})
-        }
-        if(activeSkin=="classic" && glassesStyle>0){
-            val shade=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(24,25,32)}
-            val bridge=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(15,15,18)}
-            c.drawRect(255f,112f,302f,143f,shade)
-            c.drawRect(365f,128f,412f,159f,shade)
-            c.drawRect(300f,121f,366f,130f,bridge)
-            if(glassesStyle>1){
-                val shine=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(100,220,255)}
-                c.drawRect(264f,118f,278f,124f,shine)
-                c.drawRect(374f,134f,388f,140f,shine)
-            }
         }
     }
     fun setTexture(kind:String,uri:Uri?){
@@ -340,6 +331,36 @@ class CatOverlayView(context: Context) : View(context) {
     private val usagiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_right) }
     private fun isFullSceneSkin() = activeSkin=="usagi"
 
+    private fun drawClassicCatMask(canvas:Canvas) {
+        val mask=Path().apply {
+            moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
+            lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
+            lineTo(558f,245f); lineTo(70f,245f); close()
+        }
+        canvas.drawPath(mask,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.FILL})
+        canvas.drawLine(0f,185f,612f,294f,Paint(Paint.ANTI_ALIAS_FLAG).apply{
+            color=Color.BLACK;strokeWidth=5.5f;strokeCap=Paint.Cap.ROUND
+        })
+    }
+
+    private fun drawContainedBitmap(canvas:Canvas, bitmap:Bitmap, bounds:RectF) {
+        val scale=min(bounds.width()/bitmap.width.toFloat(),bounds.height()/bitmap.height.toFloat())
+        val w=bitmap.width*scale; val h=bitmap.height*scale
+        val dst=RectF(bounds.centerX()-w/2f,bounds.centerY()-h/2f,bounds.centerX()+w/2f,bounds.centerY()+h/2f)
+        canvas.drawBitmap(bitmap,null,dst,spritePaint)
+    }
+
+    private fun drawSmokeEffect(canvas:Canvas) {
+        if(!smokeEnabled || activeSkin!="classic") return
+        val puff=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;alpha=118}
+        val haze=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(230,225,232);alpha=34}
+        canvas.drawOval(RectF(300f,28f,365f,105f),haze)
+        canvas.drawCircle(326f,73f,24f,puff)
+        canvas.drawCircle(347f,54f,30f,puff)
+        canvas.drawCircle(368f,72f,22f,puff)
+        canvas.drawCircle(346f,88f,20f,puff)
+    }
+
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
@@ -491,6 +512,8 @@ class CatOverlayView(context: Context) : View(context) {
         }
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        if(activeSkin=="dekim_cat" || activeSkin=="bongoreact") drawClassicCatMask(canvas)
+        drawSmokeEffect(canvas)
         drawSkinDecorations(canvas)
         // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
         val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
@@ -525,7 +548,7 @@ class CatOverlayView(context: Context) : View(context) {
                 pressedKey in leftSideKeys->dekimLeft
                 else->dekimRight
             }
-            canvas.drawBitmap(pose,null,skinBounds(0f,24f,272f,155f),spritePaint)
+            drawContainedBitmap(canvas,pose,RectF(92f,12f,540f,226f))
         } else if(activeSkin=="bongoreact") {
             val leftSideKeys=setOf(
                 KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
@@ -536,10 +559,10 @@ class CatOverlayView(context: Context) : View(context) {
             )
             val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
             val rightDown=heldKeys.isNotEmpty() && !leftDown
-            val catBounds=skinBounds(0f,28f,272f,144f)
-            canvas.drawBitmap(bongoReactBase,null,catBounds,spritePaint)
-            canvas.drawBitmap(if(leftDown)bongoReactLeftDown else bongoReactLeftUp,null,catBounds,spritePaint)
-            canvas.drawBitmap(if(rightDown)bongoReactRightDown else bongoReactRightUp,null,catBounds,spritePaint)
+            val catBounds=RectF(92f,12f,540f,226f)
+            drawContainedBitmap(canvas,bongoReactBase,catBounds)
+            drawContainedBitmap(canvas,if(leftDown)bongoReactLeftDown else bongoReactLeftUp,catBounds)
+            drawContainedBitmap(canvas,if(rightDown)bongoReactRightDown else bongoReactRightUp,catBounds)
         } else {
             val upPaint=Paint(spritePaint).apply { alpha=(255f*(1f-keyProgress)).toInt().coerceIn(0,255) }
             val downPaint=Paint(spritePaint).apply { alpha=(255f*keyProgress).toInt().coerceIn(0,255) }
