@@ -2,16 +2,13 @@ package com.example.bongocat
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
-import android.content.Context
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.graphics.Rect
 
 /**
- * Observes physical keyboard events and accessibility hover/click events.
- * It deliberately does not request raw global mouse motion, which diverts input
- * away from the foreground application on Android.
+ * Captures physical keyboard events without consuming them.
+ * Global mouse motion is handled separately by the Shizuku UserService.
  */
 class KeyCaptureService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -40,9 +37,9 @@ class KeyCaptureService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // Accessibility can be temporarily interrupted by Android. Keep the
-        // independent Shizuku reader alive across settings/app changes.
-        android.util.Log.i("BombiInput", "Acessibilidade interrompida; mantendo captura")
+        // Android may interrupt accessibility feedback temporarily. The system
+        // owns this service lifecycle; do not tear down any input state here.
+        android.util.Log.i("BombiInput", "Acessibilidade interrompida temporariamente")
     }
 
     override fun onDestroy() {
