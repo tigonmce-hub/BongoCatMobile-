@@ -2,6 +2,11 @@ name: Gerar APK Bongo Cat
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "*.zip"
+      - "source/**"
+      - ".github/workflows/**"
   push:
     paths:
       - "*.zip"
