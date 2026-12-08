@@ -73,7 +73,11 @@ class OverlayService : Service() {
             inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
         }
         override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
+            // In GG mode, keyboard events come from AccessibilityService because GG Mouse Pro
+            // can inject virtual keys that getevent cannot see. Shizuku remains the mouse source.
+            if (mouseMode != "gg") {
+                inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
+            }
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
