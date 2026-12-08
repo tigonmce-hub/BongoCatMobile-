@@ -73,7 +73,11 @@ class OverlayService : Service() {
             inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
         }
         override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
+            // AccessibilityService is the keyboard source in GG mode; Shizuku is
+            // retained for mouse events. This avoids missing injected virtual keys.
+            if (mouseMode != "gg") {
+                inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
+            }
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
@@ -105,6 +109,10 @@ class OverlayService : Service() {
     private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
         inputMonitor = null
         inputMonitorBound = false
+        if (isShizukuInputMode()) {
+            inputMonitorHandler.removeCallbacksAndMessages(null)
+            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
+        }
     }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
         if(requestCode==501){
