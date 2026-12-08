@@ -33,18 +33,13 @@ class KeyCaptureService : AccessibilityService() {
     }
 
     private fun applyKeyFilterMode() {
-        val ggCompatibility = getSharedPreferences("bongo_custom", MODE_PRIVATE)
-            .getString("mouse_mode", "safe") == "gg"
+        // GG Mouse Pro can inject virtual keyboard events that are invisible to getevent.
+        // Keep Android's accessibility key observer enabled in every mode. onKeyEvent()
+        // returns false, so the foreground game still receives every key.
         serviceInfo = serviceInfo.apply {
-            flags = if (ggCompatibility) {
-                flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
-            } else {
-                flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-            }
+            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         }
-        android.util.Log.i("BombiInput", if (ggCompatibility)
-            "Filtro de teclas desativado para coexistir com GG Mouse Pro"
-        else "Filtro de teclas do Bombi ativado")
+        android.util.Log.i("BombiInput", "Observador de teclas ativo; eventos não são consumidos")
     }
 
     override fun onServiceConnected() {
