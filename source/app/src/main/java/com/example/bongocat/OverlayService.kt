@@ -81,6 +81,8 @@ class OverlayService : Service() {
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
+            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit()
+                .putString("gg_input_diagnostic", status).apply()
         }
     }
     private val inputMonitorConnection = object : ServiceConnection {
@@ -314,6 +316,63 @@ class OverlayService : Service() {
         })
     }
 
+
+    private fun showGgInputDiagnosticDialog() {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(244, 218, 228))
+            }
+        }
+        panel.addView(TextView(this).apply {
+            text = "DIAGNÓSTICO DO GG MOUSE PRO"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(190, 83, 112))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        panel.addView(label(
+            "Deixe o GG Mouse Pro ativo e mova o cursor por alguns segundos. Depois toque em Atualizar diagnóstico. Este teste só lê os eventos; não injeta nem bloqueia o mouse.",
+            12f
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val statusText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(65, 57, 62))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            text = "Aguardando dados do Shizuku…"
+        }
+        fun refreshStatus() {
+            statusText.text = getSharedPreferences("bongo_custom", MODE_PRIVATE)
+                .getString("gg_input_diagnostic", "Nenhum diagnóstico recebido. Confirme se o Shizuku está iniciado e autorizado.") 
+                ?: "Nenhum diagnóstico recebido."
+        }
+        val scroll = ScrollView(this).apply {
+            addView(statusText)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(250, 247, 248))
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        panel.addView(button("Atualizar diagnóstico") { refreshStatus() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+        panel.addView(button("Fechar") { dialog.dismiss() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+        refreshStatus()
+        dialog.setContentView(panel)
+        dialog.window?.let { window ->
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window.setLayout(dp(350), dp(440))
+            window.setGravity(Gravity.CENTER)
+        }
+        dialog.show()
+        dialog.window?.setLayout(dp(350), dp(440))
+    }
 
     private fun showInputTestDialog() {
         val dialog=Dialog(this)
@@ -646,6 +705,7 @@ class OverlayService : Service() {
             modes.addView(row,LinearLayout.LayoutParams(-1,-2))
         }
         settingsPanel.addView(modes)
+        settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
         settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
