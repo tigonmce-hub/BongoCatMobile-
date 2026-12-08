@@ -54,12 +54,14 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     var frameDy = 0f
                     var pointerX = 0f
                     var pointerY = 0f
+                    var lastAbsX: Long? = null
+                    var lastAbsY: Long? = null
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
                         when {
-                            line.contains("BTN_LEFT") && line.contains("DOWN") ->
+                            (line.contains("BTN_LEFT") || line.contains("BTN_TOUCH")) && line.contains("DOWN") ->
                                 notifyButton(true)
-                            line.contains("BTN_LEFT") && line.contains("UP") ->
+                            (line.contains("BTN_LEFT") || line.contains("BTN_TOUCH")) && line.contains("UP") ->
                                 notifyButton(false)
                             line.contains("EV_KEY") -> {
                                 val keyName = line.substringAfter("EV_KEY").trim().substringBefore(" ").trim()
@@ -78,6 +80,20 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
                                 if (line.contains("REL_X")) frameDx += delta.toFloat()
                                 else frameDy += delta.toFloat()
+                            }
+                            // GG Mouse Pro and some Android mouse bridges expose pointer
+                            // motion as absolute touchscreen axes instead of REL_X/REL_Y.
+                            line.contains("EV_ABS") && (line.contains("ABS_X") || line.contains("ABS_MT_POSITION_X")) -> {
+                                val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                                val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
+                                lastAbsX?.let { frameDx += (value - it).toFloat() / 16f }
+                                lastAbsX = value
+                            }
+                            line.contains("EV_ABS") && (line.contains("ABS_Y") || line.contains("ABS_MT_POSITION_Y")) -> {
+                                val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                                val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
+                                lastAbsY?.let { frameDy += (value - it).toFloat() / 16f }
+                                lastAbsY = value
                             }
                             line.contains("SYN_REPORT") -> {
                                 if (frameDx != 0f || frameDy != 0f) {
