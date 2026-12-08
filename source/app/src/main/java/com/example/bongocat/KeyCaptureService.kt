@@ -33,18 +33,13 @@ class KeyCaptureService : AccessibilityService() {
     }
 
     private fun applyKeyFilterMode() {
-        val ggCompatibility = getSharedPreferences("bongo_custom", MODE_PRIVATE)
-            .getString("mouse_mode", "safe") == "gg"
+        // Keep Android's non-consuming accessibility key observer enabled in every mode.
+        // GG Mouse Pro may inject virtual keys that never appear in getevent, so Shizuku
+        // alone cannot be the keyboard source. onKeyEvent() always returns false.
         serviceInfo = serviceInfo.apply {
-            flags = if (ggCompatibility) {
-                flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
-            } else {
-                flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-            }
+            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         }
-        android.util.Log.i("BombiInput", if (ggCompatibility)
-            "Filtro de teclas desativado para coexistir com GG Mouse Pro"
-        else "Filtro de teclas do Bombi ativado")
+        android.util.Log.i("BombiInput", "Observador de teclas do Android ativo (não consome eventos)")
     }
 
     override fun onServiceConnected() {
