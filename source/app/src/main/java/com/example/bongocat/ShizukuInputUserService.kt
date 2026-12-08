@@ -57,6 +57,10 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
                         when {
+                            line.contains("BTN_LEFT") && line.contains("DOWN") ->
+                                notifyButton(true)
+                            line.contains("BTN_LEFT") && line.contains("UP") ->
+                                notifyButton(false)
                             line.contains("EV_KEY") -> {
                                 val keyName = line.substringAfter("EV_KEY").trim().substringBefore(" ").trim()
                                 val state = line.trim().substringAfterLast(" ")
@@ -68,10 +72,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                     }
                                 }
                             }
-                            line.contains("BTN_LEFT") && line.contains("DOWN") ->
-                                notifyButton(true)
-                            line.contains("BTN_LEFT") && line.contains("UP") ->
-                                notifyButton(false)
                             line.contains("REL_X") || line.contains("REL_Y") -> {
                                 val raw = line.trim().substringAfterLast(' ')
                                     .removePrefix("0x").toLongOrNull(16) ?: continue
