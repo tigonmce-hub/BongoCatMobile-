@@ -2,6 +2,10 @@ package com.example.bongocat
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.Build
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -11,15 +15,43 @@ import android.accessibilityservice.AccessibilityServiceInfo
  * Global mouse motion is handled separately by the Shizuku UserService.
  */
 class KeyCaptureService : AccessibilityService() {
+    private val inputModeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_INPUT_MODE_CHANGED) applyKeyFilterMode()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = IntentFilter(ACTION_INPUT_MODE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(inputModeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(inputModeReceiver, filter)
+    }
+
+    private fun applyKeyFilterMode() {
+        val ggCompatibility = getSharedPreferences("bongo_custom", MODE_PRIVATE)
+            .getString("mouse_mode", "safe") == "gg"
+        serviceInfo = serviceInfo.apply {
+            flags = if (ggCompatibility) {
+                flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
+            } else {
+                flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            }
+        }
+        android.util.Log.i("BombiInput", if (ggCompatibility)
+            "Filtro de teclas desativado para coexistir com GG Mouse Pro"
+        else "Filtro de teclas do Bombi ativado")
+    }
+
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
             eventTypes = eventTypes or
                 AccessibilityEvent.TYPE_VIEW_CLICKED or
                 AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or
                 AccessibilityEvent.TYPE_VIEW_HOVER_EXIT or
                 AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
         }
+        applyKeyFilterMode()
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
@@ -43,6 +75,7 @@ class KeyCaptureService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(inputModeReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -81,6 +114,7 @@ class KeyCaptureService : AccessibilityService() {
         const val ACTION_MOUSE_MOVE = "com.example.bongocat.MOUSE_MOVE"
         const val ACTION_MOUSE_CLICK = "com.example.bongocat.MOUSE_CLICK"
         const val ACTION_SERVICE_READY = "com.example.bongocat.ACCESSIBILITY_READY"
+        const val ACTION_INPUT_MODE_CHANGED = "com.example.bongocat.INPUT_MODE_CHANGED"
         const val ACTION_SHORTCUT_TOGGLE = "com.example.bongocat.SHORTCUT_TOGGLE"
         const val ACTION_SHORTCUT_FIXED = "com.example.bongocat.SHORTCUT_FIXED"
         const val ACTION_SHORTCUT_SMALLER = "com.example.bongocat.SHORTCUT_SMALLER"
