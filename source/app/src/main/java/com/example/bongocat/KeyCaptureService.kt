@@ -58,7 +58,7 @@ class KeyCaptureService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         // Shizuku mode reads relative pointer deltas directly; ignore coarse view-center hover events.
-        if (getSharedPreferences("bongo_custom", MODE_PRIVATE).getString("mouse_mode", "safe") == "shizuku") return
+        if (getSharedPreferences("bongo_custom", MODE_PRIVATE).getString("mouse_mode", "safe") in setOf("shizuku", "gg")) return
         // Eventos de acessibilidade de foco/hover não representam a posição real do cursor.
         // Usá-los fazia o mouse saltar sozinho entre centros de componentes.
         // Movimento real é lido somente pelo monitor Shizuku; aqui ficam apenas cliques.
