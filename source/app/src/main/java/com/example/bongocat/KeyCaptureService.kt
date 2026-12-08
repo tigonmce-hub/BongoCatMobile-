@@ -24,8 +24,12 @@ class KeyCaptureService : AccessibilityService() {
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter(ACTION_INPUT_MODE_CHANGED)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(inputModeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(inputModeReceiver, filter)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(inputModeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(inputModeReceiver, filter)
+        }
     }
 
     private fun applyKeyFilterMode() {
