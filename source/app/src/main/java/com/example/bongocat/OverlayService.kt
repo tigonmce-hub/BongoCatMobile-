@@ -72,6 +72,9 @@ class OverlayService : Service() {
         override fun onMouseButton(down: Boolean) {
             inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
         }
+        override fun onKeyEvent(keyCode: Int, down: Boolean) {
+            inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
+        }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
         }
@@ -85,19 +88,19 @@ class OverlayService : Service() {
                 android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
                 inputMonitor = null
                 inputMonitorBound = false
-                if (mouseMode == "shizuku") inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+                if (isShizukuInputMode()) inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
             }
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             inputMonitor = null
             inputMonitorBound = false
-            if (mouseMode == "shizuku") {
+            if (isShizukuInputMode()) {
                 inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
             }
         }
     }
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
-        if (mouseMode == "shizuku") startShizukuInputMonitor()
+        if (isShizukuInputMode()) startShizukuInputMonitor()
     }
     private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
         inputMonitor = null
@@ -195,7 +198,7 @@ class OverlayService : Service() {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
                 Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
-                if (mouseMode == "shizuku") startShizukuInputMonitor()
+                if (isShizukuInputMode()) startShizukuInputMonitor()
             } catch (e: Exception) {
                 android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
             }
@@ -408,8 +411,10 @@ class OverlayService : Service() {
         try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
     }
 
+    private fun isShizukuInputMode() = mouseMode == "shizuku" || mouseMode == "gg"
+
     private fun startShizukuInputMonitor() {
-        if (mouseMode != "shizuku" || inputMonitorBound || inputMonitor != null) return
+        if (!isShizukuInputMode() || inputMonitorBound || inputMonitor != null) return
         try {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
             inputMonitorBound = true
@@ -419,7 +424,7 @@ class OverlayService : Service() {
             inputMonitorBound = false
             inputMonitor = null
             android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
-            if (mouseMode == "shizuku") inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            if (isShizukuInputMode()) inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
 
@@ -608,20 +613,32 @@ class OverlayService : Service() {
         addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
         addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
         sectionHeader(settingsPanel,"MOUSE E TECLADO")
-        val modes=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        listOf("Seguro" to "safe","Completo" to "complete","Shizuku" to "shizuku").forEach{(name,id)->
-            modes.addView(button(name){
-                mouseMode=id
-                getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
-                when(id){
-                    "safe" -> { stopShizukuInputMonitor(); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
-                    "complete" -> { stopShizukuInputMonitor(); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
-                    "shizuku" -> openShizuku()
-                }
-            },LinearLayout.LayoutParams(0,-2,1f))
+        val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        listOf(
+            listOf("Seguro" to "safe","Completo" to "complete"),
+            listOf("Shizuku" to "shizuku","GG Mouse Pro" to "gg")
+        ).forEach { rowOptions ->
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            rowOptions.forEach{(name,id)->
+                row.addView(button(name){
+                    mouseMode=id
+                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
+                    sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
+                    when(id){
+                        "safe" -> { stopShizukuInputMonitor(); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                        "complete" -> { stopShizukuInputMonitor(); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                        "shizuku" -> openShizuku()
+                        "gg" -> {
+                            Toast.makeText(this,"Compatibilidade GG ativada: leitura Shizuku sem filtrar o teclado",Toast.LENGTH_LONG).show()
+                            openShizuku()
+                        }
+                    }
+                },LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+            }
+            modes.addView(row,LinearLayout.LayoutParams(-1,-2))
         }
         settingsPanel.addView(modes)
-        settingsPanel.addView(label("Seguro e Completo reconhecem cliques disponibilizados pelo Android. Para acompanhar o movimento do mouse físico dentro e fora dos apps, selecione Shizuku e autorize; a captura roda em um processo separado e tenta se reconectar se o Shizuku reiniciar.",12f))
+        settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
         settingsPanel.addView(button(if(ffMode) "Modo FF: ligado (WASD, E, Q, SHIFT)" else "Modo FF: desligado") {
