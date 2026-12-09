@@ -1,0 +1,10 @@
+project_id = "bombi-beta"
+
+[functions.beta-login]
+verify_jwt = false
+
+[functions.beta-request]
+verify_jwt = false
+
+[functions.admin-users]
+verify_jwt = true
