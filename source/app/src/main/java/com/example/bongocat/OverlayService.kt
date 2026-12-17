@@ -61,14 +61,50 @@ class OverlayService : Service() {
     private var inputMonitor: IInputMonitor? = null
     private var inputMonitorBound = false
     private val inputMonitorHandler = Handler(Looper.getMainLooper())
+
+    // Coalesce high-frequency mouse packets before dispatching them to the UI thread.
+    // Posting every kernel event individually can flood the main queue and freeze
+    // the character animation even while the physical pointer itself keeps moving.
+    private val mouseMoveLock = Any()
+    private var mouseMoveDispatchPending = false
+    private var hasPendingMousePosition = false
+    private var pendingMouseX = 0f
+    private var pendingMouseY = 0f
+    private val mouseMoveDispatch = Runnable {
+        val position = synchronized(mouseMoveLock) {
+            if (!hasPendingMousePosition) {
+                mouseMoveDispatchPending = false
+                null
+            } else {
+                val latest = pendingMouseX to pendingMouseY
+                hasPendingMousePosition = false
+                mouseMoveDispatchPending = false
+                latest
+            }
+        }
+        position?.let { cat?.globalMouseMove(it.first, it.second) }
+    }
+
+    private fun enqueueMouseMove(x: Float, y: Float) {
+        val shouldPost = synchronized(mouseMoveLock) {
+            pendingMouseX = x
+            pendingMouseY = y
+            hasPendingMousePosition = true
+            if (mouseMoveDispatchPending) false else {
+                mouseMoveDispatchPending = true
+                true
+            }
+        }
+        if (shouldPost) inputMonitorHandler.post(mouseMoveDispatch)
+    }
+
     private val inputMonitorArgs by lazy {
         Shizuku.UserServiceArgs(ComponentName(packageName, ShizukuInputUserService::class.java.name))
             .tag("bombi-input-reader").version(1).daemon(false).processNameSuffix("bombi_input")
     }
     private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
         override fun onMouseMove(x: Float, y: Float) {
-            // Evita uma ida e volta por broadcast para cada pacote de movimento.
-            inputMonitorHandler.post { cat?.globalMouseMove(x, y) }
+            enqueueMouseMove(x, y)
         }
         override fun onMouseButton(down: Boolean) {
             inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
