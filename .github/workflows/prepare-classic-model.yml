@@ -24,6 +24,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/project" "$RUNNER_TEMP/model"
           mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/model"
           # Keep previously integrated Android source; only extract the ZIP on first setup.
+          ROOT="source"
           if [ ! -f source/settings.gradle.kts ]; then
             unzip -q "$PROJECT_ZIP" -d "$RUNNER_TEMP/project"
             ROOT="$(find "$RUNNER_TEMP/project" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
