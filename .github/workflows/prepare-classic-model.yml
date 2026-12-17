@@ -41,23 +41,6 @@ jobs:
           find "$ASSETS" -type f | sort
           echo "Model config:"
           cat "$ASSETS/config.json"
-      - name: Preferir source no build desta branch
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path(".github/workflows/main.yml")
-          s=p.read_text()
-          old='''          ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$ZIP" ]; then'''
-          new='''          ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ "$GITHUB_REF_NAME" = "feature/bombi-classic-mver-integration" ] && [ -f "$GITHUB_WORKSPACE/source/settings.gradle.kts" ]; then
-            PROJECT_DIR="$GITHUB_WORKSPACE/source"
-          elif [ -n "$ZIP" ]; then'''
-          if old not in s:
-              raise SystemExit("Não encontrei o seletor de projeto esperado em main.yml")
-          p.write_text(s.replace(old,new,1))
-          PY
       - name: Commit fontes e assets extraídos
         run: |
           git config user.name "github-actions[bot]"
