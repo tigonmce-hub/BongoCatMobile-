@@ -28,7 +28,10 @@ jobs:
         run: |
           set -euo pipefail
           ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$ZIP" ]; then
+          if [ "$GITHUB_REF_NAME" = "feature/bombi-classic-mver-integration" ] && [ -f "$GITHUB_WORKSPACE/source/settings.gradle.kts" ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/source"
+            echo "Usando fontes integradas da branch: $PROJECT_DIR"
+          elif [ -n "$ZIP" ]; then
             echo "Usando o projeto dentro de $ZIP"
             rm -rf "$RUNNER_TEMP/proj"
             mkdir -p "$RUNNER_TEMP/proj"
