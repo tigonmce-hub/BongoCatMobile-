@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -14,149 +13,745 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
+import android.view.ViewTreeObserver
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.math.min
 
 class MainActivity : Activity() {
-    private var pendingTextureKind="keyboard"
+    private var pendingTextureKind = "keyboard"
+    private var screen = 0
+    private var animating = false
+    private var skipResumeRefresh = false
+    private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
+
+    private lateinit var rootFrame: FrameLayout
+    private var scroll: ScrollView? = null
+    private var content: LinearLayout? = null
+    private var insetTop = 0
+    private var insetBottom = 0
+
     companion object {
-        const val ACTION_TEXTURE_CHANGED="com.example.bongocat.TEXTURE_CHANGED"
-        const val EXTRA_TEXTURE_KIND="texture_kind"
-        const val ACTION_SKIN_CHANGED="com.example.bongocat.SKIN_CHANGED"
-        const val EXTRA_SKIN_ID="skin_id"
-        private const val PICK_TEXTURE=401
+        const val ACTION_TEXTURE_CHANGED = "com.example.bongocat.TEXTURE_CHANGED"
+        const val EXTRA_TEXTURE_KIND = "texture_kind"
+        const val EXTRA_PICK_TEXTURE_KIND = "pick_texture_kind"
+        const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
+        const val EXTRA_SKIN_ID = "skin_id"
+        private const val PICK_TEXTURE = 401
+        private const val STATE_SCREEN = "bombi_screen"
+        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
-    private fun chooseTexture(kind:String) {
-        pendingTextureKind=kind
-        val pick=Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE); type="image/*"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+
+    private enum class Look { PRIMARY, GLASS, SUCCESS }
+    private enum class Status { NONE, DONE, PENDING, OPTIONAL }
+
+    // ───────────────────────── Utilidades de layout ─────────────────────────
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun lp(w: Int, h: Int, top: Int = 0, bottom: Int = 0, start: Int = 0, end: Int = 0) =
+        LinearLayout.LayoutParams(w, h).apply {
+            topMargin = dp(top); bottomMargin = dp(bottom); leftMargin = dp(start); rightMargin = dp(end)
         }
-        startActivityForResult(pick,PICK_TEXTURE)
+
+    private fun txt(
+        value: String, size: Float, color: Int = GlassUi.ink,
+        weight: Int = 400, spacing: Float = 0f, extra: Int = 3
+    ): TextView = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        typeface = GlassUi.font(weight)
+        letterSpacing = spacing
+        setLineSpacing(dp(extra).toFloat(), 1f)
     }
-    @Deprecated("Legacy activity result is retained for Android 8+")
-    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
-        super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode==PICK_TEXTURE && resultCode==RESULT_OK) {
-            val uri=data?.data ?: return
-            try { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_:Exception) {}
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("texture_$pendingTextureKind",uri.toString()).apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).setData(uri).putExtra(EXTRA_TEXTURE_KIND,pendingTextureKind))
-            Toast.makeText(this,"Imagem aplicada: $pendingTextureKind",Toast.LENGTH_SHORT).show()
+
+    /** Pastilha pequena em caixa-alta (etiqueta de seção / etapa). */
+    private fun chip(value: String, color: Int): TextView = TextView(this).apply {
+        text = value
+        textSize = 11.5f
+        typeface = GlassUi.font(700)
+        setTextColor(color)
+        letterSpacing = 0.05f
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        background = GlassUi.tinted(context, color)
+    }
+
+    private fun card(padding: Int = 20, radius: Float = 28f): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
+        background = GlassUi.glass(context, radius)
+        GlassUi.elevate(this, 8f)
+    }
+
+    private fun divider(startDp: Int = 0): View = View(this).apply {
+        setBackgroundColor(Color.argb(30, 140, 96, 140))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }.also { it.layoutParams = lp(MATCH, 1, start = startDp) }
+
+    private fun btn(title: String, look: Look = Look.GLASS, onClick: () -> Unit): TextView {
+        val primary = look == Look.PRIMARY
+        return TextView(this).apply {
+            text = title
+            gravity = Gravity.CENTER
+            textSize = if (primary) 17f else 15f
+            typeface = GlassUi.font(if (primary) 700 else 600)
+            minHeight = dp(if (primary) 56 else 50)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            when (look) {
+                Look.PRIMARY -> {
+                    setTextColor(Color.WHITE)
+                    setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.argb(80, 120, 0, 50))
+                    background = GlassUi.accent(context, -1f)
+                    GlassUi.elevate(this, 10f, Color.rgb(255, 70, 130))
+                }
+                Look.GLASS -> {
+                    setTextColor(GlassUi.ink)
+                    background = GlassUi.glass(context, -1f, strong = true)
+                    GlassUi.elevate(this, 4f)
+                }
+                Look.SUCCESS -> {
+                    setTextColor(GlassUi.success)
+                    background = GlassUi.tinted(context, GlassUi.success, strong = true)
+                }
+            }
+            GlassUi.asButton(this)
+            GlassUi.pressable(this, onClick = onClick)
         }
     }
 
-    private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
-    private val ink=Color.rgb(49,43,46)
-    private val muted=Color.rgb(119,107,112)
-    private val blush=Color.rgb(255,239,242)
-    private fun rounded(color:Int,radius:Int=20):GradientDrawable=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
-    private fun text(value:String,size:Float,color:Int=ink,bold:Boolean=false)=TextView(this).apply{ text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.create("sans-serif",Typeface.BOLD) }
-    private fun card():LinearLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(17),dp(18),dp(17));background=rounded(Color.WHITE,22);elevation=dp(2).toFloat()}
-    private fun action(label:String,primary:Boolean=false,onClick:()->Unit):Button=Button(this).apply{
-        text=label;textSize=14f;isAllCaps=false;setTextColor(if(primary)Color.WHITE else ink);background=rounded(if(primary)Color.rgb(225,112,137) else blush,16);setPadding(dp(12),dp(8),dp(12),dp(8));setOnClickListener{onClick()}
+    private fun heading(title: String, subtitle: String, titleSize: Float = 32f): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(txt(title, titleSize, GlassUi.ink, 800, -0.025f, 2))
+            addView(txt(subtitle, 15.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 10))
+        }
+
+    private fun sectionTitle(root: LinearLayout, text: String) {
+        root.addView(txt(text.uppercase(), 11.5f, GlassUi.accent, 700, 0.08f),
+            lp(MATCH, WRAP, top = 26, bottom = 10, start = 6))
     }
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
-        // Preserve the real fatal exception so the next launch can show why Android killed Bombi.
+
+    // ───────────────────────── Vitrine das ilustrações ─────────────────────────
+
+    /** Azulejo arredondado: as ilustrações do gato têm fundo branco ou são opacas, então ficam "emolduradas". */
+    private fun tile(resId: Int, description: String): View {
+        val square = resId == R.drawable.bombi_character
+        val frame = FrameLayout(this).apply {
+            background = GlassUi.glass(context, 22f, strong = true)
+            GlassUi.roundClip(this, 22f)
+            contentDescription = description
+        }
+        val img = ImageView(this).apply {
+            setImageResource(resId)
+            scaleType = if (square) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+            if (!square) setPadding(dp(8), dp(6), dp(8), dp(6))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        frame.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
+        return frame
+    }
+
+    private fun stage(imageIds: List<Int>, description: String, heightDp: Int, caption: String? = null): FrameLayout {
+        val card = FrameLayout(this).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = GlassUi.glass(context, 32f)
+            GlassUi.elevate(this, 10f)
+            clipToPadding = false
+            clipToOutline = true
+        }
+        card.addView(GlassUi.glow(this, Color.argb(120, 255, 132, 176), 300f),
+            FrameLayout.LayoutParams(dp(300), dp(300), Gravity.CENTER))
+        card.addView(GlassUi.glow(this, Color.argb(96, 168, 140, 255), 210f),
+            FrameLayout.LayoutParams(dp(210), dp(210), Gravity.TOP or Gravity.END).apply {
+                topMargin = -dp(48); rightMargin = -dp(52)
+            })
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        imageIds.forEachIndexed { i, id ->
+            val t = tile(id, description)
+            val square = id == R.drawable.bombi_character
+            row.addView(t, LinearLayout.LayoutParams(if (square) dp(heightDp) else 0, dp(heightDp), if (square) 0f else 1f).apply {
+                if (i > 0) leftMargin = dp(10)
+            })
+            GlassUi.floatLoop(t, 4f, 2600L + i * 420L, i * 500L)
+        }
+        column.addView(row, lp(MATCH, WRAP))
+        if (caption != null) {
+            column.addView(txt(caption, 19f, GlassUi.ink, 700).apply { gravity = Gravity.CENTER },
+                lp(MATCH, WRAP, top = 12))
+        }
+        card.addView(column, FrameLayout.LayoutParams(MATCH, WRAP))
+        return card
+    }
+
+    private fun iconTile(symbol: String, sizeDp: Int = 42, color: Int = GlassUi.accent): TextView = TextView(this).apply {
+        text = symbol
+        textSize = 19f
+        gravity = Gravity.CENTER
+        background = GlassUi.tinted(context, color)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        minWidth = dp(sizeDp); minHeight = dp(sizeDp)
+    }
+
+    // ───────────────────────── Página ─────────────────────────
+
+    private fun buildPage(): ScrollView {
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content = c
+        when (screen) {
+            0 -> buildWelcome(c)
+            in 1..5 -> buildTutorial(c)
+            else -> buildHome(c)
+        }
+        val contentWidth = min(resources.displayMetrics.widthPixels, dp(560))
+        return ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(c, FrameLayout.LayoutParams(contentWidth, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        }
+    }
+
+    private fun applyInsets() {
+        content?.setPadding(dp(20), dp(18) + insetTop, dp(20), dp(36) + insetBottom)
+    }
+
+    private fun render(animate: Boolean = false, forward: Boolean = true) {
+        animating = animate
+        scroll?.let { rootFrame.removeView(it) }
+        val sv = buildPage()
+        scroll = sv
+        rootFrame.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
+        applyInsets()
+        if (animate) {
+            val c = content ?: return
+            val views = (0 until c.childCount).map { c.getChildAt(it) }
+            val inTutorial = screen in 1..5
+            GlassUi.reveal(this, views, if (inTutorial) (if (forward) 34f else -34f) else 0f, if (inTutorial) 8f else 26f)
+        }
+    }
+
+    /** Atualiza os estados (permissões) sem animar nem perder a posição da rolagem. */
+    private fun refresh() {
+        val y = scroll?.scrollY ?: 0
+        render(false)
+        scroll?.let { sv ->
+            sv.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    sv.viewTreeObserver.removeOnPreDrawListener(this)
+                    sv.scrollTo(0, y)
+                    return true
+                }
+            })
+        }
+    }
+
+    private fun go(to: Int) {
+        val forward = to >= screen
+        screen = to
+        render(animate = true, forward = forward)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setupWindow() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false)
+        if (Build.VERSION.SDK_INT >= 28) {
+            val attrs = window.attributes
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = attrs
+        }
+        var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = flags
+
+        rootFrame = FrameLayout(this).apply {
+            setBackgroundColor(GlassUi.pageBase)
+            addView(AuroraBackground(context), FrameLayout.LayoutParams(MATCH, MATCH))
+            setOnApplyWindowInsetsListener { _, insets ->
+                insetTop = insets.systemWindowInsetTop
+                insetBottom = insets.systemWindowInsetBottom
+                applyInsets()
+                insets
+            }
+        }
+        setContentView(rootFrame)
+    }
+
+    // ───────────────────────── Boas-vindas ─────────────────────────
+
+    private fun featureRow(icon: String, title: String, detail: String): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(iconTile(icon), LinearLayout.LayoutParams(dp(42), dp(42)))
+            val copy = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(txt(title, 15.5f, GlassUi.ink, 600, 0f, 2))
+                addView(txt(detail, 13f, GlassUi.muted, 400, 0f, 2), lp(MATCH, WRAP, top = 2))
+            }
+            addView(copy, lp(0, WRAP, start = 14).also { it.weight = 1f })
+        }
+
+    private fun buildWelcome(root: LinearLayout) {
+        root.addView(chip("BEM-VINDO AO BOMBI", GlassUi.accent),
+            LinearLayout.LayoutParams(WRAP, WRAP))
+        root.addView(heading("Seu novo companheiro chegou! 🐾",
+            "Um gatinho que acompanha você enquanto usa o celular. Vamos configurar tudo juntos?", 34f),
+            lp(MATCH, WRAP, top = 16))
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi, gatinho companheiro", 190),
+            lp(MATCH, WRAP, top = 22, bottom = 18))
+
+        val info = card()
+        info.addView(txt("PREPARADO PARA COMEÇAR?", 11.5f, GlassUi.accent, 700, 0.08f))
+        info.addView(txt("É só seguir as etapas.", 21f, GlassUi.ink, 700, -0.01f), lp(MATCH, WRAP, top = 6))
+        info.addView(txt("Vamos mostrar para que serve cada permissão, como ativar o teclado, o mouse e o Shizuku. Você pode rever tudo depois em Configurar.", 14.5f, GlassUi.muted, 400, 0f, 4),
+            lp(MATCH, WRAP, top = 8, bottom = 16))
+        info.addView(divider())
+        info.addView(featureRow("📱", "Exibir sobre outros apps", "Para o gatinho aparecer em qualquer tela"), lp(MATCH, WRAP, top = 14))
+        info.addView(featureRow("🔔", "Notificações", "Mostram que o Bombi está ativo"), lp(MATCH, WRAP, top = 14))
+        info.addView(featureRow("⌨️", "Teclado e patinhas", "Acessibilidade para animar as teclas"), lp(MATCH, WRAP, top = 14))
+        info.addView(featureRow("🖱️", "Mouse avançado", "Opcional, com o Shizuku"), lp(MATCH, WRAP, top = 14))
+        root.addView(info, lp(MATCH, WRAP, bottom = 18))
+
+        root.addView(btn("Próximo  →", Look.PRIMARY) { go(1) }, lp(MATCH, WRAP))
+    }
+
+    // ───────────────────────── Tutorial ─────────────────────────
+
+    private fun statusChip(status: Status): TextView? = when (status) {
+        Status.DONE -> chip("✓  ATIVADO", GlassUi.success)
+        Status.PENDING -> chip("PENDENTE", GlassUi.warning)
+        Status.OPTIONAL -> chip("OPCIONAL", GlassUi.lavender)
+        Status.NONE -> null
+    }
+
+    private fun tutorialCard(
+        root: LinearLayout, number: String, title: String, body: String,
+        status: Status, action: String, actionLook: Look, onAction: () -> Unit
+    ) {
+        val item = card()
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val badge = TextView(this).apply {
+            text = number
+            textSize = 19f
+            typeface = GlassUi.font(800)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GlassUi.accent(context, -1f)
+            GlassUi.elevate(this, 6f, Color.rgb(255, 70, 130))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        top.addView(badge, LinearLayout.LayoutParams(dp(46), dp(46)))
+        val heads = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heads.addView(txt(title, 19f, GlassUi.ink, 700, -0.01f, 2))
+        statusChip(status)?.let { heads.addView(it, lp(WRAP, WRAP, top = 7)) }
+        top.addView(heads, lp(0, WRAP, start = 14).also { it.weight = 1f })
+        item.addView(top)
+        item.addView(txt(body, 14.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 14))
+        item.addView(btn(action, actionLook, onAction), lp(MATCH, WRAP, top = 18))
+        root.addView(item, lp(MATCH, WRAP, top = 16))
+    }
+
+    private fun isBombiAccessibilityEnabled(): Boolean {
+        return try {
+            val manager = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
+            manager.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo.serviceInfo.packageName == packageName &&
+                    it.resolveInfo.serviceInfo.name.endsWith("KeyCaptureService") }
+        } catch (_: Exception) { false }
+    }
+
+    /** Linha de resumo no estilo lista agrupada do iOS. */
+    private fun statusItem(parent: LinearLayout, title: String, enabled: Boolean, detail: String, optional: Boolean = false) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val tone = when {
+            enabled -> GlassUi.success
+            optional -> GlassUi.muted
+            else -> GlassUi.warning
+        }
+        val mark = TextView(this).apply {
+            text = if (enabled) "✓" else "!"
+            if (!enabled && optional) text = "–"
+            textSize = 15f
+            typeface = GlassUi.font(800)
+            gravity = Gravity.CENTER
+            setTextColor(if (enabled) Color.WHITE else tone)
+            background = if (enabled) GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                colors = intArrayOf(Color.rgb(74, 205, 140), Color.rgb(28, 148, 94))
+            } else GlassUi.tinted(context, tone)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.addView(mark, LinearLayout.LayoutParams(dp(30), dp(30)))
+        val copy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(txt(title, 15.5f, GlassUi.ink, 600, 0f, 2))
+            addView(txt(detail, 12.5f, GlassUi.muted, 400, 0f, 2), lp(MATCH, WRAP, top = 2))
+        }
+        row.addView(copy, lp(0, WRAP, start = 14).also { it.weight = 1f })
+        parent.addView(row, lp(MATCH, WRAP, top = 13, bottom = 13))
+    }
+
+    private fun addTutorialIllustration(root: LinearLayout, imageIds: List<Int>, description: String) {
+        root.addView(stage(imageIds, description, 132), lp(MATCH, WRAP, top = 20, bottom = 4))
+    }
+
+    private fun addStepProgress(root: LinearLayout) {
+        val progress = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        for (step in 1..5) {
+            val seg = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(40, 150, 104, 150))
+                    cornerRadius = dp(4).toFloat()
+                }
+            }
+            val fill = View(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(GlassUi.accentLight, GlassUi.accentDeep)).apply { cornerRadius = dp(4).toFloat() }
+                pivotX = 0f
+                visibility = if (step <= screen) View.VISIBLE else View.INVISIBLE
+            }
+            seg.addView(fill, FrameLayout.LayoutParams(MATCH, MATCH))
+            if (step == screen && animating) {
+                fill.scaleX = 0f
+                fill.animate().scaleX(1f).setStartDelay(260L).setDuration(620L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+            }
+            progress.addView(seg, LinearLayout.LayoutParams(0, dp(7), 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
+            })
+        }
+        root.addView(progress, lp(MATCH, WRAP, top = 22, bottom = 2))
+    }
+
+    private fun backButton(onClick: () -> Unit): View = FrameLayout(this).apply {
+        background = GlassUi.glass(context, -1f, strong = true)
+        GlassUi.elevate(this, 5f)
+        contentDescription = "Voltar"
+        addView(ChevronView(context, true, GlassUi.ink), FrameLayout.LayoutParams(dp(11), dp(19), Gravity.CENTER).apply {
+            rightMargin = dp(1)
+        })
+        GlassUi.asButton(this)
+        GlassUi.pressable(this, onClick = onClick)
+    }
+
+    private fun nextButton(root: LinearLayout, label: String, to: Int, look: Look = Look.PRIMARY) {
+        root.addView(btn(label, look) { go(to) }, lp(MATCH, WRAP, top = 14))
+    }
+
+    private fun buildTutorial(root: LinearLayout) {
+        val titles = mapOf(
+            1 to Triple("ETAPA 1 DE 5", "Deixe o Bombi aparecer ✨", "Ative a permissão de sobreposição para o gatinho ficar visível enquanto você usa outros aplicativos."),
+            2 to Triple("ETAPA 2 DE 5", "Notificações 🔔", "Permita a notificação do serviço para o Android mostrar quando o Bombi estiver ativo."),
+            3 to Triple("ETAPA 3 DE 5", "Teclado e patinhas ⌨️", "Ative o serviço de acessibilidade. Ele detecta as teclas sem bloquear a digitação nos outros aplicativos."),
+            4 to Triple("ETAPA 4 DE 5", "Movimento do mouse 🖱️", "O modo avançado usa o Shizuku para acompanhar o ponteiro. É opcional e pode ser configurado depois."),
+            5 to Triple("ETAPA 5 DE 5", "Quase pronto! 🐾", "Confira as permissões e evite que o Android suspenda o Bombi em segundo plano.")
+        )
+        val copy = titles[screen] ?: titles.getValue(5)
+
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        bar.addView(backButton { go(screen - 1) }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        bar.addView(chip(copy.first, GlassUi.accent))
+        root.addView(bar, lp(MATCH, WRAP))
+        root.addView(heading(copy.second, copy.third), lp(MATCH, WRAP, top = 20))
+        addStepProgress(root)
+
+        when (screen) {
+            1 -> {
+                val granted = Settings.canDrawOverlays(this)
+                addTutorialIllustration(root, listOf(R.drawable.bombi_original_scene), "Bombi sobre os aplicativos")
+                tutorialCard(root, "1", "Exibir sobre outros apps",
+                    "Toque abaixo. Nas configurações do Android, encontre Bombi e permita “Exibir sobre outros apps”. Depois volte para continuar.",
+                    if (granted) Status.DONE else Status.PENDING,
+                    if (granted) "Permissão ativada ✓" else "Abrir permissão",
+                    if (granted) Look.SUCCESS else Look.PRIMARY) {
+                    if (!Settings.canDrawOverlays(this)) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    } else Toast.makeText(this, "Essa permissão já está ativada!", Toast.LENGTH_SHORT).show()
+                }
+                nextButton(root, "Próxima etapa  →", 2, if (granted) Look.PRIMARY else Look.GLASS)
+            }
+            2 -> {
+                val granted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                addTutorialIllustration(root, listOf(R.drawable.bombi_character), "Bombi e notificações")
+                tutorialCard(root, "2", "Permitir notificações",
+                    "No Android 13 ou superior, toque em permitir quando o sistema pedir. Isso mantém visível o aviso de que o Bombi está funcionando.",
+                    if (granted) Status.DONE else Status.PENDING,
+                    if (granted) "Notificações liberadas ✓" else "Ativar notificações",
+                    if (granted) Look.SUCCESS else Look.PRIMARY) {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+                    } else Toast.makeText(this, "Notificações já liberadas ou não exigidas.", Toast.LENGTH_SHORT).show()
+                }
+                nextButton(root, "Próxima etapa  →", 3, if (granted) Look.PRIMARY else Look.GLASS)
+            }
+            3 -> {
+                val enabled = isBombiAccessibilityEnabled()
+                addTutorialIllustration(root, listOf(R.drawable.bombi_paw_right, R.drawable.bombi_character), "Patinha do Bombi e personagem")
+                tutorialCard(root, "3", "Ativar o serviço Bombi",
+                    "Abra as configurações de acessibilidade, encontre Bombi e ligue o serviço. Leia o aviso do Android e confirme. O serviço só observa os eventos para animar o personagem; não consome as teclas.",
+                    if (enabled) Status.DONE else Status.PENDING,
+                    if (enabled) "Acessibilidade ativada ✓" else "Abrir acessibilidade",
+                    if (enabled) Look.SUCCESS else Look.PRIMARY) {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+                nextButton(root, "Próxima etapa  →", 4, if (enabled) Look.PRIMARY else Look.GLASS)
+            }
+            4 -> {
+                addTutorialIllustration(root, listOf(R.drawable.bombi_mouse, R.drawable.bombi_paw_left), "Mouse e braço do Bombi")
+                tutorialCard(root, "4", "Configurar o mouse avançado",
+                    "Para acompanhar o movimento global do mouse, instale e inicie o Shizuku e autorize o Bombi. Se não quiser usar agora, pule esta etapa: o restante do aplicativo continua disponível.",
+                    Status.OPTIONAL, "Abrir Shizuku", Look.GLASS) { configureShizuku() }
+                nextButton(root, "Pular Shizuku e continuar  →", 5)
+            }
+            5 -> {
+                addTutorialIllustration(root, listOf(R.drawable.bombi_scene), "Bombi pronto para iniciar")
+                val overlayOk = Settings.canDrawOverlays(this)
+                val a11yOk = isBombiAccessibilityEnabled()
+                val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                val shizukuInstalled = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") != null
+
+                val summary = card(padding = 18)
+                summary.addView(txt("RESUMO DAS PERMISSÕES", 11.5f, GlassUi.accent, 700, 0.08f))
+                statusItem(summary, "Exibir sobre outros apps", overlayOk,
+                    if (overlayOk) "Permissão liberada" else "Volte à etapa 1 para liberar")
+                summary.addView(divider(44))
+                statusItem(summary, "Teclado e acessibilidade", a11yOk,
+                    if (a11yOk) "Serviço Bombi ativado" else "Ative na etapa 3 para animar as teclas")
+                summary.addView(divider(44))
+                statusItem(summary, "Notificações", notificationsAllowed,
+                    if (notificationsAllowed) "Liberadas ou não exigidas nesta versão do Android" else "Ative na etapa 2")
+                summary.addView(divider(44))
+                statusItem(summary, "Shizuku (opcional)", shizukuInstalled,
+                    if (shizukuInstalled) "Aplicativo encontrado; inicie o serviço e autorize o Bombi" else "Não instalado — o modo avançado do mouse pode ser configurado depois",
+                    optional = true)
+                root.addView(summary, lp(MATCH, WRAP, top = 16))
+
+                tutorialCard(root, "💡", "Evitar que o Android pause o Bombi",
+                    "Se o gatinho sumir depois de algum tempo, abra as informações do Bombi, entre em Bateria e selecione “Sem restrições” ou a opção equivalente do seu aparelho.",
+                    Status.NONE, "Abrir configurações do Bombi", Look.GLASS) { openAppDetails(packageName) }
+                root.addView(btn("Verificar novamente", Look.GLASS) { refresh() }, lp(MATCH, WRAP, top = 14))
+                root.addView(btn("Concluir  •  Abrir Bombi", Look.PRIMARY) {
+                    prefs.edit().putBoolean("intro_done", true).apply()
+                    go(6)
+                }, lp(MATCH, WRAP, top = 12))
+            }
+        }
+    }
+
+    // ───────────────────────── Tela principal ─────────────────────────
+
+    /** Linha de lista com ícone e seta, no estilo Ajustes do iOS. */
+    private fun listRow(icon: String, title: String, detail: String, onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+            addView(iconTile(icon, 40), LinearLayout.LayoutParams(dp(40), dp(40)))
+            val copy = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(txt(title, 15.5f, GlassUi.ink, 600, 0f, 2))
+                addView(txt(detail, 12.5f, GlassUi.muted, 400, 0f, 2), lp(MATCH, WRAP, top = 2))
+            }
+            addView(copy, lp(0, WRAP, start = 14).also { it.weight = 1f })
+            addView(ChevronView(context, false, Color.argb(120, 90, 70, 100), 2.2f), LinearLayout.LayoutParams(dp(8), dp(14)))
+            GlassUi.asButton(this)
+            GlassUi.pressable(this, scale = 0.98f, onClick = onClick)
+        }
+
+    private fun buildHome(root: LinearLayout) {
+        root.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent), LinearLayout.LayoutParams(WRAP, WRAP))
+        root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
+            lp(MATCH, WRAP, top = 22))
+
+        val controls = card()
+        controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 700, 0.08f))
+        controls.addView(btn("🐾  Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() }, lp(MATCH, WRAP, top = 14))
+        val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pair.addView(btn("⚙  Configurar", Look.GLASS) { go(0) }, lp(0, WRAP, end = 5).also { it.weight = 1f })
+        pair.addView(btn("Desligar Bombi", Look.GLASS) {
+            stopService(Intent(this, OverlayService::class.java))
+            Toast.makeText(this, "Bombi desligado", Toast.LENGTH_SHORT).show()
+        }, lp(0, WRAP, start = 5).also { it.weight = 1f })
+        controls.addView(pair, lp(MATCH, WRAP, top = 12))
+        root.addView(controls, lp(MATCH, WRAP, top = 16))
+
+        sectionTitle(root, "Bongo Cat • aparência")
+        val looks = card()
+        val previews = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf(R.drawable.bombi_character, R.drawable.bombi_mouse, R.drawable.bombi_paw_left).forEachIndexed { i, imageId ->
+            val t = tile(imageId, "Prévia da aparência do Bombi")
+            previews.addView(t, LinearLayout.LayoutParams(0, dp(86), 1f).apply { if (i > 0) leftMargin = dp(10) })
+        }
+        looks.addView(previews)
+        looks.addView(txt("Personalize as imagens usadas pelo teclado e pelo mouse.", 13.5f, GlassUi.muted, 400, 0f, 3),
+            lp(MATCH, WRAP, top = 14, bottom = 8))
+        looks.addView(divider())
+        looks.addView(listRow("⌨️", "Escolher imagem do teclado", "Escolha uma foto da galeria") { chooseTexture("keyboard") })
+        looks.addView(divider(54))
+        looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
+        root.addView(looks, lp(MATCH, WRAP))
+
+        root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
+            lp(MATCH, WRAP, top = 26))
+    }
+
+    // ───────────────────────── Lógica (inalterada) ─────────────────────────
+
+    private fun chooseTexture(kind: String) {
+        pendingTextureKind = kind
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(pick, PICK_TEXTURE)
+    }
+
+    @Deprecated("Legacy activity result is retained for Android 8+")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PICK_TEXTURE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            prefs.edit().putString("texture_$pendingTextureKind", uri.toString()).apply()
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).setData(uri).putExtra(EXTRA_TEXTURE_KIND, pendingTextureKind))
+            Toast.makeText(this, "Imagem aplicada: $pendingTextureKind", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
                 val trace = java.io.StringWriter().also { error.printStackTrace(java.io.PrintWriter(it)) }.toString()
-                getSharedPreferences("bongo_custom",MODE_PRIVATE).edit()
-                    .putString("last_fatal_crash", trace.take(6000)).commit()
+                prefs.edit().putString("last_fatal_crash", trace.take(6000)).commit()
             } catch (_: Exception) {}
-            previousHandler?.uncaughtException(thread,error)
+            previousHandler?.uncaughtException(thread, error)
         }
-        window.statusBarColor=Color.rgb(255,247,248);window.navigationBarColor=Color.rgb(255,247,248);window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        val page=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(26));setBackgroundColor(Color.rgb(255,247,248))}
-        val scroll=ScrollView(this).apply{isFillViewport=true;addView(page)}
-        page.addView(text("BOMBI  •  DESKTOP PET",12f,Color.rgb(204,105,128),true))
-        page.addView(text("Seu setup ganhou\num companheiro. 🐾",31f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-        page.addView(text("Um mascote flutuante que acompanha seu teclado e mouse.",15f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(18)})
-        val hero=card().apply{
-            background=rounded(Color.WHITE,26)
-            gravity=Gravity.CENTER
-            val art=ImageView(this@MainActivity).apply{setImageResource(R.drawable.bombi_scene);scaleType=ImageView.ScaleType.FIT_CENTER}
-            addView(art,LinearLayout.LayoutParams(dp(280),dp(162)).apply{gravity=Gravity.CENTER})
-            addView(text("BOMBI • CAT COMPANION",14f,Color.rgb(204,105,128),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-            addView(text("Teclas individuais • RGB • modo compacto",13f,Color.rgb(119,107,112)).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
-        }
-        page.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(16)})
-        val startCard=card();startCard.addView(text("COMEÇAR",12f,Color.rgb(204,105,128),true));startCard.addView(text("Ative o mascote flutuante",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});startCard.addView(text("Ele aparece por cima dos seus aplicativos. Você pode mover, redimensionar e abrir as opções.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)})
-        startCard.addView(action("Ativar Bombi flutuante",true){enableOverlayAndStart()},LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(14)})
-        startCard.addView(action("Fechar janela flutuante"){stopService(Intent(this,OverlayService::class.java));Toast.makeText(this,"Bombi fechado",Toast.LENGTH_SHORT).show()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
-        page.addView(startCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
-        val inputCard=card();inputCard.addView(text("RASTREAMENTO",12f,Color.rgb(204,105,128),true));inputCard.addView(text("Faça as patinhas reagirem",19f,ink,true),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(text("Ative o serviço de acessibilidade para animar as teclas físicas e reagir aos cliques e eventos de ponteiro que o Android disponibiliza. O app não intercepta o movimento global do mouse, para não bloquear outros aplicativos.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(5)});inputCard.addView(action("Configurar teclado e mouse",false){startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
-        page.addView(inputCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
-
-        val advancedCard=card()
-        advancedCard.addView(text("MOUSE AVANÇADO • SHIZUKU",12f,Color.rgb(204,105,128),true))
-        advancedCard.addView(text("Configure o rastreamento do mouse físico. O modo Shizuku exige o aplicativo Shizuku instalado, serviço iniciado e autorização concedida.",14f,muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
-        advancedCard.addView(action("Ativar e autorizar Shizuku",true){
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode","shizuku").apply()
-            if(!Settings.canDrawOverlays(this)){
-                Toast.makeText(this,"Primeiro permita que o Bombi apareça sobre outros apps. Depois toque novamente.",Toast.LENGTH_LONG).show()
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
-            }else{
-                startBombiService("com.example.bongocat.CONFIGURE_SHIZUKU")
-                val shizukuApp=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-                if(shizukuApp!=null){
-                    try{startActivity(shizukuApp)}catch(e:Exception){Toast.makeText(this,"Não foi possível abrir Shizuku: ${e.message}",Toast.LENGTH_LONG).show()}
-                }else{
-                    Toast.makeText(this,"Instale o Shizuku, inicie o serviço dele e toque novamente para autorizar o Bombi.",Toast.LENGTH_LONG).show()
-                }
-            }
-        },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(12)})
-        advancedCard.addView(action("Abrir configurações do Shizuku",false){
-            val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-            if(launch!=null) try{startActivity(launch)}catch(_:Exception){} else Toast.makeText(this,"Shizuku não encontrado no aparelho.",Toast.LENGTH_SHORT).show()
-        },LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
-        advancedCard.addView(action("Abrir opções da janela Bombi",false){startBombiService()},LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
-        page.addView(advancedCard,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
-        page.addView(text("DICAS RÁPIDAS",12f,Color.rgb(204,105,128),true),LinearLayout.LayoutParams(-1,-2).apply{leftMargin=dp(3);bottomMargin=dp(8)})
-        page.addView(text("• Use ☰ Opções na janela para personalizar as cores.\n• O botão Compacto deixa só o gatinho visível.\n• O rastreamento depende das permissões e dos recursos oferecidos pelo Android.",14f,muted))
-        setContentView(scroll)
-        val lastError=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("overlay_start_error",null)
-        val lastCrash=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("last_fatal_crash",null)
-        if(lastCrash!=null){
+        val restored = savedInstanceState?.getInt(STATE_SCREEN, -1) ?: -1
+        screen = if (restored >= 0) restored else if (prefs.getBoolean("intro_done", false)) 6 else 0
+        setupWindow()
+        skipResumeRefresh = true
+        render(animate = true)
+        handlePendingTexturePicker(intent)
+        val lastError = prefs.getString("overlay_start_error", null)
+        val lastCrash = prefs.getString("last_fatal_crash", null)
+        if (lastCrash != null) {
             android.app.AlertDialog.Builder(this)
                 .setTitle("Diagnóstico da falha do Bombi")
                 .setMessage(lastCrash.take(3500))
-                .setPositiveButton("OK",null)
-                .setNeutralButton("Limpar diagnóstico"){_,_->getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("last_fatal_crash").remove("overlay_start_error").apply()}
-                .show()
-        } else if(lastError!=null) {
-            Toast.makeText(this,"Última falha da janela: $lastError",Toast.LENGTH_LONG).show()
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Limpar diagnóstico") { _, _ ->
+                    prefs.edit().remove("last_fatal_crash").remove("overlay_start_error").apply()
+                }.show()
+        } else if (lastError != null) {
+            Toast.makeText(this, "Última falha da janela: $lastError", Toast.LENGTH_LONG).show()
         }
     }
-    private fun startBombiService(action:String?=null){
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_SCREEN, screen)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        when {
+            screen in 1..5 -> go(screen - 1)
+            screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
+            else -> super.onBackPressed()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePendingTexturePicker(intent)
+    }
+
+    private fun handlePendingTexturePicker(intent: Intent?) {
+        val kind = intent?.getStringExtra(EXTRA_PICK_TEXTURE_KIND) ?: return
+        intent.removeExtra(EXTRA_PICK_TEXTURE_KIND)
+        chooseTexture(kind)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (skipResumeRefresh) { skipResumeRefresh = false; return }
+        if (screen in 1..5) refresh()
+    }
+
+    private fun startBombiService(action: String? = null) {
         try {
-            val serviceIntent=Intent(this,OverlayService::class.java).apply { if(action!=null)this.action=action }
-            if(Build.VERSION.SDK_INT>=26) startForegroundService(serviceIntent) else startService(serviceIntent)
-            Toast.makeText(this,"Iniciando janela do Bombi...",Toast.LENGTH_SHORT).show()
-        } catch(e:Exception) {
-            Toast.makeText(this,"Não foi possível iniciar: ${e.javaClass.simpleName} — ${e.message}",Toast.LENGTH_LONG).show()
+            val serviceIntent = Intent(this, OverlayService::class.java).apply { if (action != null) this.action = action }
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+            Toast.makeText(this, "Iniciando janela do Bombi...", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Não foi possível iniciar: ${e.javaClass.simpleName} — ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==100) startBombiService()
-    }
-    private fun enableOverlayAndStart(){
-        if(!Settings.canDrawOverlays(this)){
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
-            Toast.makeText(this,"Permita Exibir sobre outros apps e depois toque novamente.",Toast.LENGTH_LONG).show()
+
+    private fun enableOverlayAndStart() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            Toast.makeText(this, "Permita Exibir sobre outros apps e depois toque novamente.", Toast.LENGTH_LONG).show()
             return
         }
-        // Wait for the notification permission dialog to finish before starting the foreground service.
-        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),100)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
             return
         }
         startBombiService()
+    }
+
+    private fun openAppDetails(packageNameToOpen: String) {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageNameToOpen")))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível abrir as informações desse aplicativo.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun configureShizuku() {
+        prefs.edit().putString("mouse_mode", "shizuku").apply()
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Primeiro permita que o Bombi apareça sobre outros apps. Depois toque novamente.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
+        startBombiService("com.example.bongocat.CONFIGURE_SHIZUKU")
+        val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if (launch != null) {
+            try { startActivity(launch) } catch (e: Exception) {
+                Toast.makeText(this, "Não foi possível abrir Shizuku: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        } else Toast.makeText(this, "Instale o Shizuku, inicie o serviço dele e toque novamente para autorizar o Bombi.", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 100) { if (screen in 1..5) refresh() else startBombiService() }
     }
 }
