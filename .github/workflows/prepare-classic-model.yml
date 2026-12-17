@@ -21,14 +21,17 @@ jobs:
           MODEL_ZIP="bongocat_mver_0.1.0_32.zip"
           test -f "$PROJECT_ZIP"
           test -f "$MODEL_ZIP"
-          rm -rf "$RUNNER_TEMP/project" "$RUNNER_TEMP/model" source
+          rm -rf "$RUNNER_TEMP/project" "$RUNNER_TEMP/model"
           mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/model"
-          unzip -q "$PROJECT_ZIP" -d "$RUNNER_TEMP/project"
-          ROOT="$(find "$RUNNER_TEMP/project" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
-          test -n "$ROOT"
-          mkdir -p source
-          cp -a "$ROOT"/. source/
-          rm -rf source/.gradle source/**/build
+          # Keep previously integrated Android source; only extract the ZIP on first setup.
+          if [ ! -f source/settings.gradle.kts ]; then
+            unzip -q "$PROJECT_ZIP" -d "$RUNNER_TEMP/project"
+            ROOT="$(find "$RUNNER_TEMP/project" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
+            test -n "$ROOT"
+            mkdir -p source
+            cp -a "$ROOT"/. source/
+            rm -rf source/.gradle source/**/build
+          fi
           unzip -q "$MODEL_ZIP" -d "$RUNNER_TEMP/model"
           MODEL_ROOT="$(find "$RUNNER_TEMP/model" -name config.json -printf '%h\n' | head -n 1)"
           test -n "$MODEL_ROOT"
@@ -53,8 +56,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add source .github/workflows/main.yml
-          git commit -m "Prepare classic Bongo Cat Mver assets for Android integration"
-          git push origin HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}
+          if ! git diff --cached --quiet; then
+            git commit -m "Prepare classic Bongo Cat Mver assets for Android integration"
+            git push origin HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}
+          else
+            echo "No extraction changes to commit"
+          fi
       - name: Preparar Java e Gradle
         uses: actions/setup-java@v4
         with:
