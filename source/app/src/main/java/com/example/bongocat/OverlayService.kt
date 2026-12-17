@@ -2,6 +2,7 @@ package com.example.bongocat
 
 import android.app.*
 import android.app.Dialog
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.Looper
