@@ -6,12 +6,8 @@ import android.net.Uri
 import android.view.KeyEvent
 import android.view.View
 import android.animation.ValueAnimator
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
 import kotlin.math.abs
-import kotlin.math.min
 
 /** Mascote vetorial em camadas: cabeça atrás da mesa e braços/patas por cima dos periféricos. */
 class CatOverlayView(context: Context) : View(context) {
@@ -24,43 +20,29 @@ class CatOverlayView(context: Context) : View(context) {
     private val deskShade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(225,225,229) }
     private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(150,150,153) }
     private val mousePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(35,35,39) }
-    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(238,238,240) }
-    private val keyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(115,115,120); style=Paint.Style.STROKE; strokeWidth=1f }
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(45,45,51) }
+    private val keyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(93,93,103); style=Paint.Style.STROKE; strokeWidth=1f }
     private val keyLegend = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(225,225,232); textSize=9f; textAlign=Paint.Align.CENTER; typeface=Typeface.create("sans-serif",Typeface.BOLD) }
     private val rgb = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth=6f; strokeCap=Paint.Cap.ROUND }
-    private var skinFurColor=Color.WHITE
-    private val skinSpritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    // Paleta padrão clara do desenho original.
-    private var keyboardColor=Color.rgb(225,225,228)
-    private var mouseColor=Color.rgb(205,205,208)
-    private var padColor=Color.rgb(155,155,158)
+    private var keyboardColor=Color.rgb(35,35,40)
+    private var mouseColor=Color.rgb(35,35,40)
+    private var padColor=Color.rgb(150,150,153)
     private var mouseStyle=0
-    private var hatStyle=0
-    private var glassesStyle=0
-    private var backgroundStyle=0
-    private var rgbEnabled=false
+    private var rgbEnabled=true
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
     private var rgbAnimator:ValueAnimator?=null
     private var pressedKey = -1
     private var keyProgress = 0f
     private var mouseProgress = 0f
-    // Estado real do botão: não depende de movimento nem do timeout de clique sintético.
-    private var mouseButtonHeld = false
     private var mouseLean = 0f
     private var mouseTurn = 0f
-    private var mouseOffsetX = 0f
-    private var mouseOffsetY = 0f
     private var mouseTurnAnimator: ValueAnimator? = null
     private var lastMouseX = Float.NaN
     private var lastMouseY = Float.NaN
-    private var mouseSensitivity = 1f
-    private var mouseSpeed = 0.65f
     private var leftReach = 0f
-    private var rightReachX = 394.5f
-    private var rightReachY = 234f
-    private var mousePawX = 394.5f
-    private var mousePawY = 234f
+    private var rightReachX = 470f
+    private var rightReachY = 235f
     private var keyAnimator: ValueAnimator? = null
     private var mouseAnimator: ValueAnimator? = null
 
@@ -68,38 +50,7 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseColor(c:Int){mouseColor=c;invalidate()}
     fun setMousepadColor(c:Int){padColor=c;padPaint.color=c;invalidate()}
     fun setMouseStyle(style:Int){mouseStyle=style.coerceIn(0,2);invalidate()}
-    fun setMouseSensitivity(value:Float){mouseSensitivity=value.coerceIn(0.35f,2.5f)}
-    fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.35f,1.35f)}
-    fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
-    fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
-    fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
-    fun setSkin(skin:String){
-        // Skins 2D compatíveis com o renderizador Canvas atual.
-        // A pelagem colore as patas e o braço; cada preset também personaliza o setup.
-        val palette=when(skin){
-            "midnight" -> intArrayOf(Color.rgb(70,73,92),Color.rgb(170,179,220),Color.rgb(45,47,61),Color.rgb(35,36,48),Color.rgb(57,59,78))
-            "sakura" -> intArrayOf(Color.rgb(255,224,232),Color.rgb(232,113,153),Color.rgb(255,191,211),Color.rgb(241,153,181),Color.rgb(225,158,184))
-            "ocean" -> intArrayOf(Color.rgb(174,218,239),Color.rgb(64,151,205),Color.rgb(113,183,222),Color.rgb(48,106,145),Color.rgb(57,119,153))
-            "mint" -> intArrayOf(Color.rgb(190,232,211),Color.rgb(72,163,126),Color.rgb(151,214,184),Color.rgb(60,125,100),Color.rgb(79,151,119))
-            "lavender" -> intArrayOf(Color.rgb(218,203,246),Color.rgb(145,111,202),Color.rgb(185,164,226),Color.rgb(95,76,139),Color.rgb(124,101,167))
-            "sunset" -> intArrayOf(Color.rgb(255,202,166),Color.rgb(223,112,83),Color.rgb(246,170,130),Color.rgb(139,74,61),Color.rgb(179,94,72))
-            "gold" -> intArrayOf(Color.rgb(246,220,151),Color.rgb(188,139,48),Color.rgb(227,195,117),Color.rgb(112,83,34),Color.rgb(155,117,47))
-            "choco" -> intArrayOf(Color.rgb(177,132,105),Color.rgb(235,190,151),Color.rgb(139,96,74),Color.rgb(72,51,43),Color.rgb(111,77,61))
-            "neon" -> intArrayOf(Color.rgb(170,246,235),Color.rgb(35,220,195),Color.rgb(63,70,85),Color.rgb(24,28,39),Color.rgb(43,54,70))
-            "cloud" -> intArrayOf(Color.rgb(236,241,248),Color.rgb(151,177,211),Color.rgb(208,220,235),Color.rgb(118,135,158),Color.rgb(164,181,202))
-            else -> intArrayOf(Color.WHITE,Color.rgb(244,137,157),Color.rgb(225,225,228),Color.rgb(205,205,208),Color.rgb(155,155,158))
-        }
-        skinFurColor=palette[0]
-        pink.color=palette[1]
-        softPink.color=Color.argb(180,Color.red(palette[1]),Color.green(palette[1]),Color.blue(palette[1]))
-        keyboardColor=palette[2]
-        mouseColor=palette[3]
-        padColor=palette[4]
-        padPaint.color=padColor
-        skinSpritePaint.colorFilter=if(skin=="classic") null else PorterDuffColorFilter(skinFurColor,PorterDuff.Mode.MULTIPLY)
-        invalidate()
-    }
     fun setTexture(kind:String,uri:Uri?){
         textures.remove(kind)?.recycle()
         if(uri!=null) try {
@@ -117,50 +68,28 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
-    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
     override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
 
-    /** UP permanece visível até o evento real de pressionar. */
-    private val heldKeys = linkedSetOf<Int>()
-    private var ffMode = false
-    private fun isFFKey(code:Int)=code==KeyEvent.KEYCODE_W || code==KeyEvent.KEYCODE_A || code==KeyEvent.KEYCODE_S || code==KeyEvent.KEYCODE_D || code==KeyEvent.KEYCODE_E || code==KeyEvent.KEYCODE_Q || code==KeyEvent.KEYCODE_SHIFT_LEFT || code==KeyEvent.KEYCODE_SHIFT_RIGHT
-    fun setFFMode(enabled:Boolean){ffMode=enabled;heldKeys.clear();pressedKey=-1;keyProgress=0f;postInvalidateOnAnimation()}
-    fun keyDown(keyCode:Int) {
-        if(ffMode && !isFFKey(keyCode)) return
-        heldKeys.add(keyCode); pressedKey=keyCode
-        val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
-        keyProgress=1f; invalidate()
-    }
-    fun keyUp(keyCode:Int) {
-        if(ffMode && !isFFKey(keyCode)) return
-        heldKeys.remove(keyCode)
-        if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f; keyProgress=0f }
-        else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f; keyProgress=1f }
-        invalidate()
-    }
-    fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
-    fun mouseDown() {
-        mouseButtonHeld=true
-        mouseProgress=1f
-        invalidate()
-    }
-    fun mouseUp() {
-        mouseButtonHeld=false
-        mouseProgress=0f
-        invalidate()
+    /** Dispara no mesmo ACTION_DOWN recebido pelo serviço de acessibilidade. */
+    fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) {
+        pressedKey=keyCode
+        val target=keyCenter(keyCode)
+        rightReachX=target.first; rightReachY=target.second-12f
+        keyAnimator?.cancel()
+        keyAnimator=ValueAnimator.ofFloat(0f,1f,0.18f,1f,0f).apply {
+            duration=210; interpolator=OvershootInterpolator(1.15f)
+            addUpdateListener { keyProgress=it.animatedValue as Float; invalidate() }
+            start()
+        }
     }
     fun mouseClick() {
-        // Clique de acessibilidade é apenas um pulso. Se o botão físico estiver
-        // pressionado, nunca deixa o pulso sintético soltar a pata antes do ACTION_UP.
-        if(mouseButtonHeld) return
-        mouseProgress=1f
-        invalidate()
-        postDelayed({
-            if(!mouseButtonHeld) {
-                mouseProgress=0f
-                invalidate()
-            }
-        },105L)
+        mouseAnimator?.cancel()
+        mouseAnimator=ValueAnimator.ofFloat(0f,1f,0f).apply {
+            duration=145
+            addUpdateListener { mouseProgress=it.animatedValue as Float; invalidate() }
+            start()
+        }
     }
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
@@ -168,94 +97,106 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        // Resposta imediata ao movimento: sem espera/polling artificial.
-        // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
-        // Preserve the full travel range used by the original sprite-based scene.
-        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
-        mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
-        postInvalidateOnAnimation()
+        mouseLean=(mouseLean + dx*0.035f).coerceIn(-18f,18f)
+        val targetTurn=(dx*0.75f).coerceIn(-32f,32f)
+        mouseTurnAnimator?.cancel()
+        mouseTurnAnimator=ValueAnimator.ofFloat(mouseTurn,targetTurn).apply {
+            duration=95
+            addUpdateListener { mouseTurn=it.animatedValue as Float; invalidate() }
+            start()
+        }
+        leftReach=(leftReach + dx*0.09f + dy*0.035f).coerceIn(-24f,24f)
+        invalidate()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
 
     private fun keyCenter(code:Int):Pair<Float,Float>{
-        // Use exactly the same rows, key widths and perspective as drawKeyboard().
-        val rows = listOf(
-            listOf(KeyCap("ESC",KeyEvent.KEYCODE_ESCAPE),KeyCap("1",KeyEvent.KEYCODE_1),KeyCap("2",KeyEvent.KEYCODE_2),KeyCap("3",KeyEvent.KEYCODE_3),KeyCap("4",KeyEvent.KEYCODE_4),KeyCap("5",KeyEvent.KEYCODE_5),KeyCap("6",KeyEvent.KEYCODE_6),KeyCap("7",KeyEvent.KEYCODE_7),KeyCap("8",KeyEvent.KEYCODE_8),KeyCap("9",KeyEvent.KEYCODE_9),KeyCap("0",KeyEvent.KEYCODE_0),KeyCap("-",KeyEvent.KEYCODE_MINUS),KeyCap("=",KeyEvent.KEYCODE_EQUALS),KeyCap("⌫",KeyEvent.KEYCODE_DEL)),
-            listOf(KeyCap("TAB",KeyEvent.KEYCODE_TAB,1.35f),KeyCap("Q",KeyEvent.KEYCODE_Q),KeyCap("W",KeyEvent.KEYCODE_W),KeyCap("E",KeyEvent.KEYCODE_E),KeyCap("R",KeyEvent.KEYCODE_R),KeyCap("T",KeyEvent.KEYCODE_T),KeyCap("Y",KeyEvent.KEYCODE_Y),KeyCap("U",KeyEvent.KEYCODE_U),KeyCap("I",KeyEvent.KEYCODE_I),KeyCap("O",KeyEvent.KEYCODE_O),KeyCap("P",KeyEvent.KEYCODE_P),KeyCap("[",KeyEvent.KEYCODE_LEFT_BRACKET),KeyCap("]",KeyEvent.KEYCODE_RIGHT_BRACKET),KeyCap("\\",KeyEvent.KEYCODE_BACKSLASH,0.65f)),
-            listOf(KeyCap("CAPS",KeyEvent.KEYCODE_CAPS_LOCK,1.55f),KeyCap("A",KeyEvent.KEYCODE_A),KeyCap("S",KeyEvent.KEYCODE_S),KeyCap("D",KeyEvent.KEYCODE_D),KeyCap("F",KeyEvent.KEYCODE_F),KeyCap("G",KeyEvent.KEYCODE_G),KeyCap("H",KeyEvent.KEYCODE_H),KeyCap("J",KeyEvent.KEYCODE_J),KeyCap("K",KeyEvent.KEYCODE_K),KeyCap("L",KeyEvent.KEYCODE_L),KeyCap(";",KeyEvent.KEYCODE_SEMICOLON),KeyCap("'",KeyEvent.KEYCODE_APOSTROPHE),KeyCap("ENTER",KeyEvent.KEYCODE_ENTER,1.45f)),
-            listOf(KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_LEFT,1.8f),KeyCap("Z",KeyEvent.KEYCODE_Z),KeyCap("X",KeyEvent.KEYCODE_X),KeyCap("C",KeyEvent.KEYCODE_C),KeyCap("V",KeyEvent.KEYCODE_V),KeyCap("B",KeyEvent.KEYCODE_B),KeyCap("N",KeyEvent.KEYCODE_N),KeyCap("M",KeyEvent.KEYCODE_M),KeyCap(",",KeyEvent.KEYCODE_COMMA),KeyCap(".",KeyEvent.KEYCODE_PERIOD),KeyCap("/",KeyEvent.KEYCODE_SLASH),KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_RIGHT,1.8f)),
-            listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("FN",KeyEvent.KEYCODE_FUNCTION,1.1f),KeyCap("☰",KeyEvent.KEYCODE_MENU,1.05f),KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_RIGHT,1.05f))
+        val row1 = intArrayOf(KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,KeyEvent.KEYCODE_Y,KeyEvent.KEYCODE_U,KeyEvent.KEYCODE_I,KeyEvent.KEYCODE_O,KeyEvent.KEYCODE_P)
+        val row2 = intArrayOf(KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,KeyEvent.KEYCODE_H,KeyEvent.KEYCODE_J,KeyEvent.KEYCODE_K,KeyEvent.KEYCODE_L)
+        val row3 = intArrayOf(KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,KeyEvent.KEYCODE_N,KeyEvent.KEYCODE_M)
+        row1.indexOf(code).takeIf{it>=0}?.let{return (369f+it*22f) to (257f-it*2.7f)}
+        row2.indexOf(code).takeIf{it>=0}?.let{return (371f+it*22f) to (281f-it*2.7f)}
+        row3.indexOf(code).takeIf{it>=0}?.let{return (383f+it*22f) to (305f-it*2.7f)}
+        val extras=mapOf<Int, Pair<Float,Float>>(
+            KeyEvent.KEYCODE_ESCAPE to (340f to 226f), KeyEvent.KEYCODE_TAB to (345f to 257f),
+            KeyEvent.KEYCODE_CAPS_LOCK to (347f to 281f), KeyEvent.KEYCODE_SHIFT_LEFT to (350f to 305f),
+            KeyEvent.KEYCODE_SHIFT_RIGHT to (560f to 305f), KeyEvent.KEYCODE_ENTER to (570f to 281f),
+            KeyEvent.KEYCODE_DEL to (570f to 257f), KeyEvent.KEYCODE_SPACE to (470f to 330f),
+            KeyEvent.KEYCODE_CTRL_LEFT to (365f to 330f), KeyEvent.KEYCODE_ALT_LEFT to (395f to 330f),
+            KeyEvent.KEYCODE_ALT_RIGHT to (535f to 330f), KeyEvent.KEYCODE_CTRL_RIGHT to (565f to 330f),
+            KeyEvent.KEYCODE_META_LEFT to (420f to 330f), KeyEvent.KEYCODE_DPAD_LEFT to (535f to 330f),
+            KeyEvent.KEYCODE_DPAD_DOWN to (555f to 330f), KeyEvent.KEYCODE_DPAD_UP to (555f to 310f),
+            KeyEvent.KEYCODE_DPAD_RIGHT to (575f to 330f),
+            KeyEvent.KEYCODE_COMMA to (537f to 305f), KeyEvent.KEYCODE_PERIOD to (559f to 305f),
+            KeyEvent.KEYCODE_SLASH to (581f to 305f), KeyEvent.KEYCODE_SEMICOLON to (570f to 281f),
+            KeyEvent.KEYCODE_APOSTROPHE to (590f to 281f), KeyEvent.KEYCODE_MINUS to (570f to 232f),
+            KeyEvent.KEYCODE_EQUALS to (590f to 232f), KeyEvent.KEYCODE_LEFT_BRACKET to (570f to 257f),
+            KeyEvent.KEYCODE_RIGHT_BRACKET to (590f to 257f), KeyEvent.KEYCODE_BACKSLASH to (610f to 257f),
+            KeyEvent.KEYCODE_GRAVE to (350f to 232f),
+            KeyEvent.KEYCODE_1 to (362f to 232f), KeyEvent.KEYCODE_2 to (384f to 232f),
+            KeyEvent.KEYCODE_3 to (406f to 232f), KeyEvent.KEYCODE_4 to (428f to 232f),
+            KeyEvent.KEYCODE_5 to (450f to 232f), KeyEvent.KEYCODE_6 to (472f to 232f),
+            KeyEvent.KEYCODE_7 to (494f to 232f), KeyEvent.KEYCODE_8 to (516f to 232f),
+            KeyEvent.KEYCODE_9 to (538f to 232f), KeyEvent.KEYCODE_0 to (560f to 232f),
+            KeyEvent.KEYCODE_F1 to (350f to 211f), KeyEvent.KEYCODE_F2 to (372f to 211f),
+            KeyEvent.KEYCODE_F3 to (394f to 211f), KeyEvent.KEYCODE_F4 to (416f to 211f),
+            KeyEvent.KEYCODE_F5 to (438f to 211f), KeyEvent.KEYCODE_F6 to (460f to 211f),
+            KeyEvent.KEYCODE_F7 to (482f to 211f), KeyEvent.KEYCODE_F8 to (504f to 211f),
+            KeyEvent.KEYCODE_F9 to (526f to 211f), KeyEvent.KEYCODE_F10 to (548f to 211f),
+            KeyEvent.KEYCODE_F11 to (570f to 211f), KeyEvent.KEYCODE_F12 to (592f to 211f),
+            KeyEvent.KEYCODE_MOVE_HOME to (535f to 310f), KeyEvent.KEYCODE_MOVE_END to (575f to 310f),
+            KeyEvent.KEYCODE_PAGE_UP to (535f to 290f), KeyEvent.KEYCODE_PAGE_DOWN to (575f to 290f),
+            KeyEvent.KEYCODE_INSERT to (555f to 290f), KeyEvent.KEYCODE_FORWARD_DEL to (590f to 290f),
+            KeyEvent.KEYCODE_NUMPAD_0 to (480f to 330f), KeyEvent.KEYCODE_NUMPAD_1 to (540f to 330f),
+            KeyEvent.KEYCODE_NUMPAD_2 to (560f to 330f), KeyEvent.KEYCODE_NUMPAD_3 to (580f to 330f),
+            KeyEvent.KEYCODE_NUMPAD_4 to (540f to 310f), KeyEvent.KEYCODE_NUMPAD_5 to (560f to 310f),
+            KeyEvent.KEYCODE_NUMPAD_6 to (580f to 310f), KeyEvent.KEYCODE_NUMPAD_7 to (540f to 290f),
+            KeyEvent.KEYCODE_NUMPAD_8 to (560f to 290f), KeyEvent.KEYCODE_NUMPAD_9 to (580f to 290f),
+            KeyEvent.KEYCODE_NUMPAD_ENTER to (600f to 310f), KeyEvent.KEYCODE_NUMPAD_DOT to (600f to 330f)
         )
-        rows.forEachIndexed { rowIndex, row ->
-            val total = row.sumOf { it.units.toDouble() }.toFloat()
-            var cursor = 0f
-            val v = rowIndex*0.195f+0.035f
-            row.forEach { key ->
-                val w = key.units/total
-                if (key.code == code) {
-                    val point = keyboardPoint(cursor+w/2f, v+0.085f)
-                    return point.x to point.y
-                }
-                cursor += w
-            }
-        }
-        // Navigation/numpad keys absent from this compact 61-key drawing.
-        val fallback = when(code) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> keyboardPoint(0.82f,0.12f)
-            KeyEvent.KEYCODE_DPAD_DOWN -> keyboardPoint(0.88f,0.12f)
-            KeyEvent.KEYCODE_DPAD_UP -> keyboardPoint(0.88f,0.22f)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> keyboardPoint(0.94f,0.12f)
-            else -> keyboardPoint(0.52f,0.52f)
-        }
-        return fallback.x to fallback.y
+        return extras[code] ?: (470f to 255f)
     }
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
     private fun polygon(c:Canvas,p:Paint,vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);var i=2;while(i<xy.size){q.lineTo(xy[i],xy[i+1]);i+=2};q.close();c.drawPath(q,p)}
     private fun drawMouse(c:Canvas){
-        c.save()
-        c.translate(mouseOffsetX*0.35f,mouseOffsetY*0.25f)
-        c.rotate(-18f+mouseLean*.12f+mouseTurn,136f,244f)
-        val body=RectF(82f,207f,190f,282f)
-        c.drawOval(RectF(body).apply{offset(0f,4f)},Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(65,0,0,0)})
-        val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(mouseStyle==1)Color.rgb(238,238,241) else mouseColor}
-        c.drawOval(body,fill)
-        val mp=Path().apply{addOval(body,Path.Direction.CW)}
+        c.save(); c.rotate(-22f+mouseLean*.22f+mouseTurn,130f,273f)
+        val fill=when(mouseStyle){1->Paint(mousePaint).apply{color=Color.rgb(239,239,243)};else->Paint(mousePaint).apply{color=mouseColor}}
+        val r=if(mouseStyle==2)RectF(91f,238f,166f,326f) else RectF(96f,238f,160f,326f)
+        c.drawRoundRect(RectF(r).apply{offset(0f,5f)},if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(100,0,0,0)})
+        c.drawRoundRect(r,if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,fill)
+        val mp=Path().apply{addRoundRect(r,if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,Path.Direction.CW)}
         drawTexture(c,"mouse",mp)
-        c.drawOval(body,outline)
-        c.drawLine(136f,208f,136f,234f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
-        c.drawRoundRect(RectF(130f,218f,142f,234f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
+        c.drawRoundRect(r,if(mouseStyle==2)16f else 28f,if(mouseStyle==2)16f else 28f,outline)
+        c.drawRoundRect(RectF(r.left+4f,r.top+3f,r.right-4f,r.top+34f),18f,18f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(34,255,255,255)})
+        c.drawLine(128f,240f,128f,273f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(190,8,9,12);strokeWidth=1.5f})
+        c.drawRoundRect(RectF(123f,248f,133f,266f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(185,190,201)})
+        c.drawLine(125f,252f,131f,252f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.DKGRAY;strokeWidth=1f})
+        c.drawRoundRect(RectF(151f,277f,157f,289f),2f,2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(105,110,123)})
+        if(rgbEnabled){c.drawLine(105f,318f,151f,318f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(80f);strokeWidth=4f;strokeCap=Paint.Cap.ROUND});c.drawCircle(128f,270f,6f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(180f)})}
+        if(mouseProgress>0f)c.drawCircle(128f,270f,10f*mouseProgress,softPink)
         c.restore()
     }
     private data class KeyCap(val label:String,val code:Int,val units:Float=1f)
     private fun keyboardPoint(u:Float,v:Float):PointF {
-        // Coordenadas medidas sobre o teclado que já existe em bombi_scene.webp.
-        // A borda de trás vai aproximadamente de (285,220) a (600,275);
-        // a borda da frente vai de (248,300) a (560,352).
-        val topX=285f+(600f-285f)*u
-        val topY=220f+(275f-220f)*u
-        val bottomX=248f+(560f-248f)*u
-        val bottomY=300f+(352f-300f)*u
-        return PointF(
-            topX+(bottomX-topX)*v,
-            topY+(bottomY-topY)*v
-        )
+        // Bilinear projection: each key follows the same trapezoid perspective as the chassis.
+        val topX=322f+(590f-322f)*u; val topY=220f+(182f-220f)*u
+        val bottomX=350f+(635f-350f)*u; val bottomY=356f+(305f-356f)*u
+        return PointF(topX+(bottomX-topX)*v,topY+(bottomY-topY)*v)
     }
     private fun drawCap(c:Canvas,u:Float,v:Float,w:Float,h:Float,label:String,code:Int){
         val insetU=0.012f; val insetV=0.018f
         val a=keyboardPoint(u+insetU,v+insetV); val b=keyboardPoint(u+w-insetU,v+insetV)
         val d=keyboardPoint(u+insetU,v+h-insetV); val e=keyboardPoint(u+w-insetU,v+h-insetV)
-        val down=1.2f
+        val down=2.1f
         val side=Path().apply{moveTo(d.x,d.y);lineTo(e.x,e.y);lineTo(e.x+0.3f,e.y+down);lineTo(d.x+0.3f,d.y+down);close()}
-        c.drawPath(side,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(110,110,115)})
+        c.drawPath(side,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(12,13,17)})
         val face=Path().apply{moveTo(a.x,a.y);lineTo(b.x,b.y);lineTo(e.x,e.y);lineTo(d.x,d.y);close()}
         val active=code==pressedKey && keyProgress>.05f
-        val base=if(active)Color.rgb(167,111,180) else keyboardColor
+        val base=if(active)Color.rgb(167,111,180) else Color.rgb(48,51,61)
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=base;style=Paint.Style.FILL})
         c.drawPath(face,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(105,255,255,255);style=Paint.Style.STROKE;strokeWidth=0.8f})
         val center=keyboardPoint(u+w/2f,v+h/2f)
-        val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)5.6f else 8f; color=if(active)Color.WHITE else Color.rgb(65,65,70) }
+        val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)4.8f else 6.6f; color=if(active)Color.WHITE else Color.rgb(236,239,247) }
         c.drawText(label,center.x,center.y+2.1f,legend)
         if(rgbEnabled){
             val glow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor((u*250f+v*90f)%360f);style=Paint.Style.STROKE;strokeWidth=0.65f}
@@ -263,11 +204,11 @@ class CatOverlayView(context: Context) : View(context) {
         }
     }
     private fun drawKeyboard(c:Canvas){
-        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(235f,212f,380f,354f,Color.rgb(248,248,249),Color.rgb(190,190,194),Shader.TileMode.CLAMP)}
-        polygon(c,body,235f,212f,535f,242f,520f,354f,215f,300f)
-        val kbPath=Path().apply{moveTo(235f,212f);lineTo(535f,242f);lineTo(520f,354f);lineTo(215f,300f);close()}
+        val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(320f,190f,390f,360f,Color.rgb(68,72,84),Color.rgb(19,21,28),Shader.TileMode.CLAMP)}
+        polygon(c,body,322f,220f,590f,182f,635f,305f,350f,356f)
+        val kbPath=Path().apply{moveTo(322f,220f);lineTo(590f,182f);lineTo(635f,305f);lineTo(350f,356f);close()}
         drawTexture(c,"keyboard",kbPath)
-        c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=7f;color=Color.rgb(55,55,60)})
+        c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=7f;color=Color.rgb(10,11,15)})
         c.drawPath(kbPath,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.4f;color=Color.rgb(119,125,141)})
         // Layout compacto de 61 teclas inspirado no Redragon Fizz K617: 14/14/13/12/8.
         val rows=listOf(
@@ -289,159 +230,57 @@ class CatOverlayView(context: Context) : View(context) {
         // Indicadores laterais, parafuso e cabo USB-C do teclado.
         c.drawCircle(342f,224f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
         c.drawCircle(613f,292f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
-        if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(270f,352f,622f,302f,strip)}
+        if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(360f,348f,622f,301f,strip)}
     }
-    private fun drawBackground(c:Canvas) {
-        val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
-        if(backgroundStyle!=0)c.drawRoundRect(RectF(4f,4f,636f,356f),26f,26f,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
+    private fun drawLeftArm(c:Canvas){
+        val endX=126f+leftReach*.65f; val endY=255f+(mouseLean*.12f)+(mouseProgress*7f)
+        path(c,white){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f, endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f);close()}
+        path(c,outline){moveTo(202f,171f);cubicTo(165f,178f,132f,205f,endX-15f,endY-8f);cubicTo(endX-29f,endY+18f,endX-7f,endY+36f,endX+17f,endY+22f);cubicTo(160f,244f,184f,213f,222f,204f)}
+        c.drawOval(RectF(endX-14f,endY-4f,endX+13f,endY+16f),softPink)
+        c.drawOval(RectF(endX-11f,endY-1f,endX+10f,endY+12f),pink)
+        c.drawCircle(endX-7f,endY-5f,3.2f,pink);c.drawCircle(endX,endY-7f,3.2f,pink);c.drawCircle(endX+7f,endY-5f,3.2f,pink)
     }
-    private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
-    private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
-    // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
-    private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
-    // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
-    private val pawMouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
-    private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
-    private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
-    private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-    // Replica o braço dinâmico do Bongo Cat original: curva de Bézier entre
-    // o ombro fixo e a posição atual do mouse. O mouse e a mão usam a mesma geometria.
-    private fun bezierPoint(t:Double, points:List<PointF>):PointF {
-        val n=points.size-1
-        fun choose(n:Int,k:Int):Double {
-            var v=1.0
-            for(i in 1..k) v=v*(n-k+i)/i
-            return v
-        }
-        var x=0.0; var y=0.0
-        for(i in 0..n) {
-            val weight=choose(n,i)*Math.pow(t,i.toDouble())*Math.pow(1.0-t,(n-i).toDouble())
-            x+=points[i].x*weight; y+=points[i].y*weight
-        }
-        return PointF(x.toFloat(),y.toFloat())
+    private fun drawRightArm(c:Canvas){
+        val x=470f+(rightReachX-470f)*keyProgress*.9f
+        val y=215f+(rightReachY-215f)*keyProgress*.9f
+        // Braço sai de trás da borda da mesa e alcança a tecla pressionada.
+        path(c,white){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+20f,y-22f);cubicTo(x+36f,y-8f,x+28f,y+18f,x+8f,y+20f);cubicTo(x-15f,y+20f,x-25f,y+2f,x-17f,y-15f);cubicTo(430f,218f,438f,181f,454f,166f);close()}
+        path(c,outline){moveTo(500f,164f);cubicTo(520f,182f,535f,205f,x+20f,y-22f);cubicTo(x+36f,y-8f,x+28f,y+18f,x+8f,y+20f);cubicTo(x-15f,y+20f,x-25f,y+2f,x-17f,y-15f);cubicTo(430f,218f,438f,181f,454f,166f)}
+        c.drawOval(RectF(x-12f,y-5f,x+13f,y+17f),softPink)
+        c.drawOval(RectF(x-9f,y-2f,x+10f,y+14f),pink)
+        c.drawCircle(x-12f,y-11f,4.5f,pink);c.drawCircle(x-2f,y-15f,4.5f,pink);c.drawCircle(x+9f,y-12f,4.5f,pink)
     }
-
-    private fun drawMouseAndArm(canvas:Canvas) {
-        val x=157.5f+mouseOffsetX
-        val y=266f+mouseOffsetY
-        val shoulder=PointF(211f,159f)
-        val dist=kotlin.math.hypot((shoulder.x-x).toDouble(),(shoulder.y-y).toDouble()).toFloat()
-        val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
-
-        val outline=ArrayList<PointF>(19)
-        outline.add(shoulder)
-        val firstCurve=listOf(shoulder,centreLeft,PointF(x,y))
-        for(i in 1..5) outline.add(bezierPoint(i/6.0,firstCurve))
-        outline.add(PointF(x,y))
-
-        var vx=y-centreLeft.y
-        var vy=centreLeft.x-x
-        var len=kotlin.math.hypot(vx,vy).coerceAtLeast(0.001f)
-        val a=x+vx/len*60f
-        val b=y+vy/len*60f
-
-        val c1=258f; val c2=228f
-        val rightDist=kotlin.math.hypot((c1-a).toDouble(),(c2-b).toDouble()).toFloat()
-        val centreRight=PointF(c1-0.6f*rightDist/2f,c2+0.8f*rightDist/2f)
-
-        val push=20f
-        var s=x-centreLeft.x; var t=y-centreLeft.y
-        len=kotlin.math.hypot(s,t).coerceAtLeast(0.001f); s=s/len*push; t=t/len*push
-        var s2=a-centreRight.x; var t2=b-centreRight.y
-        len=kotlin.math.hypot(s2,t2).coerceAtLeast(0.001f); s2=s2/len*push; t2=t2/len*push
-
-        val secondCurve=listOf(PointF(x,y),PointF(x+s,y+t),PointF(a+s2,b+t2),PointF(a,b))
-        for(i in 1..5) outline.add(bezierPoint(i/6.0,secondCurve))
-        outline.add(PointF(a,b))
-
-        val thirdCurve=listOf(PointF(c1,c2),centreRight,PointF(a,b))
-        for(i in 5 downTo 1) outline.add(bezierPoint(i/6.0,thirdCurve))
-        outline.add(PointF(c1,c2))
-
-        val dx=-38f; val dy=-50f
-        val armPoints=(0..25).map { i ->
-            val p=bezierPoint(i/25.0,outline)
-            PointF(p.x+dx,p.y+dy)
-        }
-
-        // O sprite do mouse é posicionado pelo mesmo cálculo do braço original.
-        val mouseLeft=(a+x)/2f-105f
-        val mouseTop=(b+y)/2f-61f
-        val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
-        val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
-        val mousePaint=Paint(spritePaint).apply {
-            if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
-        }
-        canvas.save()
-        canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
-
-        val armPath=Path().apply {
-            moveTo(armPoints.first().x,armPoints.first().y)
-            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
-            close()
-        }
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=skinFurColor; style=Paint.Style.FILL
-        })
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        })
+    override fun onDraw(canvas:Canvas){
+        super.onDraw(canvas);canvas.save();canvas.scale(width/640f,height/360f)
+        // Cabeça grande atrás da mesa, com orelhas assimétricas e rosto ampliado.
+        path(canvas,white){moveTo(143f,185f);cubicTo(151f,117f,202f,66f,277f,49f);lineTo(306f,19f);cubicTo(316f,4f,330f,7f,338f,27f);lineTo(352f,55f);cubicTo(424f,63f,480f,88f,520f,129f);lineTo(548f,102f);cubicTo(562f,88f,572f,99f,568f,122f);lineTo(559f,179f);cubicTo(570f,199f,573f,216f,566f,230f);lineTo(143f,185f);close()}
+        path(canvas,outline){moveTo(143f,185f);cubicTo(151f,117f,202f,66f,277f,49f);lineTo(306f,19f);cubicTo(316f,4f,330f,7f,338f,27f);lineTo(352f,55f);cubicTo(424f,63f,480f,88f,520f,129f);lineTo(548f,102f);cubicTo(562f,88f,572f,99f,568f,122f);lineTo(559f,179f);cubicTo(570f,199f,573f,216f,566f,230f)}
+        // Interior rosado das orelhas, com brilho suave e volume discreto.
+        path(canvas,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}){moveTo(307f,48f);lineTo(316f,20f);cubicTo(321f,13f,327f,19f,333f,43f);cubicTo(325f,40f,316f,42f,307f,48f);close()}
+        path(canvas,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,205,215)}){moveTo(535f,132f);lineTo(555f,105f);cubicTo(563f,99f,565f,111f,557f,145f);cubicTo(550f,138f,543f,134f,535f,132f);close()}
+        // Face minimalista da referência: olhos redondos e focinho em W.
+        canvas.drawCircle(258f,132f,10f,black);canvas.drawCircle(405f,150f,10f,black)
+        path(canvas,outline){moveTo(292f,144f);cubicTo(300f,164f,315f,165f,324f,149f);cubicTo(333f,168f,348f,168f,357f,151f)}
+        // Bochechas suaves e pequenos fios de pelo nas laterais do rosto.
+        val blush=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(42,244,137,157)}
+        canvas.drawOval(RectF(218f,151f,251f,165f),blush);canvas.drawOval(RectF(418f,168f,451f,182f),blush)
+        val fur=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(215,215,221);strokeWidth=1.4f;strokeCap=Paint.Cap.ROUND}
+        canvas.drawLine(178f,150f,169f,155f,fur);canvas.drawLine(181f,157f,171f,164f,fur)
+        canvas.drawLine(500f,168f,510f,173f,fur);canvas.drawLine(498f,176f,508f,183f,fur)
+        // Mesa branca com borda frontal escura e sombra fina.
+        polygon(canvas,desk,0f,166f,640f,278f,640f,360f,0f,360f)
+        canvas.drawLine(0f,166f,640f,278f,Paint(outline).apply{strokeWidth=5.5f})
+        canvas.drawLine(0f,172f,640f,284f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(205,205,210);strokeWidth=2f})
+        // Mousepad em perspectiva à esquerda.
+        polygon(canvas,deskShade,0f,205f,190f,216f,280f,309f,0f,339f)
+        polygon(canvas,padPaint,0f,200f,188f,212f,276f,305f,0f,334f)
+        val padPath=Path().apply{moveTo(0f,200f);lineTo(188f,212f);lineTo(276f,305f);lineTo(0f,334f);close()}
+        drawTexture(canvas,"mousepad",padPath)
+        path(canvas,outline){moveTo(0f,200f);lineTo(188f,212f);lineTo(276f,305f);lineTo(0f,334f);close()}
+        drawMouse(canvas)
+        drawKeyboard(canvas)
+        // Braços/patas na frente da mesa: mão esquerda no mouse e direita nas teclas.
+        drawLeftArm(canvas);drawRightArm(canvas)
         canvas.restore()
     }
-
-    override fun onDraw(canvas:Canvas) {
-        super.onDraw(canvas)
-        canvas.save()
-        // Mantém a mesma proporção da cena e aplica a mesma transformação
-        // a sprites, ombro, pata e destino da animação em qualquer tamanho.
-        val sceneScale = min(width/612f, height/354f)
-        val sceneLeft = (width - 612f*sceneScale)/2f
-        val sceneTop = (height - 354f*sceneScale)/2f
-        canvas.translate(sceneLeft, sceneTop)
-        canvas.scale(sceneScale, sceneScale)
-        when(backgroundStyle) {
-            1 -> canvas.drawColor(Color.rgb(255,226,234))
-            2 -> canvas.drawColor(Color.rgb(220,235,255))
-            3 -> canvas.drawColor(Color.rgb(220,247,235))
-            4 -> canvas.drawColor(Color.rgb(31,27,43))
-            else -> Unit
-        }
-        // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
-        canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
-        val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
-        canvas.save()
-        canvas.clipPath(padPath)
-        if(padColor!=Color.WHITE) canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=padColor;alpha=70})
-        canvas.restore()
-        val keyboardPath=Path().apply{moveTo(246f,221f);lineTo(599f,285f);lineTo(559f,350f);lineTo(245f,286f);close()}
-        canvas.save()
-        canvas.clipPath(keyboardPath)
-        if(keyboardColor!=Color.WHITE) canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=70})
-        if(rgbEnabled){
-            val rgb=Paint(Paint.ANTI_ALIAS_FLAG).apply{
-                shader=LinearGradient(245f,230f,590f,315f,intArrayOf(Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA),null,Shader.TileMode.CLAMP)
-                alpha=105
-            }
-            canvas.drawRect(230f,210f,610f,355f,rgb)
-        }
-        canvas.restore()
-        // Teclado: seleciona uma única pose, sem sobrepor UP e DOWN.
-        val fullScene=RectF(0f,0f,612f,354f)
-        if(heldKeys.isEmpty()) {
-            canvas.drawBitmap(pawUpSprite,null,fullScene,skinSpritePaint)
-        }
-
-        // Braço dinâmico ligado ao mouse, usando a curva do Bongo Cat original.
-        drawMouseAndArm(canvas)
-
-        // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
-        if(heldKeys.isNotEmpty()) {
-            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,skinSpritePaint)
-        }
-        canvas.restore()
-    }
-
 }
