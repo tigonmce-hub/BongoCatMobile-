@@ -455,67 +455,31 @@ class CatOverlayView(context: Context) : View(context) {
         val bitmap = mverBitmap(file) ?: return
         canvas.drawBitmap(bitmap, null, RectF(0f, 0f, 612f, 354f), spritePaint)
     }
-    private val mverKeyFrames = listOf(
-        KeyEvent.KEYCODE_CTRL_LEFT to 0,
-        KeyEvent.KEYCODE_SHIFT_LEFT to 1,
-        KeyEvent.KEYCODE_R to 2,
-        KeyEvent.KEYCODE_DPAD_DOWN to 3,
-        KeyEvent.KEYCODE_DPAD_LEFT to 4,
-        KeyEvent.KEYCODE_DPAD_RIGHT to 5,
-        KeyEvent.KEYCODE_DPAD_UP to 6
+    // A Mver é uma personagem independente: usa o modo "morekeys" do pacote,
+    // que contém mesa + mouse + braço e uma única pata de teclado em repouso.
+    // Não mistura os sprites "keybordonly" (que pertencem a outro modo).
+    private val mverKeyboardKeys = listOf(
+        KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_E,
+        KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_F,
+        KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3,
+        KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_6,
+        KeyEvent.KEYCODE_7
     )
-    private fun drawMverClassicScene(canvas: Canvas) {
-        // Fundo Mver original com o Bongo Cat, mesa, teclado e área do mouse.
-        val background = mverBitmap("morekeys/mousebg.png")
-            ?: mverBitmap("keybordonly/bg.png")
-            ?: return
+    private fun drawMverCharacterScene(canvas: Canvas) {
+        val background = mverBitmap("morekeys/mousebg.png") ?: return
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
 
-        // Mouse e braço acompanham o ponteiro real do overlay.
+        // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
         drawMouseAndArm(canvas)
 
-        // Efeitos individuais das teclas Ctrl, Shift, R e setas.
-        mverKeyFrames.forEach { (keyCode, frame) ->
-            if (keyCode in heldKeys) {
-                drawMverFullSceneSprite(canvas, "keybordonly/keybord/$frame.png")
-            }
+        val activeKey = heldKeys.lastOrNull { it in mverKeyboardKeys }
+        if (activeKey == null) {
+            drawMverFullSceneSprite(canvas, "morekeys/up.png")
+        } else {
+            val frame = mverKeyboardKeys.indexOf(activeKey)
+            drawMverFullSceneSprite(canvas, "morekeys/keybord/$frame.png")
+            drawMverFullSceneSprite(canvas, "morekeys/hand/$frame.png")
         }
-
-        // A mão esquerda e a direita têm sprites de repouso e de pressão separados.
-        val leftFrame = heldKeys.lastOrNull {
-            it == KeyEvent.KEYCODE_CTRL_LEFT ||
-            it == KeyEvent.KEYCODE_SHIFT_LEFT ||
-            it == KeyEvent.KEYCODE_R
-        }?.let {
-            when (it) {
-                KeyEvent.KEYCODE_CTRL_LEFT -> 0
-                KeyEvent.KEYCODE_SHIFT_LEFT -> 1
-                else -> 2
-            }
-        }
-        val rightFrame = heldKeys.lastOrNull {
-            it == KeyEvent.KEYCODE_DPAD_DOWN ||
-            it == KeyEvent.KEYCODE_DPAD_LEFT ||
-            it == KeyEvent.KEYCODE_DPAD_RIGHT ||
-            it == KeyEvent.KEYCODE_DPAD_UP
-        }?.let {
-            when (it) {
-                KeyEvent.KEYCODE_DPAD_DOWN -> 0
-                KeyEvent.KEYCODE_DPAD_LEFT -> 1
-                KeyEvent.KEYCODE_DPAD_RIGHT -> 2
-                else -> 3
-            }
-        }
-        drawMverFullSceneSprite(
-            canvas,
-            leftFrame?.let { "keybordonly/lefthand/$it.png" } ?: "keybordonly/lefthand/leftup.png"
-        )
-        drawMverFullSceneSprite(
-            canvas,
-            rightFrame?.let { "keybordonly/righthand/$it.png" } ?: "keybordonly/righthand/rightup.png"
-        )
-        drawSmokeEffect(canvas)
-        drawSkinDecorations(canvas)
     }
 
     // Braço clássico largo do Bongo Cat: usa o sprite da patinha, não uma haste vetorial.
@@ -601,15 +565,15 @@ class CatOverlayView(context: Context) : View(context) {
         val mouseTop=(b+y)/2f-61f
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
-        val mverMouse = if(activeSkin=="classic") {
+        val mverMouse = if(activeSkin=="mver") {
             mverBitmap(if(mouseButtonHeld) "morekeys/mouse_left.png" else "morekeys/mouse.png")
                 ?: mouseSprite
         } else mouseSprite
         val mousePaint=Paint(spritePaint).apply {
             if(mouseColor!=Color.WHITE && activeSkin!="classic") colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
-        val spriteWidth=if(activeSkin=="classic")104f else 101f
-        val spriteHeight=if(activeSkin=="classic")68f else 58f
+        val spriteWidth=if(activeSkin=="mver")104f else 101f
+        val spriteHeight=if(activeSkin=="mver")68f else 58f
         canvas.save()
         canvas.rotate(mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
         canvas.drawBitmap(mverMouse,null,RectF(mouseLeft,mouseTop,mouseLeft+spriteWidth*mouseScale,mouseTop+spriteHeight*mouseScale),mousePaint)
@@ -705,9 +669,9 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.restore()
             return
         }
-        // A skin Classic usa o modelo original do Bongo Cat Mver em vez do desenho vetorial antigo.
-        if(activeSkin=="classic") {
-            drawMverClassicScene(canvas)
+        // Mver é uma personagem separada. Classic continua usando os sprites originais do Bombi.
+        if(activeSkin=="mver") {
+            drawMverCharacterScene(canvas)
             canvas.restore()
             return
         }
