@@ -1,7 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="120" android:viewportHeight="120">
-    <path android:fillColor="#090B12" android:pathData="M0,0h120v120h-120z"/>
-    <path android:fillColor="#DCE2EF" android:strokeColor="#F8FAFF" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M28,31 C28,27 31,24 35,24 L40,24 L47,31 L63,31 L70,24 L75,24 C79,24 82,27 82,31 L82,43 C89,47 94,53 94,61 C94,69 89,75 82,79 C91,83 96,90 96,99 C96,112 85,119 69,119 L36,119 C31,119 28,116 28,111 Z"/>
-    <path android:fillColor="#090B12" android:pathData="M43,47 L65,47 C74,47 79,51 79,58 C79,65 74,69 65,69 L43,69 Z"/>
-    <path android:fillColor="#090B12" android:pathData="M43,83 L67,83 C77,83 82,87 82,95 C82,103 77,107 67,107 L43,107 Z"/>
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.42" android:pathData="M34,31 C34,29 35,28 37,28 L41,28 L46,34 L63,34 L70,28 L74,28 C76,28 77,29 77,31 L77,34 C68,38 48,39 34,44 Z"/>
+        <path android:fillColor="#090B12" android:pathData="M0,0h120v120h-120z"/>
+    <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="60" android:pivotY="60" android:translateY="-4.5">
+        <path android:fillColor="#DCE2EF" android:strokeColor="#F8FAFF" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M28,31 C28,27 31,24 35,24 L40,24 L47,31 L63,31 L70,24 L75,24 C79,24 82,27 82,31 L82,43 C89,47 94,53 94,61 C94,69 89,75 82,79 C91,83 96,90 96,99 C96,112 85,119 69,119 L36,119 C31,119 28,116 28,111 Z"/>
+        <path android:fillColor="#090B12" android:pathData="M43,47 L65,47 C74,47 79,51 79,58 C79,65 74,69 65,69 L43,69 Z"/>
+        <path android:fillColor="#090B12" android:pathData="M43,83 L67,83 C77,83 82,87 82,95 C82,103 77,107 67,107 L43,107 Z"/>
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.42" android:pathData="M34,31 C34,29 35,28 37,28 L41,28 L46,34 L63,34 L70,28 L74,28 C76,28 77,29 77,31 L77,34 C68,38 48,39 34,44 Z"/>
+    </vector>
+    </group>
 </vector>
