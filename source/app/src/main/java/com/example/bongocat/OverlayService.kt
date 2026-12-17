@@ -567,6 +567,7 @@ class OverlayService : Service() {
             isHorizontalScrollBarEnabled=false
             overScrollMode=View.OVER_SCROLL_NEVER
         }
+        lateinit var faceSection: LinearLayout
         val skinRow=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER_VERTICAL
@@ -634,7 +635,7 @@ class OverlayService : Service() {
         }
         skinScroller.addView(skinRow)
         settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
-        val faceSection=LinearLayout(this).apply {
+        faceSection=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
             visibility=if(selectedSkin=="mver") View.VISIBLE else View.GONE
         }
