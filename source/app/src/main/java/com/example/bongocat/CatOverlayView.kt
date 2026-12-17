@@ -28,6 +28,8 @@ class CatOverlayView(context: Context) : View(context) {
     private val keyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(115,115,120); style=Paint.Style.STROKE; strokeWidth=1f }
     private val keyLegend = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.rgb(225,225,232); textSize=9f; textAlign=Paint.Align.CENTER; typeface=Typeface.create("sans-serif",Typeface.BOLD) }
     private val rgb = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth=6f; strokeCap=Paint.Cap.ROUND }
+    private var skinFurColor=Color.WHITE
+    private val skinSpritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     // Paleta padrão clara do desenho original.
     private var keyboardColor=Color.rgb(225,225,228)
     private var mouseColor=Color.rgb(205,205,208)
@@ -73,10 +75,29 @@ class CatOverlayView(context: Context) : View(context) {
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
-        // Nesta etapa o Bombi permanece apenas com a arte original.
-        white.color=Color.WHITE
-        pink.color=Color.rgb(244,137,157)
-        softPink.color=Color.rgb(255,218,226)
+        // Skins 2D compatíveis com o renderizador Canvas atual.
+        // A pelagem colore as patas e o braço; cada preset também personaliza o setup.
+        val palette=when(skin){
+            "midnight" -> intArrayOf(Color.rgb(70,73,92),Color.rgb(170,179,220),Color.rgb(45,47,61),Color.rgb(35,36,48),Color.rgb(57,59,78))
+            "sakura" -> intArrayOf(Color.rgb(255,224,232),Color.rgb(232,113,153),Color.rgb(255,191,211),Color.rgb(241,153,181),Color.rgb(225,158,184))
+            "ocean" -> intArrayOf(Color.rgb(174,218,239),Color.rgb(64,151,205),Color.rgb(113,183,222),Color.rgb(48,106,145),Color.rgb(57,119,153))
+            "mint" -> intArrayOf(Color.rgb(190,232,211),Color.rgb(72,163,126),Color.rgb(151,214,184),Color.rgb(60,125,100),Color.rgb(79,151,119))
+            "lavender" -> intArrayOf(Color.rgb(218,203,246),Color.rgb(145,111,202),Color.rgb(185,164,226),Color.rgb(95,76,139),Color.rgb(124,101,167))
+            "sunset" -> intArrayOf(Color.rgb(255,202,166),Color.rgb(223,112,83),Color.rgb(246,170,130),Color.rgb(139,74,61),Color.rgb(179,94,72))
+            "gold" -> intArrayOf(Color.rgb(246,220,151),Color.rgb(188,139,48),Color.rgb(227,195,117),Color.rgb(112,83,34),Color.rgb(155,117,47))
+            "choco" -> intArrayOf(Color.rgb(177,132,105),Color.rgb(235,190,151),Color.rgb(139,96,74),Color.rgb(72,51,43),Color.rgb(111,77,61))
+            "neon" -> intArrayOf(Color.rgb(170,246,235),Color.rgb(35,220,195),Color.rgb(63,70,85),Color.rgb(24,28,39),Color.rgb(43,54,70))
+            "cloud" -> intArrayOf(Color.rgb(236,241,248),Color.rgb(151,177,211),Color.rgb(208,220,235),Color.rgb(118,135,158),Color.rgb(164,181,202))
+            else -> intArrayOf(Color.WHITE,Color.rgb(244,137,157),Color.rgb(225,225,228),Color.rgb(205,205,208),Color.rgb(155,155,158))
+        }
+        skinFurColor=palette[0]
+        pink.color=palette[1]
+        softPink.color=Color.argb(180,Color.red(palette[1]),Color.green(palette[1]),Color.blue(palette[1]))
+        keyboardColor=palette[2]
+        mouseColor=palette[3]
+        padColor=palette[4]
+        padPaint.color=padColor
+        skinSpritePaint.colorFilter=if(skin=="classic") null else PorterDuffColorFilter(skinFurColor,PorterDuff.Mode.MULTIPLY)
         invalidate()
     }
     fun setTexture(kind:String,uri:Uri?){
@@ -361,7 +382,7 @@ class CatOverlayView(context: Context) : View(context) {
             close()
         }
         canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE; style=Paint.Style.FILL
+            color=skinFurColor; style=Paint.Style.FILL
         })
         canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
@@ -410,7 +431,7 @@ class CatOverlayView(context: Context) : View(context) {
         // Teclado: seleciona uma única pose, sem sobrepor UP e DOWN.
         val fullScene=RectF(0f,0f,612f,354f)
         if(heldKeys.isEmpty()) {
-            canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
+            canvas.drawBitmap(pawUpSprite,null,fullScene,skinSpritePaint)
         }
 
         // Braço dinâmico ligado ao mouse, usando a curva do Bongo Cat original.
@@ -418,7 +439,7 @@ class CatOverlayView(context: Context) : View(context) {
 
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
         if(heldKeys.isNotEmpty()) {
-            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
+            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,skinSpritePaint)
         }
         canvas.restore()
     }

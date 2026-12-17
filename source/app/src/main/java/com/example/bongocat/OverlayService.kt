@@ -294,6 +294,23 @@ class OverlayService : Service() {
         addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
         addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
         addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
+        sectionHeader(settingsPanel,"SKINS 2D • PERSONAGEM E SETUP")
+        settingsPanel.addView(label("Escolha uma aparência. A pelagem das patinhas e do braço, o teclado, o mouse e o mousepad mudam juntos."))
+        val skinOptions=listOf(
+            "Original" to "classic","Midnight" to "midnight","Sakura" to "sakura","Ocean" to "ocean","Mint" to "mint",
+            "Lavender" to "lavender","Sunset" to "sunset","Gold" to "gold","Choco" to "choco","Neon" to "neon","Cloud" to "cloud"
+        )
+        skinOptions.chunked(3).forEach { group ->
+            val skinRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            group.forEach { (name,id) ->
+                skinRow.addView(button(name){
+                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",id).apply()
+                    cat?.setSkin(id)
+                    Toast.makeText(this,"Skin $name aplicada",Toast.LENGTH_SHORT).show()
+                },LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(4);bottomMargin=dp(4)})
+            }
+            settingsPanel.addView(skinRow)
+        }
         sectionHeader(settingsPanel,"MOUSE E TECLADO")
         val modes=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("Seguro" to "safe","Completo" to "complete","Shizuku" to "shizuku").forEach{(name,id)->

@@ -1,0 +1,529 @@
+package com.example.bongocat
+
+import android.app.*
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.ScrollView
+import android.widget.Toast
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
+import android.media.AudioManager
+import android.media.ToneGenerator
+
+class OverlayService : Service() {
+    private lateinit var wm: WindowManager
+    private var root: LinearLayout? = null
+    private var controls: LinearLayout? = null
+    private var settings: LinearLayout? = null
+    private var cat: CatOverlayView? = null
+    private lateinit var params: WindowManager.LayoutParams
+    private lateinit var catParams: WindowManager.LayoutParams
+    private var catSize = 280
+    private var compact = false
+    private var opacity = 100
+    private var stretchX = 1f
+    private var stretchY = 1f
+    private var mouseSensitivity = 100
+    private var mouseSpeed = 65
+    private var ffMode = false
+    private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
+    private var fixed = false
+    private var mouseMode = "safe"
+    private var settingsScroll: ScrollView? = null
+    private var soundEnabled = false
+    private var soundVolume = 70
+    private var toneGenerator: ToneGenerator? = null
+    private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
+        if(requestCode==501){
+            if(grantResult==PackageManager.PERMISSION_GRANTED){
+                sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+                Toast.makeText(this,"Permissão Shizuku concedida; tentando iniciar o rastreamento",Toast.LENGTH_SHORT).show()
+            }else Toast.makeText(this,"Permissão Shizuku negada",Toast.LENGTH_SHORT).show()
+        }
+    }
+    private var keyboardColor = Color.WHITE
+    private var mouseColor = Color.WHITE
+    private var mousepadColor = Color.WHITE
+    private var mouseStyle = 0
+    private var rgbEnabled = false
+    private val inputReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                KeyCaptureService.ACTION_KEY_TAP -> { cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                KeyCaptureService.ACTION_KEY_STATE -> {
+                    val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
+                    val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
+                    if(down) { cat?.keyDown(code); if(!ffMode || code in ffKeyCodes) playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
+                }
+                KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) cat?.mouseDown() else cat?.mouseUp()
+                KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
+                    intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
+                    intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
+                )
+                KeyCaptureService.ACTION_MOUSE_CLICK -> { cat?.mouseClick(); playTone(ToneGenerator.TONE_PROP_ACK) }
+                KeyCaptureService.ACTION_SHORTCUT_TOGGLE -> cat?.visibility = if(cat?.visibility==View.VISIBLE) View.GONE else View.VISIBLE
+                KeyCaptureService.ACTION_SHORTCUT_FIXED -> { fixed=!fixed; Toast.makeText(this@OverlayService,if(fixed)"Bombi fixado" else "Bombi livre",Toast.LENGTH_SHORT).show() }
+                KeyCaptureService.ACTION_SHORTCUT_SMALLER -> resize(-20)
+                KeyCaptureService.ACTION_SHORTCUT_BIGGER -> resize(20)
+                MainActivity.ACTION_SKIN_CHANGED -> {
+                    val skinId = intent.getStringExtra(MainActivity.EXTRA_SKIN_ID) ?: return
+                    cat?.setSkin(skinId)
+                }
+                MainActivity.ACTION_TEXTURE_CHANGED -> {
+                    val kind=intent.getStringExtra(MainActivity.EXTRA_TEXTURE_KIND) ?: return
+                    val uri=intent.data
+                    cat?.setTexture(kind,uri)
+                }
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        try {
+            val filter = IntentFilter().apply {
+                addAction(KeyCaptureService.ACTION_KEY_TAP)
+                addAction(KeyCaptureService.ACTION_KEY_STATE)
+                addAction(KeyCaptureService.ACTION_MOUSE_BUTTON)
+                addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
+                addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_TOGGLE)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_FIXED)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_SMALLER)
+                addAction(KeyCaptureService.ACTION_SHORTCUT_BIGGER)
+                addAction(MainActivity.ACTION_TEXTURE_CHANGED)
+                addAction(MainActivity.ACTION_SKIN_CHANGED)
+            }
+            // Start foreground immediately; optional integrations must never prevent the overlay.
+            notification()
+            wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            buildOverlay()
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
+            try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    registerReceiver(inputReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("DEPRECATION")
+                    registerReceiver(inputReceiver, filter)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("BombiOverlay", "Falha ao registrar eventos; janela continuará ativa", e)
+            }
+            mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
+            try { toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume) }
+            catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
+            try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
+            catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
+        } catch (e: Exception) {
+            val detail="${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
+            android.util.Log.e("BombiOverlay","Falha ao abrir a janela flutuante",e)
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("overlay_start_error",detail).apply()
+            try { Toast.makeText(this,"Erro ao abrir Bombi: $detail",Toast.LENGTH_LONG).show() } catch (_: Exception) {}
+            try { root?.let { wm.removeView(it) } } catch (_: Exception) {}
+            try { cat?.let { wm.removeView(it) } } catch (_: Exception) {}
+            root = null
+            cat = null
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
+            stopSelf()
+        }
+    }
+
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        if(intent?.action=="com.example.bongocat.CONFIGURE_SHIZUKU") {
+            mouseMode="shizuku"
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode","shizuku").apply()
+            openShizuku()
+        }
+        return START_STICKY
+    }
+
+    private fun notification() {
+        val id = "bongo_cat_overlay"
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(NotificationChannel(id, "Bombi flutuante", NotificationManager.IMPORTANCE_LOW))
+        }
+        val n = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, id) else Notification.Builder(this)
+        startForeground(7, n.setContentTitle("Bombi está ativo")
+            .setContentText("Seu mascote acompanha teclas físicas e eventos de clique acessíveis nos aplicativos.")
+            .setSmallIcon(android.R.drawable.ic_menu_view).build())
+    }
+
+    private fun label(text: String, size: Float = 14f) = TextView(this).apply {
+        this.text = text
+        textSize = size
+        setTextColor(Color.rgb(91, 82, 87))
+        setLineSpacing(dp(2).toFloat(),1f)
+        setPadding(dp(10), dp(7), dp(10), dp(7))
+    }
+
+    private fun sectionHeader(panel:LinearLayout,title:String){
+        val heading=TextView(this).apply{
+            text=title.uppercase()
+            textSize=11f
+            typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+            letterSpacing=0.08f
+            setTextColor(Color.rgb(190,83,112))
+            setPadding(dp(12),dp(10),dp(12),dp(10))
+            background=GradientDrawable().apply{
+                setColor(Color.rgb(255,239,243))
+                cornerRadius=dp(12).toFloat()
+            }
+        }
+        panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{
+            topMargin=dp(12);bottomMargin=dp(5)
+        })
+    }
+
+    private fun button(text: String, action: () -> Unit) = TextView(this).apply {
+        this.text = text
+        textSize = 13f
+        gravity = Gravity.CENTER
+        minHeight=dp(42)
+        setTextColor(Color.rgb(76, 61, 68))
+        typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(255, 244, 247))
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), Color.rgb(246, 218, 226))
+        }
+        setPadding(dp(10), dp(9), dp(10), dp(9))
+        setOnClickListener { action() }
+    }
+
+
+    private fun addSlider(panel:LinearLayout,title:String,maxValue:Int,initial:Int,onChange:(Int)->Unit){
+        val heading=label("$title: $initial",12f).apply{
+            typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
+        }
+        panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
+        val bar=SeekBar(this).apply{
+            max=maxValue
+            progress=initial.coerceIn(0,maxValue)
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onProgressChanged(seekBar:SeekBar?,value:Int,fromUser:Boolean){
+                    heading.text="$title: $value"
+                    if(fromUser) onChange(value)
+                }
+                override fun onStartTrackingTouch(seekBar:SeekBar?){}
+                override fun onStopTrackingTouch(seekBar:SeekBar?){}
+            })
+        }
+        panel.addView(bar,LinearLayout.LayoutParams(-1,-2).apply{
+            leftMargin=dp(6);rightMargin=dp(6);bottomMargin=dp(5)
+        })
+    }
+
+    private fun playTone(tone:Int){
+        if(!soundEnabled)return
+        try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
+    }
+
+    private fun openShizuku(){
+        try{
+            if(Shizuku.pingBinder()){
+                if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED){
+                    sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+                    Toast.makeText(this,"Shizuku autorizado",Toast.LENGTH_SHORT).show()
+                }else Shizuku.requestPermission(501)
+                return
+            }
+        }catch(_:Exception){}
+        val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if(launch!=null){
+            try{launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch)}
+            catch(_:Exception){Toast.makeText(this,"Não foi possível abrir o Shizuku",Toast.LENGTH_SHORT).show()}
+        }else{
+            Toast.makeText(this,"Instale o Shizuku e inicie o serviço. Depois selecione Shizuku novamente.",Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun buildOverlay() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 8, 8, 8)
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(4, 3, 4, 3)
+            background = GradientDrawable().apply { setColor(0xF7FFF7F8.toInt()); cornerRadius = 22f; setStroke(1, 0xFFE8DDE1.toInt()) }
+        }
+        bar.addView(button("🐾 Bombi") { toggleSettings() })
+        bar.addView(button("☰ Opções") { toggleSettings() })
+        bar.addView(button("−") { resize(-30) })
+        bar.addView(button("+") { resize(30) })
+        bar.addView(button("Compacto") { toggleCompact() })
+        bar.addView(button("×") { stopSelf() })
+        controls = bar
+
+        val settingsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(14))
+            background=GradientDrawable().apply{
+                setColor(0xF9FFFFFF.toInt())
+                cornerRadius=dp(20).toFloat()
+                setStroke(dp(1),Color.rgb(246,224,231))
+            }
+            visibility = View.VISIBLE
+        }
+        settings = settingsPanel
+        settingsPanel.addView(label("BOMBI  •  PAINEL DE CONTROLE", 12f).apply{
+            setTextColor(Color.rgb(194,86,114))
+            typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+            letterSpacing=0.06f
+        })
+
+        sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
+        settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
+        addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
+        addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
+        addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
+        sectionHeader(settingsPanel,"MOUSE E TECLADO")
+        val modes=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("Seguro" to "safe","Completo" to "complete","Shizuku" to "shizuku").forEach{(name,id)->
+            modes.addView(button(name){
+                mouseMode=id
+                getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
+                when(id){
+                    "safe" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                    "complete" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                    "shizuku" -> openShizuku()
+                }
+            },LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(modes)
+        settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade. Shizuku pede autorização e tenta ler o mouse físico global sem bloquear; se o aparelho impedir getevent, o Bombi volta aos eventos de acessibilidade.",12f))
+        addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
+        addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
+        settingsPanel.addView(button(if(ffMode) "Modo FF: ligado (WASD, E, Q, SHIFT)" else "Modo FF: desligado") {
+            ffMode=!ffMode
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putBoolean("ff_mode",ffMode).apply()
+            cat?.setFFMode(ffMode)
+            Toast.makeText(this,if(ffMode)"Modo FF ligado: só WASD, E, Q e SHIFT animam" else "Modo FF desligado",Toast.LENGTH_SHORT).show()
+        })
+        settingsPanel.addView(label("No Modo FF, somente W, A, S, D, E, Q e SHIFT movimentam a pata do teclado. As outras teclas continuam funcionando normalmente no Android.",12f))
+        sectionHeader(settingsPanel,"ATALHOS DE TECLADO FÍSICO")
+
+        sectionHeader(settingsPanel,"SONS")
+        settingsPanel.addView(button("Sons: ligar / desligar"){soundEnabled=!soundEnabled;Toast.makeText(this,if(soundEnabled)"Sons ligados" else "Sons desligados",Toast.LENGTH_SHORT).show()})
+        addSlider(settingsPanel,"Volume dos sons",100,soundVolume){value->soundVolume=value;try{toneGenerator?.release()}catch(_:Exception){};toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)}
+
+        settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
+
+        settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
+        settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
+        settingsPanel.addView(label("Tamanho do gato"))
+        settingsPanel.addView(button("Diminuir tamanho") { resize(-20) })
+        settingsPanel.addView(button("Aumentar tamanho") { resize(20) })
+        sectionHeader(settingsPanel,"Cor do teclado")
+        val colors = LinearLayout(this)
+        listOf(
+            "Preto" to Color.rgb(35,35,39),
+            "Rosa" to Color.rgb(245,145,165),
+            "Azul" to Color.rgb(105,175,245),
+            "Roxo" to Color.rgb(177,135,230),
+            "Verde" to Color.rgb(110,195,145),
+            "Branco" to Color.WHITE
+        ).forEach { (name, color) ->
+            colors.addView(button(name) { keyboardColor = color; cat?.setKeyboardColor(color) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        settingsPanel.addView(colors)
+        sectionHeader(settingsPanel,"Cor do mouse")
+        val mouseColors = LinearLayout(this)
+        listOf("Preto" to Color.rgb(35,35,39), "Branco" to Color.WHITE,
+            "Rosa" to Color.rgb(242,145,164), "Azul" to Color.rgb(105,175,245)).forEach { (name,color) ->
+            mouseColors.addView(button(name) { mouseColor=color; cat?.setMouseColor(color) },
+                LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(mouseColors)
+        sectionHeader(settingsPanel,"Modelo do mouse")
+        val mouseStyles = LinearLayout(this)
+        listOf("Clássico" to 0, "Branco" to 1, "Gamer" to 2).forEach { (name, style) ->
+            mouseStyles.addView(button(name) { mouseStyle=style; cat?.setMouseStyle(style) },
+                LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(mouseStyles)
+        sectionHeader(settingsPanel,"Cor do mousepad")
+        val padColors = LinearLayout(this)
+        listOf("Preto" to Color.rgb(45,43,48), "Rosa" to Color.rgb(242,145,164),
+            "Azul" to Color.rgb(105,175,245), "Cinza" to Color.rgb(145,145,150),
+            "Verde" to Color.rgb(85,145,115)).forEach { (name,color) ->
+            padColors.addView(button(name) { mousepadColor=color; cat?.setMousepadColor(color) },
+                LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(padColors)
+        sectionHeader(settingsPanel,"FUNDOS")
+        val backgrounds=LinearLayout(this)
+        listOf("Transparente" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
+            backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
+        }
+        settingsPanel.addView(backgrounds)
+        sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques, cliques longos e eventos de foco/hover são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
+        settingsPanel.addView(button("Abrir configurações de acessibilidade") {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {}
+        })
+        sectionHeader(settingsPanel,"Transparência da janela")
+        val alpha = SeekBar(this).apply {
+            max = 100
+            progress = opacity
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    opacity = value.coerceAtLeast(20)
+                    container.alpha = opacity / 100f
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        settingsPanel.addView(alpha)
+
+        cat = CatOverlayView(this).apply {
+            setKeyboardColor(keyboardColor)
+            setMouseColor(mouseColor)
+            setMousepadColor(mousepadColor)
+            setMouseStyle(mouseStyle)
+            setRgbEnabled(rgbEnabled)
+            setMouseSensitivity(mouseSensitivity/100f)
+            setMouseSpeed(mouseSpeed/100f)
+            val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
+            ffMode=prefs.getBoolean("ff_mode",false)
+            setFFMode(ffMode)
+            setHatStyle(prefs.getInt("hat_style",0))
+            setGlassesStyle(prefs.getInt("glasses_style",0))
+            setBackgroundStyle(prefs.getInt("background_style",0))
+            setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
+            listOf("keyboard","mouse","mousepad").forEach { kind ->
+                prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
+            }
+        }
+        container.addView(bar)
+        val settingsScrollView=ScrollView(this).apply{
+            isFillViewport=false
+            addView(settingsPanel)
+            visibility=View.GONE
+            background=GradientDrawable().apply{setColor(0xF7FFFFFF.toInt());cornerRadius=22f}
+            layoutParams=LinearLayout.LayoutParams((340*resources.displayMetrics.density).toInt(),(380*resources.displayMetrics.density).toInt()).apply{topMargin=(6*resources.displayMetrics.density).toInt()}
+        }
+        settingsScroll=settingsScrollView
+        container.addView(settingsScrollView)
+        root = container
+
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                   else WindowManager.LayoutParams.TYPE_PHONE
+        params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 160 }
+        catParams = WindowManager.LayoutParams(
+            catSize, (catSize * .579f).toInt(), type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; this.alpha = 1f }
+        wm.addView(container, params)
+        wm.addView(cat!!, catParams)
+        syncCatWindow()
+        makeDraggable(bar)
+    }
+
+    private fun makeDraggable(view: View) {
+        view.setOnTouchListener(object : View.OnTouchListener {
+            var x0 = 0f; var y0 = 0f; var startX = 0; var startY = 0
+            var moved = false
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        if(fixed) return false
+                        x0 = e.rawX; y0 = e.rawY; startX = params.x; startY = params.y; moved = false
+                        return false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (e.rawX - x0).toInt(); val dy = (e.rawY - y0).toInt()
+                        if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 12) moved = true
+                        if (moved) {
+                            params.x = startX + dx; params.y = startY + dy
+                            try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
+                            syncCatWindow()
+                            return true
+                        }
+                    }
+                }
+                return false
+            }
+        })
+    }
+
+    private fun toggleSettings() {
+        settingsScroll?.visibility = if (settingsScroll?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        updateWindow()
+    }
+
+    private fun toggleCompact() {
+        compact = !compact
+        controls?.visibility = if (compact) View.GONE else View.VISIBLE
+        settingsScroll?.visibility = View.GONE
+        updateWindow()
+    }
+
+    private fun updateWindow() {
+        root?.let { view ->
+            view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            params.width = WindowManager.LayoutParams.WRAP_CONTENT
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT
+            try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
+            syncCatWindow()
+        }
+    }
+
+    private fun syncCatWindow() {
+        val view = root ?: return
+        view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        catParams.x = params.x
+        catParams.y = params.y + if (compact) 0 else view.measuredHeight
+        catParams.width = (catSize*stretchX).toInt()
+        catParams.height = (catSize * .579f*stretchY).toInt()
+        try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (_: Exception) {}
+    }
+
+    private fun resize(delta: Int) {
+        catSize = (catSize + delta).coerceIn(160, 460)
+        catParams.width = (catSize*stretchX).toInt()
+        catParams.height = (catSize * .579f*stretchY).toInt()
+        updateWindow()
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
+        try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
+        try { toneGenerator?.release() } catch (_: Exception) {}
+        sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName))
+        root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        root = null
+        cat = null
+        super.onDestroy()
+    }
+    override fun onBind(intent: Intent?): IBinder? = null
+}

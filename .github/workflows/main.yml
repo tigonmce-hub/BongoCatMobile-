@@ -23,71 +23,13 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar projeto 3.1.6 e corrigir renderização Rogu
+      - name: Selecionar fonte 3.1.6 com skins 2D
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "Bombi-3.1.6-Rogu-Corrigido-Fonte.zip" ]; then
-            ZIP="Bombi-3.1.6-Rogu-Corrigido-Fonte.zip"
-          else
-            ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
-          fi
-          if [ -n "${ZIP:-}" ]; then
-            echo "Usando o projeto dentro de $ZIP"
-            rm -rf "$RUNNER_TEMP/proj"
-            mkdir -p "$RUNNER_TEMP/proj"
-            unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
-            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
-          else
-            PROJECT_DIR="$GITHUB_WORKSPACE/source"
-          fi
-          test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
-          python3 - "$PROJECT_DIR" <<'PY'
-          import pathlib, re, sys
-          root = pathlib.Path(sys.argv[1])
-          matches = list(root.glob("app/src/main/java/**/CatOverlayView.kt"))
-          if len(matches) != 1:
-              raise SystemExit(f"Esperava 1 CatOverlayView.kt, encontrei {len(matches)}")
-          p = matches[0]
-          s = p.read_text(encoding="utf-8")
-          # Preserva a mesa e o mousepad originais do desenho.
-          # Usa o frame completo do teclado como cena, em vez de sobrepor outro
-          # bitmap completo ao frame do mouse (causa do retângulo/arte duplicada).
-          pat = re.compile(
-              r"(?s)if\s*\(heldKeys\.isNotEmpty\(\)\)\s*\{\s*"
-              r"val overlay\s*=\s*when\s*\(roguKeyboardFrame\)\s*\{"
-              r"(?P<cases>.*?)\}\s*"
-              r"canvas\.drawBitmap\(overlay,\s*sceneSrc,\s*sceneDst,\s*spritePaint\)\s*\}"
-          )
-          m = pat.search(s)
-          if not m:
-              raise SystemExit("PATCH_FAIL: bloco de overlay do teclado não encontrado")
-          cases = m.group("cases")
-          draw = (
-              "canvas.drawBitmap(mouseFrame,sceneSrc,sceneDst,spritePaint)\n" +
-              "if (heldKeys.isNotEmpty()) {\n" +
-              "    val keyboardFrame = when (roguKeyboardFrame) {" + cases + "}\n" +
-              "    val overlaySrc = Rect(82,164,320,262)\n" +
-              "    val overlayDst = RectF(34f + 82f/320f*544f, 0f + (164f-54f)/208f*354f, 578f, 354f)\n" +
-              "    canvas.save()\n" +
-              "    canvas.clipRect(overlayDst)\n" +
-              "    canvas.drawBitmap(keyboardFrame,sceneSrc,sceneDst,spritePaint)\n" +
-              "    canvas.restore()\n" +
-              "}"
-          )
-          s, n = re.subn(
-              r"canvas\.drawBitmap\(mouseFrame,\s*sceneSrc,\s*sceneDst,\s*spritePaint\)",
-              lambda _: draw, s, count=1
-          )
-          if n != 1:
-              raise SystemExit("PATCH_FAIL: desenho principal do frame não encontrado")
-          s = pat.sub("", s, count=1)
-          # Mantém a pose do mouse tempo suficiente para não piscar entre eventos.
-          s = s.replace("postDelayed(roguMoveReset!!,145L)", "postDelayed(roguMoveReset!!,280L)")
-          p.write_text(s, encoding="utf-8")
-          print(f"Patch Rogu aplicado em {p}")
-          PY
-          echo "Projeto selecionado: $PROJECT_DIR"
+          PROJECT_DIR="$GITHUB_WORKSPACE/source"
+          test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::Fonte Gradle não encontrada"; exit 1; }
+          echo "Compilando fonte versionada: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Preparar Java
