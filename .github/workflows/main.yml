@@ -63,8 +63,18 @@ jobs:
           if not m:
               raise SystemExit("PATCH_FAIL: bloco de overlay do teclado não encontrado")
           cases = m.group("cases")
-          draw = "val frameToDraw = if (heldKeys.isNotEmpty()) when (roguKeyboardFrame) {" + cases + "} else mouseFrame\n" + \
-                 "canvas.drawBitmap(frameToDraw,sceneSrc,sceneDst,spritePaint)"
+          draw = (
+              "canvas.drawBitmap(mouseFrame,sceneSrc,sceneDst,spritePaint)\n" +
+              "if (heldKeys.isNotEmpty()) {\n" +
+              "    val keyboardFrame = when (roguKeyboardFrame) {" + cases + "}\n" +
+              "    val overlaySrc = Rect(82,164,320,262)\n" +
+              "    val overlayDst = RectF(34f + 82f/320f*544f, 0f + (164f-54f)/208f*354f, 578f, 354f)\n" +
+              "    canvas.save()\n" +
+              "    canvas.clipRect(overlayDst)\n" +
+              "    canvas.drawBitmap(keyboardFrame,sceneSrc,sceneDst,spritePaint)\n" +
+              "    canvas.restore()\n" +
+              "}"
+          )
           s, n = re.subn(
               r"canvas\.drawBitmap\(mouseFrame,\s*sceneSrc,\s*sceneDst,\s*spritePaint\)",
               lambda _: draw, s, count=1
