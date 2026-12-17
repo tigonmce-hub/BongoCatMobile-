@@ -206,7 +206,7 @@ class OverlayService : Service() {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
                 Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
-                if (isShizukuInputMode()) startShizukuInputMonitor()
+                startShizukuInputMonitor()
             } catch (e: Exception) {
                 android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
             }
@@ -485,7 +485,7 @@ class OverlayService : Service() {
             inputMonitorBound = false
             inputMonitor = null
             android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
-            if (isShizukuInputMode()) inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
 
