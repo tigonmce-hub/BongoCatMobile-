@@ -150,10 +150,11 @@ class CatOverlayView(context: Context) : View(context) {
         // Resposta imediata ao movimento: sem espera/polling artificial.
         // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
         // Preserve the full travel range used by the original sprite-based scene.
-        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
-        mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        // Resposta proporcional ao movimento real, sem amortecimento excessivo.
+        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.95f).coerceIn(-118f,118f)
+        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.95f).coerceIn(-48f,48f)
+        mouseLean=(dx*0.11f*mouseSensitivity).coerceIn(-18f,18f)
+        mouseTurn=(dx*0.32f*mouseSensitivity).coerceIn(-12f,12f)
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -275,7 +276,20 @@ class CatOverlayView(context: Context) : View(context) {
         if(backgroundStyle!=0)c.drawRoundRect(RectF(4f,4f,636f,356f),26f,26f,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
-    private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
+    // Remove o chroma verde do sprite-base, mantendo os detalhes não verdes.
+    private val sceneSprite:Bitmap by lazy {
+        val source=BitmapFactory.decodeResource(resources,R.drawable.bombi_scene)
+        val pixels=IntArray(source.width*source.height)
+        source.getPixels(pixels,0,source.width,0,0,source.width,source.height)
+        for(i in pixels.indices) {
+            val color=pixels[i]
+            val r=Color.red(color); val g=Color.green(color); val b=Color.blue(color)
+            if(g>72 && g-maxOf(r,b)>28 && g>r*1.20f && g>b*1.15f) {
+                pixels[i]=Color.TRANSPARENT
+            }
+        }
+        Bitmap.createBitmap(pixels,source.width,source.height,Bitmap.Config.ARGB_8888).also { source.recycle() }
+    }
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
     // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
@@ -387,7 +401,9 @@ class CatOverlayView(context: Context) : View(context) {
             4 -> canvas.drawColor(Color.rgb(31,27,43))
             else -> Unit
         }
-        // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
+        // Base branca contínua: impede a aparência de periféricos flutuando.
+        canvas.drawRect(0f,0f,612f,354f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(250,250,252)})
+        // Arte original com o chroma verde removido no carregamento.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
         val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
