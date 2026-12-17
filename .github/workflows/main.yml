@@ -50,15 +50,7 @@ jobs:
               raise SystemExit(f"Esperava 1 CatOverlayView.kt, encontrei {len(matches)}")
           p = matches[0]
           s = p.read_text(encoding="utf-8")
-          # Os sprites do Rogu já são cenas completas. Retira a mesa/pad falsos
-          # desenhados por baixo, que deslocavam a composição.
-          s, n = re.subn(
-              r"(?ms)^\s*// Mesa branca contínua.*?(?=^\s*val mouseFrame\s*=\s*when)",
-              "",
-              s, count=1
-          )
-          if n != 1:
-              raise SystemExit("PATCH_FAIL: bloco de mesa/mousepad artificial não encontrado")
+          # Preserva a mesa e o mousepad originais do desenho.
           # Usa o frame completo do teclado como cena, em vez de sobrepor outro
           # bitmap completo ao frame do mouse (causa do retângulo/arte duplicada).
           pat = re.compile(
@@ -147,6 +139,23 @@ jobs:
           }
           EOF
           gradle -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Guardar fonte corrigida para inspeção
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$PROJECT_DIR" ]; then
+            cd "$PROJECT_DIR"
+            zip -qr "$RUNNER_TEMP/Bombi-3.1.6-fonte-inspecao.zip" .
+          fi
+
+      - name: Publicar fonte corrigida
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-3.1.6-fonte-inspecao
+          path: ${{ runner.temp }}/Bombi-3.1.6-fonte-inspecao.zip
+          if-no-files-found: warn
 
       - name: Publicar log
         if: always()
