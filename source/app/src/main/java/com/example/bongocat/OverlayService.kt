@@ -95,27 +95,23 @@ class OverlayService : Service() {
                 android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
                 inputMonitor = null
                 inputMonitorBound = false
-                if (isShizukuInputMode()) inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+                inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
             }
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             inputMonitor = null
             inputMonitorBound = false
-            if (isShizukuInputMode()) {
-                inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
-            }
+            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
-        if (isShizukuInputMode()) startShizukuInputMonitor()
+        startShizukuInputMonitor()
     }
     private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
         inputMonitor = null
         inputMonitorBound = false
-        if (isShizukuInputMode()) {
-            inputMonitorHandler.removeCallbacksAndMessages(null)
-            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
-        }
+        inputMonitorHandler.removeCallbacksAndMessages(null)
+        inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
     }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
         if(requestCode==501){
@@ -479,7 +475,7 @@ class OverlayService : Service() {
     private fun isShizukuInputMode() = mouseMode == "shizuku" || mouseMode == "gg"
 
     private fun startShizukuInputMonitor() {
-        if (!isShizukuInputMode() || inputMonitorBound || inputMonitor != null) return
+        if (inputMonitorBound || inputMonitor != null) return
         try {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
             inputMonitorBound = true
@@ -715,8 +711,8 @@ class OverlayService : Service() {
                     getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
                     sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
                     when(id){
-                        "safe" -> { stopShizukuInputMonitor(); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
-                        "complete" -> { stopShizukuInputMonitor(); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                        "safe" -> { mouseSensitivity=100; cat?.setMouseSensitivity(1f); startShizukuInputMonitor(); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                        "complete" -> { mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); startShizukuInputMonitor(); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
                         "shizuku" -> openShizuku()
                         "gg" -> {
                             Toast.makeText(this,"Compatibilidade GG ativada: leitura Shizuku sem filtrar o teclado",Toast.LENGTH_LONG).show()
