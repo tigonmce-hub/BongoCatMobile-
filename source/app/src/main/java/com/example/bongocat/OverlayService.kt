@@ -1,6 +1,13 @@
 package com.example.bongocat
 
 import android.app.*
+import android.app.Dialog
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.os.Looper
+import android.os.Handler
+import android.content.ServiceConnection
+import android.content.ComponentName
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,6 +25,8 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.ScrollView
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.Toast
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
@@ -42,16 +51,76 @@ class OverlayService : Service() {
     private var ffMode = false
     private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
     private var fixed = false
+    private var selectedSkinForOptions = "classic"
     private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
     private var soundEnabled = false
     private var soundVolume = 70
     private var toneGenerator: ToneGenerator? = null
+    private var inputMonitor: IInputMonitor? = null
+    private var inputMonitorBound = false
+    private val inputMonitorHandler = Handler(Looper.getMainLooper())
+    private val inputMonitorArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(packageName, ShizukuInputUserService::class.java.name))
+            .tag("bombi-input-reader").version(1).daemon(false).processNameSuffix("bombi_input")
+    }
+    private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
+        override fun onMouseMove(x: Float, y: Float) {
+            // Evita uma ida e volta por broadcast para cada pacote de movimento.
+            inputMonitorHandler.post { cat?.globalMouseMove(x, y) }
+        }
+        override fun onMouseButton(down: Boolean) {
+            inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
+        }
+        override fun onKeyEvent(keyCode: Int, down: Boolean) {
+            // AccessibilityService is the keyboard source in GG mode; Shizuku is
+            // retained for mouse events. This avoids missing injected virtual keys.
+            if (mouseMode != "gg") {
+                inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
+            }
+        }
+        override fun onReaderStatus(status: String) {
+            android.util.Log.i("BombiMouse", status)
+            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit()
+                .putString("gg_input_diagnostic", status).apply()
+        }
+    }
+    private val inputMonitorConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            inputMonitor = IInputMonitor.Stub.asInterface(service)
+            inputMonitorBound = true
+            try { inputMonitor?.start(inputMonitorCallback) }
+            catch (e: Exception) {
+                android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
+                inputMonitor = null
+                inputMonitorBound = false
+                if (isShizukuInputMode()) inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            }
+        }
+        override fun onServiceDisconnected(name: ComponentName?) {
+            inputMonitor = null
+            inputMonitorBound = false
+            if (isShizukuInputMode()) {
+                inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            }
+        }
+    }
+    private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
+        if (isShizukuInputMode()) startShizukuInputMonitor()
+    }
+    private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
+        inputMonitor = null
+        inputMonitorBound = false
+        if (isShizukuInputMode()) {
+            inputMonitorHandler.removeCallbacksAndMessages(null)
+            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
+        }
+    }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
         if(requestCode==501){
             if(grantResult==PackageManager.PERMISSION_GRANTED){
-                sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
-                Toast.makeText(this,"Permissão Shizuku concedida; tentando iniciar o rastreamento",Toast.LENGTH_SHORT).show()
+                startShizukuInputMonitor()
+                Toast.makeText(this,"Shizuku autorizado; iniciando captura persistente do mouse",Toast.LENGTH_SHORT).show()
             }else Toast.makeText(this,"Permissão Shizuku negada",Toast.LENGTH_SHORT).show()
         }
     }
@@ -67,7 +136,7 @@ class OverlayService : Service() {
                 KeyCaptureService.ACTION_KEY_STATE -> {
                     val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
-                    if(down) { cat?.keyDown(code); if(!ffMode || code in ffKeyCodes) playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
+                    if(down) cat?.keyDown(code) else cat?.keyUp(code)
                 }
                 KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) cat?.mouseDown() else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
@@ -112,6 +181,14 @@ class OverlayService : Service() {
             notification()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
+            KeyCaptureService.keyStateListener = { code, down ->
+                val target = cat
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    if (down) target?.keyDown(code) else target?.keyUp(code)
+                } else {
+                    target?.let { view -> view.post { if (down) view.keyDown(code) else view.keyUp(code) } }
+                }
+            }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -128,6 +205,13 @@ class OverlayService : Service() {
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
             try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
+            try {
+                Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+                Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
+                if (isShizukuInputMode()) startShizukuInputMonitor()
+            } catch (e: Exception) {
+                android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
+            }
         } catch (e: Exception) {
             val detail="${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}"
             android.util.Log.e("BombiOverlay","Falha ao abrir a janela flutuante",e)
@@ -163,10 +247,13 @@ class OverlayService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_view).build())
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun label(text: String, size: Float = 14f) = TextView(this).apply {
         this.text = text
         textSize = size
-        setTextColor(Color.rgb(91, 82, 87))
+        setTextColor(Color.rgb(88, 76, 96))
+        typeface = GlassUi.font(400)
         setLineSpacing(dp(2).toFloat(),1f)
         setPadding(dp(10), dp(7), dp(10), dp(7))
     }
@@ -174,46 +261,47 @@ class OverlayService : Service() {
     private fun sectionHeader(panel:LinearLayout,title:String){
         val heading=TextView(this).apply{
             text=title.uppercase()
-            textSize=11f
-            typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
-            letterSpacing=0.08f
-            setTextColor(Color.rgb(190,83,112))
-            setPadding(dp(12),dp(10),dp(12),dp(10))
-            background=GradientDrawable().apply{
-                setColor(Color.rgb(255,239,243))
-                cornerRadius=dp(12).toFloat()
-            }
+            textSize=10.5f
+            typeface=GlassUi.font(700)
+            letterSpacing=0.09f
+            setTextColor(GlassUi.accent)
+            setPadding(dp(11),dp(5),dp(11),dp(5))
+            background=GlassUi.tinted(context,GlassUi.accent)
         }
-        panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{
-            topMargin=dp(12);bottomMargin=dp(5)
+        panel.addView(heading,LinearLayout.LayoutParams(-2,-2).apply{
+            topMargin=dp(16);bottomMargin=dp(6);leftMargin=dp(2)
         })
     }
 
-    private fun button(text: String, action: () -> Unit) = TextView(this).apply {
+    private fun button(text: String, compact: Boolean = false, action: () -> Unit) = TextView(this).apply {
         this.text = text
         textSize = 13f
         gravity = Gravity.CENTER
         minHeight=dp(42)
-        setTextColor(Color.rgb(76, 61, 68))
-        typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(255, 244, 247))
-            cornerRadius = dp(13).toFloat()
-            setStroke(dp(1), Color.rgb(246, 218, 226))
-        }
-        setPadding(dp(10), dp(9), dp(10), dp(9))
-        setOnClickListener { action() }
+        setTextColor(Color.rgb(60, 46, 68))
+        typeface=GlassUi.font(600)
+        background = GlassUi.inset(
+            if (compact) GlassUi.tinted(this@OverlayService, GlassUi.accent) else GlassUi.soft(this@OverlayService, 14f),
+            if (compact) dp(1) else dp(2), dp(2)
+        )
+        setPadding(if (compact) dp(9) else dp(6), dp(9), if (compact) dp(9) else dp(6), dp(9))
+        stateListAnimator=null
+        GlassUi.asButton(this)
+        GlassUi.pressable(this, haptic = false, scale = 0.95f, onClick = action)
     }
 
 
     private fun addSlider(panel:LinearLayout,title:String,maxValue:Int,initial:Int,onChange:(Int)->Unit){
         val heading=label("$title: $initial",12f).apply{
-            typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
+            typeface=GlassUi.font(600)
         }
         panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
         val bar=SeekBar(this).apply{
             max=maxValue
             progress=initial.coerceIn(0,maxValue)
+            progressTintList=android.content.res.ColorStateList.valueOf(GlassUi.accentDeep)
+            thumbTintList=android.content.res.ColorStateList.valueOf(GlassUi.accentDeep)
+            progressBackgroundTintList=android.content.res.ColorStateList.valueOf(Color.argb(70,150,104,150))
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                 override fun onProgressChanged(seekBar:SeekBar?,value:Int,fromUser:Boolean){
                     heading.text="$title: $value"
@@ -228,16 +316,198 @@ class OverlayService : Service() {
         })
     }
 
+
+    private fun showGgInputDiagnosticDialog() {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GlassUi.glass(this@OverlayService, 26f, strong = true)
+        }
+        panel.addView(TextView(this).apply {
+            text = "DIAGNÓSTICO DO GG MOUSE PRO"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            letterSpacing = 0.04f
+            setTextColor(GlassUi.accent)
+            typeface = GlassUi.font(800)
+        })
+        panel.addView(label(
+            "Deixe o GG Mouse Pro ativo e mova o cursor por alguns segundos. Depois toque em Atualizar diagnóstico. Este teste só lê os eventos; não injeta nem bloqueia o mouse.",
+            12f
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val statusText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(65, 57, 62))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            text = "Aguardando dados do Shizuku…"
+        }
+        fun refreshStatus() {
+            statusText.text = getSharedPreferences("bongo_custom", MODE_PRIVATE)
+                .getString("gg_input_diagnostic", "Nenhum diagnóstico recebido. Confirme se o Shizuku está iniciado e autorizado.") 
+                ?: "Nenhum diagnóstico recebido."
+        }
+        val scroll = ScrollView(this).apply {
+            addView(statusText)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(251, 244, 249))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.argb(44, 150, 100, 140))
+            }
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        panel.addView(button("Atualizar diagnóstico") { refreshStatus() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+        panel.addView(button("Fechar") { dialog.dismiss() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+        refreshStatus()
+        dialog.setContentView(panel)
+        dialog.window?.let { window ->
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window.setLayout(dp(350), dp(440))
+            window.setGravity(Gravity.CENTER)
+        }
+        dialog.show()
+        dialog.window?.setLayout(dp(350), dp(440))
+    }
+
+    private fun showInputTestDialog() {
+        val dialog=Dialog(this)
+        val panel=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            setPadding(dp(16),dp(14),dp(16),dp(14))
+            background=GlassUi.glass(this@OverlayService, 26f, strong = true)
+        }
+        panel.addView(TextView(this).apply {
+            text="TESTE DO MOUSE E TECLADO"
+            textSize=15f; gravity=Gravity.CENTER
+            letterSpacing=0.04f
+            setTextColor(GlassUi.accent)
+            typeface=GlassUi.font(800)
+        })
+        panel.addView(label("Arraste o ponto dentro do quadrado para movimentar o braço do mouse.",12f),
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        var pointerX=0.5f
+        var pointerY=0.5f
+        val pad=object:View(this) {
+            private val fill=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,239,244)}
+            private val grid=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(231,196,208);strokeWidth=dp(1).toFloat()}
+            private val dot=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(190,83,112)}
+            override fun onDraw(canvas:Canvas) {
+                super.onDraw(canvas)
+                canvas.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),dp(18).toFloat(),dp(18).toFloat(),fill)
+                for(i in 1..3) {
+                    val x=width*i/4f; val y=height*i/4f
+                    canvas.drawLine(x,dp(10).toFloat(),x,height-dp(10).toFloat(),grid)
+                    canvas.drawLine(dp(10).toFloat(),y,width-dp(10).toFloat(),y,grid)
+                }
+                canvas.drawCircle(pointerX*width,pointerY*height,dp(9).toFloat(),dot)
+            }
+        }.apply {
+            isClickable=true
+            setOnTouchListener { v,event ->
+                when(event.action) {
+                    MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE -> {
+                        pointerX=(event.x/v.width.coerceAtLeast(1)).coerceIn(0f,1f)
+                        pointerY=(event.y/v.height.coerceAtLeast(1)).coerceIn(0f,1f)
+                        cat?.globalMouseMove(event.x,event.y)
+                        v.invalidate()
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> { v.performClick(); true }
+                    else -> true
+                }
+            }
+        }
+        panel.addView(pad,LinearLayout.LayoutParams(-1,dp(190)).apply{topMargin=dp(10)})
+        panel.addView(button("Clique do mouse") { cat?.mouseClick() },
+            LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(8)})
+        panel.addView(label("Toque nas teclas para testar a animação:",12f),
+            LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
+        val rows=listOf(
+            listOf("Q","W","E","R","T","Y","U","I","O","P"),
+            listOf("A","S","D","F","G","H","J","K","L"),
+            listOf("Z","X","C","V","B","N","M"),
+            listOf("ESPAÇO")
+        )
+        val codes=mapOf(
+            "Q" to android.view.KeyEvent.KEYCODE_Q,"W" to android.view.KeyEvent.KEYCODE_W,"E" to android.view.KeyEvent.KEYCODE_E,
+            "R" to android.view.KeyEvent.KEYCODE_R,"T" to android.view.KeyEvent.KEYCODE_T,"Y" to android.view.KeyEvent.KEYCODE_Y,
+            "U" to android.view.KeyEvent.KEYCODE_U,"I" to android.view.KeyEvent.KEYCODE_I,"O" to android.view.KeyEvent.KEYCODE_O,
+            "P" to android.view.KeyEvent.KEYCODE_P,"A" to android.view.KeyEvent.KEYCODE_A,"S" to android.view.KeyEvent.KEYCODE_S,
+            "D" to android.view.KeyEvent.KEYCODE_D,"F" to android.view.KeyEvent.KEYCODE_F,"G" to android.view.KeyEvent.KEYCODE_G,
+            "H" to android.view.KeyEvent.KEYCODE_H,"J" to android.view.KeyEvent.KEYCODE_J,"K" to android.view.KeyEvent.KEYCODE_K,
+            "L" to android.view.KeyEvent.KEYCODE_L,"Z" to android.view.KeyEvent.KEYCODE_Z,"X" to android.view.KeyEvent.KEYCODE_X,
+            "C" to android.view.KeyEvent.KEYCODE_C,"V" to android.view.KeyEvent.KEYCODE_V,"B" to android.view.KeyEvent.KEYCODE_B,
+            "N" to android.view.KeyEvent.KEYCODE_N,"M" to android.view.KeyEvent.KEYCODE_M,
+            "ESPAÇO" to android.view.KeyEvent.KEYCODE_SPACE
+        )
+        rows.forEach { row ->
+            val line=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+            row.forEach { key ->
+                line.addView(button(if(key=="ESPAÇO") "␣" else key) {
+                    cat?.keyTap(codes[key] ?: android.view.KeyEvent.KEYCODE_A)
+                },LinearLayout.LayoutParams(0,dp(39),if(key=="ESPAÇO") 3f else 1f).apply{
+                    setMargins(dp(2),dp(3),dp(2),dp(3))
+                })
+            }
+            panel.addView(line,LinearLayout.LayoutParams(-1,-2))
+        }
+        panel.addView(button("Fechar teste") { dialog.dismiss() },
+            LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)})
+        dialog.setContentView(panel)
+        dialog.window?.let { window ->
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window.setLayout(dp(330),WindowManager.LayoutParams.WRAP_CONTENT)
+            window.setGravity(Gravity.CENTER)
+        }
+        cat?.resetMouseTracking()
+        dialog.setOnDismissListener { cat?.resetMouseTracking() }
+        dialog.show()
+        dialog.window?.setLayout(dp(330),WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
     private fun playTone(tone:Int){
         if(!soundEnabled)return
         try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
+    }
+
+    private fun isShizukuInputMode() = mouseMode == "shizuku" || mouseMode == "gg"
+
+    private fun startShizukuInputMonitor() {
+        if (!isShizukuInputMode() || inputMonitorBound || inputMonitor != null) return
+        try {
+            if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
+            inputMonitorBound = true
+            Shizuku.bindUserService(inputMonitorArgs, inputMonitorConnection)
+            android.util.Log.i("BombiMouse", "Solicitada conexão com UserService")
+        } catch (e: Exception) {
+            inputMonitorBound = false
+            inputMonitor = null
+            android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
+            if (isShizukuInputMode()) inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+        }
+    }
+
+    private fun stopShizukuInputMonitor() {
+        inputMonitorHandler.removeCallbacksAndMessages(null)
+        try { inputMonitor?.stop() } catch (_: Exception) {}
+        try {
+            if (inputMonitorBound) Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true)
+        } catch (e: Exception) {
+            android.util.Log.w("BombiMouse", "Falha ao encerrar UserService", e)
+        }
+        inputMonitor = null
+        inputMonitorBound = false
     }
 
     private fun openShizuku(){
         try{
             if(Shizuku.pingBinder()){
                 if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED){
-                    sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+                    startShizukuInputMonitor()
                     Toast.makeText(this,"Shizuku autorizado",Toast.LENGTH_SHORT).show()
                 }else Shizuku.requestPermission(501)
                 return
@@ -262,53 +532,158 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
             setPadding(4, 3, 4, 3)
-            background = GradientDrawable().apply { setColor(0xF7FFF7F8.toInt()); cornerRadius = 22f; setStroke(1, 0xFFE8DDE1.toInt()) }
+            background = GlassUi.glass(context, -1f, strong = true)
+            elevation=dp(9).toFloat()
         }
-        bar.addView(button("🐾 Bombi") { toggleSettings() })
-        bar.addView(button("☰ Opções") { toggleSettings() })
-        bar.addView(button("−") { resize(-30) })
-        bar.addView(button("+") { resize(30) })
-        bar.addView(button("Compacto") { toggleCompact() })
-        bar.addView(button("×") { stopSelf() })
+        val moveHandle = button("↕ Mover", true) { }
+        bar.addView(moveHandle)
+        bar.addView(button("🐾 Bombi", true) { toggleSettings() })
+        bar.addView(button("☰ Opções", true) { toggleSettings() })
+        bar.addView(button("−", true) { resize(-30) })
+        bar.addView(button("+", true) { resize(30) })
+        bar.addView(button("Compacto", true) { toggleCompact() })
+        bar.addView(button("×", true) { stopSelf() })
         controls = bar
 
         val settingsPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(14))
-            background=GradientDrawable().apply{
-                setColor(0xF9FFFFFF.toInt())
-                cornerRadius=dp(20).toFloat()
-                setStroke(dp(1),Color.rgb(246,224,231))
-            }
             visibility = View.VISIBLE
         }
         settings = settingsPanel
         settingsPanel.addView(label("BOMBI  •  PAINEL DE CONTROLE", 12f).apply{
-            setTextColor(Color.rgb(194,86,114))
-            typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
-            letterSpacing=0.06f
+            setTextColor(GlassUi.accent)
+            typeface=GlassUi.font(800)
+            letterSpacing=0.10f
+            setPadding(dp(8),dp(8),dp(8),dp(4))
+        })
+
+        // Seletor visual compacto: os personagens aparecem como miniaturas
+        // no canto superior do painel, sem precisar procurar uma lista longa.
+        sectionHeader(settingsPanel,"PERSONAGENS • TOQUE PARA TROCAR")
+        val skinScroller=HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false
+            overScrollMode=View.OVER_SCROLL_NEVER
+        }
+        val skinRow=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(2),dp(3),dp(2),dp(5))
+        }
+        val prefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
+        val storedSkin=prefs.getString("cat_skin","classic") ?: "classic"
+        val selectedSkin=if(storedSkin=="dekim_cat") "bongoreact" else storedSkin
+        if(storedSkin!=selectedSkin) prefs.edit().putString("cat_skin",selectedSkin).apply()
+        selectedSkinForOptions=selectedSkin
+        val skinCards=mutableListOf<LinearLayout>()
+        val skinOptions=listOf(
+            Triple("Classic",R.drawable.bombi_character,"classic"),
+            Triple("Usagi",R.drawable.skin_usagi_idle,"usagi"),
+            Triple("React",R.drawable.skin_bongoreact_base,"bongoreact")
+        )
+        skinOptions.forEach { (name,imageRes,skinId) ->
+            val card=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL
+                gravity=Gravity.CENTER
+                setPadding(dp(6),dp(5),dp(6),dp(5))
+                tag=skinId
+                background=GlassUi.selectable(this@OverlayService,14f,skinId==selectedSkin)
+                setOnClickListener {
+                    selectedSkinForOptions=skinId
+                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply()
+                    cat?.setSkin(skinId)
+                    cat?.setSkinScale(prefs.getFloat("skin_scale_$skinId",1f))
+                    cat?.setSkinYOffset(prefs.getFloat("skin_y_$skinId",0f))
+                    skinCards.forEach { item ->
+                        val active=item.tag==skinId
+                        item.background=GlassUi.selectable(this@OverlayService,14f,active)
+                    }
+                }
+            }
+            val preview=ImageView(this).apply {
+                setImageResource(imageRes)
+                scaleType=ImageView.ScaleType.FIT_CENTER
+                contentDescription="Prévia da skin $name"
+            }
+            card.addView(preview,LinearLayout.LayoutParams(dp(62),dp(43)))
+            card.addView(TextView(this).apply {
+                text=name
+                textSize=10.5f
+                gravity=Gravity.CENTER
+                setTextColor(Color.rgb(70,56,78))
+                typeface=GlassUi.font(600)
+                setPadding(0,dp(3),0,0)
+            },LinearLayout.LayoutParams(-1,-2))
+            skinCards.add(card)
+            skinRow.addView(card,LinearLayout.LayoutParams(dp(78),dp(76)).apply {
+                rightMargin=dp(7)
+            })
+        }
+        skinScroller.addView(skinRow)
+        settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
+        sectionHeader(settingsPanel,"AJUSTES DO PERSONAGEM SELECIONADO")
+        addSlider(settingsPanel,"Tamanho da skin",55,((prefs.getFloat("skin_scale_$selectedSkin",1f)-0.75f)*100f).toInt().coerceIn(0,55)){ value ->
+            val scale=0.75f+value/100f
+            prefs.edit().putFloat("skin_scale_$selectedSkinForOptions",scale).apply()
+            cat?.setSkinScale(scale)
+        }
+        addSlider(settingsPanel,"Posição vertical da skin",84,(prefs.getFloat("skin_y_$selectedSkin",0f)+42f).toInt().coerceIn(0,84)){ value ->
+            val offset=value-42f
+            prefs.edit().putFloat("skin_y_$selectedSkinForOptions",offset).apply()
+            cat?.setSkinYOffset(offset)
+        }
+        settingsPanel.addView(button("⌨️  Testar teclado e mouse (interativo)") { showInputTestDialog() })
+        sectionHeader(settingsPanel,"SMOKE • CLASSIC")
+        var smokeOn=prefs.getBoolean("smoke_enabled",false)
+        settingsPanel.addView(button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
+            smokeOn=!smokeOn
+            prefs.edit().putBoolean("smoke_enabled",smokeOn).apply()
+            cat?.setSmokeEnabled(smokeOn)
+            Toast.makeText(this,if(smokeOn) "Efeito Smoke ativado" else "Efeito Smoke desativado",Toast.LENGTH_SHORT).show()
         })
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
+        val maxX=(resources.displayMetrics.widthPixels-dp(140)).coerceAtLeast(0)
+        val maxY=(resources.displayMetrics.heightPixels-dp(180)).coerceAtLeast(0)
+        addSlider(settingsPanel,"Posição horizontal da janela",maxX,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_x",55).coerceIn(0,maxX)){ value -> params.x=value; updateWindow() }
+        addSlider(settingsPanel,"Posição vertical da janela",maxY,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_y",160).coerceIn(0,maxY)){ value -> params.y=value; updateWindow() }
+        settingsPanel.addView(button("Centralizar janela") {
+            params.x=(resources.displayMetrics.widthPixels-dp(220))/2
+            params.y=(resources.displayMetrics.heightPixels-dp(180))/3
+            updateWindow()
+        })
         addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
         addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
         addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
         sectionHeader(settingsPanel,"MOUSE E TECLADO")
-        val modes=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        listOf("Seguro" to "safe","Completo" to "complete","Shizuku" to "shizuku").forEach{(name,id)->
-            modes.addView(button(name){
-                mouseMode=id
-                getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
-                when(id){
-                    "safe" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
-                    "complete" -> { sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName)); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
-                    "shizuku" -> openShizuku()
-                }
-            },LinearLayout.LayoutParams(0,-2,1f))
+        val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        listOf(
+            listOf("Seguro" to "safe","Completo" to "complete"),
+            listOf("Shizuku" to "shizuku","GG Mouse Pro" to "gg")
+        ).forEach { rowOptions ->
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            rowOptions.forEach{(name,id)->
+                row.addView(button(name){
+                    mouseMode=id
+                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
+                    sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
+                    when(id){
+                        "safe" -> { stopShizukuInputMonitor(); mouseSensitivity=100; cat?.setMouseSensitivity(1f); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
+                        "complete" -> { stopShizukuInputMonitor(); mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                        "shizuku" -> openShizuku()
+                        "gg" -> {
+                            Toast.makeText(this,"Compatibilidade GG ativada: leitura Shizuku sem filtrar o teclado",Toast.LENGTH_LONG).show()
+                            openShizuku()
+                        }
+                    }
+                },LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+            }
+            modes.addView(row,LinearLayout.LayoutParams(-1,-2))
         }
         settingsPanel.addView(modes)
-        settingsPanel.addView(label("Seguro usa os eventos disponibilizados pelo Android. Completo aumenta a sensibilidade. Shizuku pede autorização e tenta ler o mouse físico global sem bloquear; se o aparelho impedir getevent, o Bombi volta aos eventos de acessibilidade.",12f))
+        settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
+        settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
         settingsPanel.addView(button(if(ffMode) "Modo FF: ligado (WASD, E, Q, SHIFT)" else "Modo FF: desligado") {
@@ -326,6 +701,14 @@ class OverlayService : Service() {
 
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
+        settingsPanel.addView(button("RGB Pack • ativar/desativar") {
+            rgbEnabled=!rgbEnabled
+            cat?.setRgbEnabled(rgbEnabled)
+        })
+        settingsPanel.addView(button("Green Screen Pack #4") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","greenscreen_pack").apply()
+            cat?.setSkin("greenscreen_pack")
+        })
         settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
         settingsPanel.addView(label("Tamanho do gato"))
@@ -375,6 +758,22 @@ class OverlayService : Service() {
             backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(backgrounds)
+        sectionHeader(settingsPanel,"FUNDO PERSONALIZADO DO CLASSIC")
+        settingsPanel.addView(label("Escolha uma imagem para aparecer atrás do gato Classic, sem cobrir o teclado, o mouse ou a mesa.",12f))
+        settingsPanel.addView(button("Escolher imagem atrás do gato") {
+            try {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(MainActivity.EXTRA_PICK_TEXTURE_KIND, "background"))
+            } catch (e: Exception) {
+                Toast.makeText(this, "Não foi possível abrir a galeria: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        })
+        settingsPanel.addView(button("Remover imagem de fundo") {
+            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("texture_background").apply()
+            cat?.setTexture("background",null)
+            Toast.makeText(this,"Imagem de fundo removida",Toast.LENGTH_SHORT).show()
+        })
         sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
         settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques, cliques longos e eventos de foco/hover são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
@@ -386,6 +785,9 @@ class OverlayService : Service() {
         val alpha = SeekBar(this).apply {
             max = 100
             progress = opacity
+            progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accentDeep)
+            thumbTintList = android.content.res.ColorStateList.valueOf(GlassUi.accentDeep)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(70, 150, 104, 150))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
                     opacity = value.coerceAtLeast(20)
@@ -409,10 +811,14 @@ class OverlayService : Service() {
             ffMode=prefs.getBoolean("ff_mode",false)
             setFFMode(ffMode)
             setHatStyle(prefs.getInt("hat_style",0))
-            setGlassesStyle(prefs.getInt("glasses_style",0))
+            setGlassesStyle(0)
+            setSmokeEnabled(prefs.getBoolean("smoke_enabled",false))
             setBackgroundStyle(prefs.getInt("background_style",0))
-            setSkin(prefs.getString("cat_skin", "classic") ?: "classic")
-            listOf("keyboard","mouse","mousepad").forEach { kind ->
+            val currentSkin=prefs.getString("cat_skin", "classic") ?: "classic"
+            setSkin(currentSkin)
+            setSkinScale(prefs.getFloat("skin_scale_$currentSkin",1f))
+            setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
+            listOf("keyboard","mouse","mousepad","background").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
         }
@@ -421,7 +827,10 @@ class OverlayService : Service() {
             isFillViewport=false
             addView(settingsPanel)
             visibility=View.GONE
-            background=GradientDrawable().apply{setColor(0xF7FFFFFF.toInt());cornerRadius=22f}
+            background=GlassUi.glass(this@OverlayService, 26f, strong = true)
+            outlineProvider=android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline=true
+            elevation=dp(10).toFloat()
             layoutParams=LinearLayout.LayoutParams((340*resources.displayMetrics.density).toInt(),(380*resources.displayMetrics.density).toInt()).apply{topMargin=(6*resources.displayMetrics.density).toInt()}
         }
         settingsScroll=settingsScrollView
@@ -434,43 +843,53 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 160 }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val positionPrefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
+            x=positionPrefs.getInt("window_x",55); y=positionPrefs.getInt("window_y",160)
+        }
         catParams = WindowManager.LayoutParams(
             catSize, (catSize * .579f).toInt(), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 55; y = 210; this.alpha = 1f }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = params.x; y = params.y + dp(90); this.alpha = 1f }
         wm.addView(container, params)
         wm.addView(cat!!, catParams)
         syncCatWindow()
-        makeDraggable(bar)
+        makeDraggable(moveHandle)
     }
 
     private fun makeDraggable(view: View) {
         view.setOnTouchListener(object : View.OnTouchListener {
             var x0 = 0f; var y0 = 0f; var startX = 0; var startY = 0
-            var moved = false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
-                when (e.action) {
+                if(fixed) return false
+                when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        if(fixed) return false
-                        x0 = e.rawX; y0 = e.rawY; startX = params.x; startY = params.y; moved = false
-                        return false
+                        x0=e.rawX; y0=e.rawY; startX=params.x; startY=params.y
+                        v.isPressed=true
+                        return true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = (e.rawX - x0).toInt(); val dy = (e.rawY - y0).toInt()
-                        if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 12) moved = true
-                        if (moved) {
-                            params.x = startX + dx; params.y = startY + dy
-                            try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
-                            syncCatWindow()
-                            return true
-                        }
+                        val dx=(e.rawX-x0).toInt(); val dy=(e.rawY-y0).toInt()
+                        val maxX=(resources.displayMetrics.widthPixels-dp(100)).coerceAtLeast(0)
+                        val maxY=(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(0)
+                        params.x=(startX+dx).coerceIn(0,maxX)
+                        params.y=(startY+dy).coerceIn(0,maxY)
+                        try { root?.let { wm.updateViewLayout(it,params) } } catch (_: Exception) {}
+                        syncCatWindow()
+                        return true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.isPressed=false
+                        getSharedPreferences("bongo_custom",MODE_PRIVATE).edit()
+                            .putInt("window_x",params.x).putInt("window_y",params.y).apply()
+                        return true
                     }
                 }
-                return false
+                return true
             }
         })
     }
@@ -515,10 +934,13 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        KeyCaptureService.keyStateListener = null
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
+        try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
+        try { Shizuku.removeBinderDeadListener(shizukuBinderDeadListener) } catch (_: Exception) {}
+        stopShizukuInputMonitor()
         try { toneGenerator?.release() } catch (_: Exception) {}
-        sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName))
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null

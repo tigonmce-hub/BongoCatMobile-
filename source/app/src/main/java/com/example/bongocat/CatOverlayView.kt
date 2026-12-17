@@ -9,7 +9,6 @@ import android.animation.ValueAnimator
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.LinearInterpolator
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -35,8 +34,12 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseStyle=0
     private var hatStyle=0
     private var glassesStyle=0
+    private var smokeEnabled=false
     private var backgroundStyle=0
     private var rgbEnabled=false
+    private var activeSkin="classic"
+    private var skinScale=1f
+    private var skinYOffset=0f
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
     private var rgbAnimator:ValueAnimator?=null
@@ -69,15 +72,40 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseSensitivity(value:Float){mouseSensitivity=value.coerceIn(0.35f,2.5f)}
     fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.35f,1.35f)}
     fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
-    fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
+    fun setGlassesStyle(style:Int){glassesStyle=0;invalidate()}
+    fun setSmokeEnabled(enabled:Boolean){smokeEnabled=enabled;invalidate()}
+    fun resetMouseTracking(){lastMouseX=Float.NaN;lastMouseY=Float.NaN}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
     fun setSkin(skin:String){
-        // Nesta etapa o Bombi permanece apenas com a arte original.
-        white.color=Color.WHITE
-        pink.color=Color.rgb(244,137,157)
-        softPink.color=Color.rgb(255,218,226)
+        val requested=skin.lowercase()
+        // Migra instalações antigas: Dekim foi removido; React é a skin de teclado mantida.
+        activeSkin=if(requested=="dekim_cat") "bongoreact" else requested
+        rgbEnabled=activeSkin=="rgb_pack"
         invalidate()
+    }
+    fun setSkinScale(value:Float){skinScale=value.coerceIn(0.75f,1.30f);invalidate()}
+    fun setSkinYOffset(value:Float){skinYOffset=value.coerceIn(-42f,42f);invalidate()}
+
+    private fun drawSkinDecorations(c:Canvas) {
+        if(activeSkin=="rgb_pack") {
+            val brim=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(35,155,100)}
+            val capOutline=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(65,48,58);style=Paint.Style.STROKE;strokeWidth=3f}
+            c.drawOval(RectF(286f,91f,405f,119f),brim)
+            val panels=listOf(Color.rgb(255,190,35),Color.rgb(235,65,75),Color.rgb(65,105,220),Color.rgb(75,190,115))
+            val cap=Path().apply{moveTo(300f,91f);quadTo(308f,48f,352f,48f);quadTo(393f,49f,402f,92f);close()}
+            c.save();c.clipPath(cap)
+            val bounds=RectF(296f,45f,406f,96f);val w=bounds.width()/4f
+            panels.forEachIndexed{index,color->c.drawRect(bounds.left+index*w,bounds.top,bounds.left+(index+1)*w,bounds.bottom,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})}
+            c.restore()
+            c.drawPath(cap,capOutline);c.drawLine(352f,48f,352f,92f,capOutline)
+            c.drawCircle(352f,45f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,170,35)})
+            c.drawOval(RectF(345f,31f,359f,37f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(85,85,190)})
+        } else if(activeSkin=="greenscreen_pack") {
+            val frame=RectF(430f,28f,590f,132f)
+            c.drawRoundRect(frame,5f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(48,43,49)})
+            c.drawRect(RectF(438f,36f,582f,124f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(0,255,0)})
+        }
     }
     fun setTexture(kind:String,uri:Uri?){
         textures.remove(kind)?.recycle()
@@ -95,6 +123,23 @@ class CatOverlayView(context: Context) : View(context) {
         c.save();c.clipPath(shape);val bounds=RectF();shape.computeBounds(bounds,true)
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
+    private fun drawClassicBackgroundTexture(c:Canvas) {
+        val bmp = textures["background"] ?: return
+        // A imagem ocupa somente a área atrás da cabeça; a mesa, o mouse e o teclado
+        // continuam sendo desenhados por cima pela cena original.
+        val target = RectF(0f, 0f, 612f, 232f)
+        val scale = maxOf(target.width() / bmp.width, target.height() / bmp.height)
+        val w = bmp.width * scale
+        val h = bmp.height * scale
+        val dst = RectF(
+            target.centerX() - w / 2f, target.centerY() - h / 2f,
+            target.centerX() + w / 2f, target.centerY() + h / 2f
+        )
+        c.save()
+        c.clipRect(target)
+        c.drawBitmap(bmp, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        c.restore()
+    }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
     override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
     override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
@@ -106,40 +151,51 @@ class CatOverlayView(context: Context) : View(context) {
     fun setFFMode(enabled:Boolean){ffMode=enabled;heldKeys.clear();pressedKey=-1;keyProgress=0f;postInvalidateOnAnimation()}
     fun keyDown(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
-        heldKeys.add(keyCode); pressedKey=keyCode
+        if (!heldKeys.add(keyCode)) return
+        pressedKey=keyCode
         val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
-        keyProgress=1f; invalidate()
+        // A pata muda no mesmo frame do evento físico, sem animação atrasada de entrada.
+        keyAnimator?.cancel()
+        keyProgress=1f
+        postInvalidateOnAnimation()
     }
     fun keyUp(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
-        heldKeys.remove(keyCode)
-        if(heldKeys.isEmpty()) { pressedKey=-1; rightReachX=394.5f; rightReachY=234f; keyProgress=0f }
-        else { pressedKey=heldKeys.last(); val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f; keyProgress=1f }
-        invalidate()
+        if (!heldKeys.remove(keyCode)) return
+        if(heldKeys.isEmpty()) {
+            pressedKey=-1; rightReachX=394.5f; rightReachY=234f
+            keyProgress=0f
+        } else {
+            pressedKey=heldKeys.last()
+            val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f
+            keyProgress=1f
+        }
+        keyAnimator?.cancel()
+        postInvalidateOnAnimation()
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
     fun mouseDown() {
         mouseButtonHeld=true
-        mouseProgress=1f
-        invalidate()
+        mouseAnimator?.cancel()
+        mouseAnimator=ValueAnimator.ofFloat(mouseProgress,1f).apply {
+            duration=70L; interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { mouseProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
     fun mouseUp() {
         mouseButtonHeld=false
-        mouseProgress=0f
-        invalidate()
+        mouseAnimator?.cancel()
+        mouseAnimator=ValueAnimator.ofFloat(mouseProgress,0f).apply {
+            duration=90L; interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { mouseProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
     }
     fun mouseClick() {
-        // Clique de acessibilidade é apenas um pulso. Se o botão físico estiver
-        // pressionado, nunca deixa o pulso sintético soltar a pata antes do ACTION_UP.
         if(mouseButtonHeld) return
-        mouseProgress=1f
-        invalidate()
-        postDelayed({
-            if(!mouseButtonHeld) {
-                mouseProgress=0f
-                invalidate()
-            }
-        },105L)
+        mouseDown()
+        postDelayed({ if(!mouseButtonHeld) mouseUp() },105L)
     }
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
@@ -147,13 +203,15 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        // Resposta imediata ao movimento: sem espera/polling artificial.
-        // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
-        // Preserve the full travel range used by the original sprite-based scene.
-        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
+        val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
+        val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
+        val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        // Atualização direta por pacote de movimento: evita cancelar/reiniciar
+        // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
+        mouseOffsetX=targetX
+        mouseOffsetY=targetY
+        mouseTurn=targetTurn
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -164,8 +222,8 @@ class CatOverlayView(context: Context) : View(context) {
             listOf(KeyCap("ESC",KeyEvent.KEYCODE_ESCAPE),KeyCap("1",KeyEvent.KEYCODE_1),KeyCap("2",KeyEvent.KEYCODE_2),KeyCap("3",KeyEvent.KEYCODE_3),KeyCap("4",KeyEvent.KEYCODE_4),KeyCap("5",KeyEvent.KEYCODE_5),KeyCap("6",KeyEvent.KEYCODE_6),KeyCap("7",KeyEvent.KEYCODE_7),KeyCap("8",KeyEvent.KEYCODE_8),KeyCap("9",KeyEvent.KEYCODE_9),KeyCap("0",KeyEvent.KEYCODE_0),KeyCap("-",KeyEvent.KEYCODE_MINUS),KeyCap("=",KeyEvent.KEYCODE_EQUALS),KeyCap("⌫",KeyEvent.KEYCODE_DEL)),
             listOf(KeyCap("TAB",KeyEvent.KEYCODE_TAB,1.35f),KeyCap("Q",KeyEvent.KEYCODE_Q),KeyCap("W",KeyEvent.KEYCODE_W),KeyCap("E",KeyEvent.KEYCODE_E),KeyCap("R",KeyEvent.KEYCODE_R),KeyCap("T",KeyEvent.KEYCODE_T),KeyCap("Y",KeyEvent.KEYCODE_Y),KeyCap("U",KeyEvent.KEYCODE_U),KeyCap("I",KeyEvent.KEYCODE_I),KeyCap("O",KeyEvent.KEYCODE_O),KeyCap("P",KeyEvent.KEYCODE_P),KeyCap("[",KeyEvent.KEYCODE_LEFT_BRACKET),KeyCap("]",KeyEvent.KEYCODE_RIGHT_BRACKET),KeyCap("\\",KeyEvent.KEYCODE_BACKSLASH,0.65f)),
             listOf(KeyCap("CAPS",KeyEvent.KEYCODE_CAPS_LOCK,1.55f),KeyCap("A",KeyEvent.KEYCODE_A),KeyCap("S",KeyEvent.KEYCODE_S),KeyCap("D",KeyEvent.KEYCODE_D),KeyCap("F",KeyEvent.KEYCODE_F),KeyCap("G",KeyEvent.KEYCODE_G),KeyCap("H",KeyEvent.KEYCODE_H),KeyCap("J",KeyEvent.KEYCODE_J),KeyCap("K",KeyEvent.KEYCODE_K),KeyCap("L",KeyEvent.KEYCODE_L),KeyCap(";",KeyEvent.KEYCODE_SEMICOLON),KeyCap("'",KeyEvent.KEYCODE_APOSTROPHE),KeyCap("ENTER",KeyEvent.KEYCODE_ENTER,1.45f)),
-            listOf(KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_LEFT,1.8f),KeyCap("Z",KeyEvent.KEYCODE_Z),KeyCap("X",KeyEvent.KEYCODE_X),KeyCap("C",KeyEvent.KEYCODE_C),KeyCap("V",KeyEvent.KEYCODE_V),KeyCap("B",KeyEvent.KEYCODE_B),KeyCap("N",KeyEvent.KEYCODE_N),KeyCap("M",KeyEvent.KEYCODE_M),KeyCap(",",KeyEvent.KEYCODE_COMMA),KeyCap(".",KeyEvent.KEYCODE_PERIOD),KeyCap("/",KeyEvent.KEYCODE_SLASH),KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_RIGHT,1.8f)),
-            listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("FN",KeyEvent.KEYCODE_FUNCTION,1.1f),KeyCap("☰",KeyEvent.KEYCODE_MENU,1.05f),KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_RIGHT,1.05f))
+            listOf(KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_LEFT,1.8f),KeyCap("Z",KeyEvent.KEYCODE_Z),KeyCap("X",KeyEvent.KEYCODE_X),KeyCap("C",KeyEvent.KEYCODE_C),KeyCap("V",KeyEvent.KEYCODE_V),KeyCap("B",KeyEvent.KEYCODE_B),KeyCap("N",KeyEvent.KEYCODE_N),KeyCap("M",KeyEvent.KEYCODE_M),KeyCap(",",KeyEvent.KEYCODE_COMMA),KeyCap(".",KeyEvent.KEYCODE_PERIOD),KeyCap("/",KeyEvent.KEYCODE_SLASH),KeyCap("↑",KeyEvent.KEYCODE_DPAD_UP,1.1f)),
+            listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("←",KeyEvent.KEYCODE_DPAD_LEFT,0.9f),KeyCap("↓",KeyEvent.KEYCODE_DPAD_DOWN,0.9f),KeyCap("→",KeyEvent.KEYCODE_DPAD_RIGHT,0.9f))
         )
         rows.forEachIndexed { rowIndex, row ->
             val total = row.sumOf { it.units.toDouble() }.toFloat()
@@ -180,14 +238,8 @@ class CatOverlayView(context: Context) : View(context) {
                 cursor += w
             }
         }
-        // Navigation/numpad keys absent from this compact 61-key drawing.
-        val fallback = when(code) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> keyboardPoint(0.82f,0.12f)
-            KeyEvent.KEYCODE_DPAD_DOWN -> keyboardPoint(0.88f,0.12f)
-            KeyEvent.KEYCODE_DPAD_UP -> keyboardPoint(0.88f,0.22f)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> keyboardPoint(0.94f,0.12f)
-            else -> keyboardPoint(0.52f,0.52f)
-        }
+        // Todas as setas fazem parte do layout visível (↑ acima de ← ↓ →).
+        val fallback = keyboardPoint(0.52f,0.52f)
         return fallback.x to fallback.y
     }
     private fun path(c:Canvas,p:Paint,build:Path.()->Unit){c.drawPath(Path().apply(build),p)}
@@ -253,8 +305,8 @@ class CatOverlayView(context: Context) : View(context) {
             listOf(KeyCap("ESC",KeyEvent.KEYCODE_ESCAPE),KeyCap("1",KeyEvent.KEYCODE_1),KeyCap("2",KeyEvent.KEYCODE_2),KeyCap("3",KeyEvent.KEYCODE_3),KeyCap("4",KeyEvent.KEYCODE_4),KeyCap("5",KeyEvent.KEYCODE_5),KeyCap("6",KeyEvent.KEYCODE_6),KeyCap("7",KeyEvent.KEYCODE_7),KeyCap("8",KeyEvent.KEYCODE_8),KeyCap("9",KeyEvent.KEYCODE_9),KeyCap("0",KeyEvent.KEYCODE_0),KeyCap("-",KeyEvent.KEYCODE_MINUS),KeyCap("=",KeyEvent.KEYCODE_EQUALS),KeyCap("⌫",KeyEvent.KEYCODE_DEL)),
             listOf(KeyCap("TAB",KeyEvent.KEYCODE_TAB,1.35f),KeyCap("Q",KeyEvent.KEYCODE_Q),KeyCap("W",KeyEvent.KEYCODE_W),KeyCap("E",KeyEvent.KEYCODE_E),KeyCap("R",KeyEvent.KEYCODE_R),KeyCap("T",KeyEvent.KEYCODE_T),KeyCap("Y",KeyEvent.KEYCODE_Y),KeyCap("U",KeyEvent.KEYCODE_U),KeyCap("I",KeyEvent.KEYCODE_I),KeyCap("O",KeyEvent.KEYCODE_O),KeyCap("P",KeyEvent.KEYCODE_P),KeyCap("[",KeyEvent.KEYCODE_LEFT_BRACKET),KeyCap("]",KeyEvent.KEYCODE_RIGHT_BRACKET),KeyCap("\\",KeyEvent.KEYCODE_BACKSLASH,0.65f)),
             listOf(KeyCap("CAPS",KeyEvent.KEYCODE_CAPS_LOCK,1.55f),KeyCap("A",KeyEvent.KEYCODE_A),KeyCap("S",KeyEvent.KEYCODE_S),KeyCap("D",KeyEvent.KEYCODE_D),KeyCap("F",KeyEvent.KEYCODE_F),KeyCap("G",KeyEvent.KEYCODE_G),KeyCap("H",KeyEvent.KEYCODE_H),KeyCap("J",KeyEvent.KEYCODE_J),KeyCap("K",KeyEvent.KEYCODE_K),KeyCap("L",KeyEvent.KEYCODE_L),KeyCap(";",KeyEvent.KEYCODE_SEMICOLON),KeyCap("'",KeyEvent.KEYCODE_APOSTROPHE),KeyCap("ENTER",KeyEvent.KEYCODE_ENTER,1.45f)),
-            listOf(KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_LEFT,1.8f),KeyCap("Z",KeyEvent.KEYCODE_Z),KeyCap("X",KeyEvent.KEYCODE_X),KeyCap("C",KeyEvent.KEYCODE_C),KeyCap("V",KeyEvent.KEYCODE_V),KeyCap("B",KeyEvent.KEYCODE_B),KeyCap("N",KeyEvent.KEYCODE_N),KeyCap("M",KeyEvent.KEYCODE_M),KeyCap(",",KeyEvent.KEYCODE_COMMA),KeyCap(".",KeyEvent.KEYCODE_PERIOD),KeyCap("/",KeyEvent.KEYCODE_SLASH),KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_RIGHT,1.8f)),
-            listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("FN",KeyEvent.KEYCODE_FUNCTION,1.1f),KeyCap("☰",KeyEvent.KEYCODE_MENU,1.05f),KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_RIGHT,1.05f))
+            listOf(KeyCap("SHIFT",KeyEvent.KEYCODE_SHIFT_LEFT,1.8f),KeyCap("Z",KeyEvent.KEYCODE_Z),KeyCap("X",KeyEvent.KEYCODE_X),KeyCap("C",KeyEvent.KEYCODE_C),KeyCap("V",KeyEvent.KEYCODE_V),KeyCap("B",KeyEvent.KEYCODE_B),KeyCap("N",KeyEvent.KEYCODE_N),KeyCap("M",KeyEvent.KEYCODE_M),KeyCap(",",KeyEvent.KEYCODE_COMMA),KeyCap(".",KeyEvent.KEYCODE_PERIOD),KeyCap("/",KeyEvent.KEYCODE_SLASH),KeyCap("↑",KeyEvent.KEYCODE_DPAD_UP,1.1f)),
+            listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("←",KeyEvent.KEYCODE_DPAD_LEFT,0.9f),KeyCap("↓",KeyEvent.KEYCODE_DPAD_DOWN,0.9f),KeyCap("→",KeyEvent.KEYCODE_DPAD_RIGHT,0.9f))
         )
         // Faixa de luz interna, visível entre as teclas e na borda frontal.
         if(rgbEnabled){
@@ -276,16 +328,120 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
+    private val smokeSprite:Bitmap by lazy(LazyThreadSafetyMode.NONE) {
+        // Alguns aparelhos/ROMs podem falhar ao decodificar um drawable; nunca deixe isso derrubar o overlay.
+        runCatching { BitmapFactory.decodeResource(resources,R.drawable.skin_smoke_puff) }
+            .getOrNull()
+            ?.takeUnless { it.isRecycled }
+            ?: createSmokeFallback()
+    }
+    private fun createSmokeFallback():Bitmap {
+        val bitmap=Bitmap.createBitmap(72,86,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(bitmap)
+        val haze=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE
+            alpha=105
+            maskFilter=android.graphics.BlurMaskFilter(9f,android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(25f,57f,16f,haze)
+        canvas.drawCircle(39f,43f,18f,haze)
+        canvas.drawCircle(28f,27f,13f,haze)
+        canvas.drawCircle(48f,19f,10f,haze)
+        return bitmap
+    }
+    // Skin 2D adicional licenciada sob MIT (QueenDekim).
+
+    // Remove somente o fundo chapado conectado às bordas dos sprites importados.
+    // Isso preserva o contorno interno e evita o retângulo cinza/preto atrás do personagem.
+    private fun decodeCharacterSprite(resId:Int, clearEdgeBackground:Boolean=true):Bitmap {
+        val decoded=BitmapFactory.decodeResource(resources,resId)
+            ?: return Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888)
+        if(!clearEdgeBackground || decoded.width<2 || decoded.height<2) return decoded
+        val source=decoded.copy(Bitmap.Config.ARGB_8888,true)
+        if(source===decoded) return source
+        val w=source.width; val h=source.height
+        val edge=source.getPixel(0,0)
+        if(Color.alpha(edge)<250) { decoded.recycle(); return source }
+        val er=Color.red(edge); val eg=Color.green(edge); val eb=Color.blue(edge)
+        val pixels=IntArray(w*h); source.getPixels(pixels,0,w,0,0,w,h)
+        val seen=BooleanArray(w*h)
+        val queue=IntArray(w*h)
+        var head=0; var tail=0
+        fun add(index:Int) {
+            if(index !in pixels.indices || seen[index]) return
+            val color=pixels[index]
+            if(Color.alpha(color)<16) { seen[index]=true; return }
+            val dr=Color.red(color)-er; val dg=Color.green(color)-eg; val db=Color.blue(color)-eb
+            if(dr*dr+dg*dg+db*db<=56*56) {
+                seen[index]=true
+                queue[tail++]=index
+            }
+        }
+        for(x in 0 until w) { add(x); add((h-1)*w+x) }
+        for(y in 0 until h) { add(y*w); add(y*w+w-1) }
+        while(head<tail) {
+            val i=queue[head++]
+            pixels[i]=Color.TRANSPARENT
+            val x=i%w; val y=i/w
+            if(x>0) add(i-1)
+            if(x<w-1) add(i+1)
+            if(y>0) add(i-w)
+            if(y<h-1) add(i+w)
+        }
+        source.setPixels(pixels,0,w,0,0,w,h)
+        decoded.recycle()
+        return source
+    }
+
+    // Skin BongoCat React: base e quatro estados independentes das patas.
+    private val bongoReactBase:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_base,true) }
+    private val bongoReactLeftUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_up,true) }
+    private val bongoReactLeftDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_down,true) }
+    private val bongoReactRightUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_up,true) }
+    private val bongoReactRightDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_down,true) }
+    // Três personagens 2D completos, cada um com poses idle/left/right.
+    private val usagiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_idle) }
+    private val usagiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_left) }
+    private val usagiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_right) }
+    private fun isFullSceneSkin() = activeSkin=="usagi"
+
+    private fun drawClassicCatMask(canvas:Canvas) {
+        val mask=Path().apply {
+            moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
+            lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
+            lineTo(558f,245f); lineTo(70f,245f); close()
+        }
+        canvas.drawPath(mask,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.FILL})
+        canvas.drawLine(0f,185f,612f,294f,Paint(Paint.ANTI_ALIAS_FLAG).apply{
+            color=Color.BLACK;strokeWidth=5.5f;strokeCap=Paint.Cap.ROUND
+        })
+    }
+
+    private fun drawContainedBitmap(canvas:Canvas, bitmap:Bitmap, bounds:RectF) {
+        drawContainedBitmapAlpha(canvas,bitmap,bounds,255)
+    }
+    private fun drawContainedBitmapAlpha(canvas:Canvas, bitmap:Bitmap, bounds:RectF, alpha:Int) {
+        if(alpha<=0) return
+        val scale=min(bounds.width()/bitmap.width.toFloat(),bounds.height()/bitmap.height.toFloat())
+        val w=bitmap.width*scale; val h=bitmap.height*scale
+        val dst=RectF(bounds.centerX()-w/2f,bounds.centerY()-h/2f,bounds.centerX()+w/2f,bounds.centerY()+h/2f)
+        val paint=Paint(spritePaint).apply{this.alpha=alpha.coerceIn(0,255)}
+        canvas.drawBitmap(bitmap,null,dst,paint)
+    }
+
+    private fun drawSmokeEffect(canvas:Canvas) {
+        if(!smokeEnabled || activeSkin!="classic") return
+        val smokePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=175}
+        runCatching { canvas.drawBitmap(smokeSprite,null,RectF(300f,66f,390f,174f),smokePaint) }
+    }
+
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
-    // Sprite transparente exclusivo do braço esquerdo que segura o mouse.
-    private val pawMouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_left) }
     private val pawKeyboardDownSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_right) }
     private val mouseSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_mouse) }
     private val spritePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    // Replica o braço dinâmico do Bongo Cat original: curva de Bézier entre
-    // o ombro fixo e a posição atual do mouse. O mouse e a mão usam a mesma geometria.
+    // Braço clássico largo do Bongo Cat: usa o sprite da patinha, não uma haste vetorial.
     private fun bezierPoint(t:Double, points:List<PointF>):PointF {
         val n=points.size-1
         fun choose(n:Int,k:Int):Double {
@@ -308,7 +464,10 @@ class CatOverlayView(context: Context) : View(context) {
         val dist=kotlin.math.hypot((shoulder.x-x).toDouble(),(shoulder.y-y).toDouble()).toFloat()
         val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
 
-        val outline=ArrayList<PointF>(19)
+        // A curva começa no ombro verdadeiro. O segmento de fechamento fica
+        // apenas no preenchimento branco: não é contornado, para não criar
+        // uma listra preta atravessando o braço.
+        val outline=ArrayList<PointF>(20)
         outline.add(shoulder)
         val firstCurve=listOf(shoulder,centreLeft,PointF(x,y))
         for(i in 1..5) outline.add(bezierPoint(i/6.0,firstCurve))
@@ -325,12 +484,12 @@ class CatOverlayView(context: Context) : View(context) {
         val centreRight=PointF(c1-0.6f*rightDist/2f,c2+0.8f*rightDist/2f)
 
         val push=20f
-        var s=x-centreLeft.x; var t=y-centreLeft.y
-        len=kotlin.math.hypot(s,t).coerceAtLeast(0.001f); s=s/len*push; t=t/len*push
-        var s2=a-centreRight.x; var t2=b-centreRight.y
-        len=kotlin.math.hypot(s2,t2).coerceAtLeast(0.001f); s2=s2/len*push; t2=t2/len*push
+        var dx1=x-centreLeft.x; var dy1=y-centreLeft.y
+        len=kotlin.math.hypot(dx1,dy1).coerceAtLeast(0.001f); dx1=dx1/len*push; dy1=dy1/len*push
+        var dx2=a-centreRight.x; var dy2=b-centreRight.y
+        len=kotlin.math.hypot(dx2,dy2).coerceAtLeast(0.001f); dx2=dx2/len*push; dy2=dy2/len*push
 
-        val secondCurve=listOf(PointF(x,y),PointF(x+s,y+t),PointF(a+s2,b+t2),PointF(a,b))
+        val secondCurve=listOf(PointF(x,y),PointF(x+dx1,y+dy1),PointF(a+dx2,b+dy2),PointF(a,b))
         for(i in 1..5) outline.add(bezierPoint(i/6.0,secondCurve))
         outline.add(PointF(a,b))
 
@@ -338,13 +497,29 @@ class CatOverlayView(context: Context) : View(context) {
         for(i in 5 downTo 1) outline.add(bezierPoint(i/6.0,thirdCurve))
         outline.add(PointF(c1,c2))
 
-        val dx=-38f; val dy=-50f
+        // Geometria da versão 2.9.3: braço largo e arredondado.
         val armPoints=(0..25).map { i ->
             val p=bezierPoint(i/25.0,outline)
-            PointF(p.x+dx,p.y+dy)
+            PointF(p.x-38f,p.y-50f)
         }
+        val armFill=Path().apply {
+            moveTo(armPoints.first().x,armPoints.first().y)
+            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
+            close()
+        }
+        val armContour=Path().apply {
+            moveTo(armPoints.first().x,armPoints.first().y)
+            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
+            // Intencionalmente aberto no encaixe com o corpo: sem traço interno.
+        }
+        canvas.drawPath(armFill,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.WHITE; style=Paint.Style.FILL
+        })
+        canvas.drawPath(armContour,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
+            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
+        })
 
-        // O sprite do mouse é posicionado pelo mesmo cálculo do braço original.
         val mouseLeft=(a+x)/2f-105f
         val mouseTop=(b+y)/2f-61f
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
@@ -353,21 +528,38 @@ class CatOverlayView(context: Context) : View(context) {
             if(mouseColor!=Color.WHITE) colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         canvas.save()
+        canvas.rotate(mouseTurn,mouseLeft+50.5f,mouseTop+29f)
         canvas.drawBitmap(mouseSprite,null,RectF(mouseLeft,mouseTop,mouseLeft+101f*mouseScale,mouseTop+58f*mouseScale),mousePaint)
-
-        val armPath=Path().apply {
-            moveTo(armPoints.first().x,armPoints.first().y)
-            armPoints.drop(1).forEach { lineTo(it.x,it.y) }
-            close()
-        }
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.WHITE; style=Paint.Style.FILL
-        })
-        canvas.drawPath(armPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.BLACK; style=Paint.Style.STROKE; strokeWidth=5.5f
-            strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-        })
         canvas.restore()
+
+        // Não desenhar um segundo recorte de pata aqui: o braço clássico já
+        // termina sobre o mouse. O sprite adicional criava a pata branca solta.
+    }
+
+
+    // Recorta o teclado real da cena Classic (não a mesa nem o mousepad),
+    // preservando a perspectiva e a transparência fora do contorno.
+    private val classicKeyboardPng:Bitmap by lazy {
+        val left=230; val top=210; val w=382; val h=144
+        Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also { out ->
+            val cc=Canvas(out)
+            val mask=Path().apply {
+                moveTo(15f,11f); lineTo(369f,75f); lineTo(329f,140f); lineTo(15f,76f); close()
+            }
+            cc.save()
+            cc.clipPath(mask)
+            cc.drawBitmap(sceneSprite,-left.toFloat(),-top.toFloat(),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            cc.restore()
+        }
+    }
+    private fun drawCenteredClassicKeyboard(canvas:Canvas) {
+        canvas.drawBitmap(classicKeyboardPng,null,RectF(158f,222f,548f,351f),spritePaint)
+    }
+
+    private fun skinBounds(left:Float,top:Float,right:Float,bottom:Float):RectF {
+        val cx=(left+right)/2f; val cy=(top+bottom)/2f
+        val w=(right-left)*skinScale; val h=(bottom-top)*skinScale
+        return RectF(cx-w/2f,cy-h/2f+skinYOffset,cx+w/2f,cy+h/2f+skinYOffset)
     }
 
     override fun onDraw(canvas:Canvas) {
@@ -387,39 +579,93 @@ class CatOverlayView(context: Context) : View(context) {
             4 -> canvas.drawColor(Color.rgb(31,27,43))
             else -> Unit
         }
-        // Cena original do ZIP: gato, mesa, teclado e mousepad sem redesenho vetorial.
+        // Personagens 2D completos: usam os próprios arquivos de animação e a cena/mesa incluída.
+        if(isFullSceneSkin()) {
+            val leftKeys=setOf(
+                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
+                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
+                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
+                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
+                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
+            )
+            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftKeys
+            val frame=if(heldKeys.isEmpty()) usagiIdle else if(leftDown) usagiLeft else usagiRight
+            val scale=min(612f/frame.width.toFloat(),354f/frame.height.toFloat())*skinScale
+            val w=frame.width*scale; val h=frame.height*scale
+            val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
+            canvas.drawBitmap(frame,null,dst,spritePaint)
+            // O próprio sprite do Usagi já inclui o teclado. Não adicionar periféricos.
+            canvas.restore()
+            return
+        }
+        if(activeSkin=="bongoreact") {
+            canvas.drawColor(if(backgroundStyle==1) Color.rgb(255,226,234) else Color.WHITE)
+            val leftSideKeys=setOf(
+                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
+                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
+                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
+                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
+                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
+            )
+            // React usa o teclado PNG recortado da cena Classic; não gera um teclado vetorial novo.
+            val catBounds=RectF(64f,12f,548f,246f)
+            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
+            val rightDown=heldKeys.isNotEmpty() && !leftDown
+            val progress=keyProgress.coerceIn(0f,1f)
+            drawContainedBitmap(canvas,bongoReactBase,catBounds)
+            drawCenteredClassicKeyboard(canvas)
+            // UP e DOWN de cada lado são estados exclusivos, com crossfade curto (72–86 ms).
+            drawContainedBitmapAlpha(canvas,bongoReactLeftUp,catBounds,if(leftDown)(255*(1f-progress)).toInt() else 255)
+            drawContainedBitmapAlpha(canvas,bongoReactLeftDown,catBounds,if(leftDown)(255*progress).toInt() else 0)
+            drawContainedBitmapAlpha(canvas,bongoReactRightUp,catBounds,if(rightDown)(255*(1f-progress)).toInt() else 255)
+            drawContainedBitmapAlpha(canvas,bongoReactRightDown,catBounds,if(rightDown)(255*progress).toInt() else 0)
+            canvas.restore()
+            return
+        }
+        // A imagem de fundo é exclusiva do Classic e fica atrás da cabeça.
+        if(activeSkin=="classic") drawClassicBackgroundTexture(canvas)
+        // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
-        // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
-        val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
-        canvas.save()
-        canvas.clipPath(padPath)
-        if(padColor!=Color.WHITE) canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=padColor;alpha=70})
-        canvas.restore()
-        val keyboardPath=Path().apply{moveTo(246f,221f);lineTo(599f,285f);lineTo(559f,350f);lineTo(245f,286f);close()}
-        canvas.save()
-        canvas.clipPath(keyboardPath)
-        if(keyboardColor!=Color.WHITE) canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=70})
-        if(rgbEnabled){
-            val rgb=Paint(Paint.ANTI_ALIAS_FLAG).apply{
-                shader=LinearGradient(245f,230f,590f,315f,intArrayOf(Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA),null,Shader.TileMode.CLAMP)
-                alpha=105
+        if(activeSkin=="classic") {
+            // UP original fica visível em repouso. O PNG DOWN só entra ao pressionar
+            // uma tecla; ambos são sprites transparentes de tela inteira do pacote original.
+            val fullScene=RectF(0f,0f,612f,354f)
+            // UP e DOWN são mutuamente exclusivos visualmente: ao apertar, UP some
+            // enquanto DOWN entra; ao soltar, DOWN sai e UP retorna suavemente.
+            val progress=keyProgress.coerceIn(0f,1f)
+            val upPaint=Paint(spritePaint).apply{alpha=(255*(1f-progress)).toInt()}
+            val downPaint=Paint(spritePaint).apply{alpha=(255*progress).toInt()}
+            if(upPaint.alpha>0) canvas.drawBitmap(pawUpSprite,null,fullScene,upPaint)
+            if(downPaint.alpha>0) canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,downPaint)
+            // O braço e o mouse originais permanecem na camada superior.
+            drawMouseAndArm(canvas)
+        }
+        drawSmokeEffect(canvas)
+        drawSkinDecorations(canvas)
+        // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
+        if(activeSkin!="dekim_cat" && activeSkin!="bongoreact") {
+            // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
+            val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
+            canvas.save()
+            canvas.clipPath(padPath)
+            if(padColor!=Color.WHITE) canvas.drawRect(0f,180f,280f,340f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=padColor;alpha=70})
+            canvas.restore()
+            val keyboardPath=Path().apply{moveTo(246f,221f);lineTo(599f,285f);lineTo(559f,350f);lineTo(245f,286f);close()}
+            canvas.save()
+            canvas.clipPath(keyboardPath)
+            if(keyboardColor!=Color.WHITE) canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=70})
+            if(rgbEnabled){
+                val rgb=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+                    shader=LinearGradient(245f,230f,590f,315f,intArrayOf(Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA),null,Shader.TileMode.CLAMP)
+                    alpha=105
+                }
+                canvas.drawRect(230f,210f,610f,355f,rgb)
             }
-            canvas.drawRect(230f,210f,610f,355f,rgb)
+            canvas.restore()
+    
         }
-        canvas.restore()
-        // Teclado: seleciona uma única pose, sem sobrepor UP e DOWN.
-        val fullScene=RectF(0f,0f,612f,354f)
-        if(heldKeys.isEmpty()) {
-            canvas.drawBitmap(pawUpSprite,null,fullScene,spritePaint)
-        }
-
-        // Braço dinâmico ligado ao mouse, usando a curva do Bongo Cat original.
-        drawMouseAndArm(canvas)
-
         // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.
-        if(heldKeys.isNotEmpty()) {
-            canvas.drawBitmap(pawKeyboardDownSprite,null,fullScene,spritePaint)
-        }
+
         canvas.restore()
     }
 
