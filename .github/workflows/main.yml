@@ -1,4 +1,4 @@
-name: Gerar APK Bongo Cat
+name: Gerar APK Bombi Cat 3.1.6
 
 on:
   workflow_dispatch:
@@ -23,21 +23,68 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar projeto (zip Bombi UI Glass tem prioridade)
+      - name: Selecionar projeto 3.1.6 e corrigir renderização Rogu
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$ZIP" ]; then
+          if [ -f "Bombi-3.1.6-Rogu-Corrigido-Fonte.zip" ]; then
+            ZIP="Bombi-3.1.6-Rogu-Corrigido-Fonte.zip"
+          else
+            ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -n "${ZIP:-}" ]; then
             echo "Usando o projeto dentro de $ZIP"
             rm -rf "$RUNNER_TEMP/proj"
             mkdir -p "$RUNNER_TEMP/proj"
             unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
-            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
           else
             PROJECT_DIR="$GITHUB_WORKSPACE/source"
           fi
           test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          matches = list(root.glob("app/src/main/java/**/CatOverlayView.kt"))
+          if len(matches) != 1:
+              raise SystemExit(f"Esperava 1 CatOverlayView.kt, encontrei {len(matches)}")
+          p = matches[0]
+          s = p.read_text(encoding="utf-8")
+          # Os sprites do Rogu já são cenas completas. Retira a mesa/pad falsos
+          # desenhados por baixo, que deslocavam a composição.
+          s, n = re.subn(
+              r"(?ms)^\\s*// Mesa branca contínua.*?(?=^\\s*val mouseFrame\\s*=\\s*when)",
+              "",
+              s, count=1
+          )
+          if n != 1:
+              raise SystemExit("PATCH_FAIL: bloco de mesa/mousepad artificial não encontrado")
+          # Usa o frame completo do teclado como cena, em vez de sobrepor outro
+          # bitmap completo ao frame do mouse (causa do retângulo/arte duplicada).
+          pat = re.compile(
+              r"(?s)if\\s*\\(heldKeys\\.isNotEmpty\\(\\)\\)\\s*\\{\\s*"
+              r"val overlay\\s*=\\s*when\\s*\\(roguKeyboardFrame\\)\\s*\\{"
+              r"(?P<cases>.*?)\\}\\s*"
+              r"canvas\\.drawBitmap\\(overlay,\\s*sceneSrc,\\s*sceneDst,\\s*spritePaint\\)\\s*\\}"
+          )
+          m = pat.search(s)
+          if not m:
+              raise SystemExit("PATCH_FAIL: bloco de overlay do teclado não encontrado")
+          cases = m.group("cases")
+          draw = "val frameToDraw = if (heldKeys.isNotEmpty()) when (roguKeyboardFrame) {" + cases + "} else mouseFrame\\n" + \\
+                 "canvas.drawBitmap(frameToDraw,sceneSrc,sceneDst,spritePaint)"
+          s, n = re.subn(
+              r"canvas\\.drawBitmap\\(mouseFrame,\\s*sceneSrc,\\s*sceneDst,\\s*spritePaint\\)",
+              lambda _: draw, s, count=1
+          )
+          if n != 1:
+              raise SystemExit("PATCH_FAIL: desenho principal do frame não encontrado")
+          s = pat.sub("", s, count=1)
+          # Mantém a pose do mouse tempo suficiente para não piscar entre eventos.
+          s = s.replace("postDelayed(roguMoveReset!!,145L)", "postDelayed(roguMoveReset!!,280L)")
+          p.write_text(s, encoding="utf-8")
+          print(f"Patch Rogu aplicado em {p}")
+          PY
           echo "Projeto selecionado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -46,6 +93,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -94,13 +144,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-build-log
+          name: Bombi-3.1.6-build-log
           path: build.log
           if-no-files-found: warn
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-3.1.5
+          name: Bombi-APK-3.1.6-Rogu
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
