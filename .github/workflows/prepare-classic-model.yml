@@ -1,4 +1,4 @@
-name: Preparar modelo Bongo Cat clássico
+name: Preparar modelo Bongo Cat clássico # assets Android
 on:
   pull_request:
     paths:
