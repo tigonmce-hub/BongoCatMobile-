@@ -565,18 +565,20 @@ class CatOverlayView(context: Context) : View(context) {
         val mouseTop=(b+y)/2f-61f
         val styleScale=when(mouseStyle){1->0.92f;2->1.08f;else->1f}
         val mouseScale=styleScale*(if(mouseButtonHeld)0.94f else 1f)
-        val mverMouse = if(activeSkin=="mver") {
-            mverBitmap(if(mouseButtonHeld) "morekeys/mouse_left.png" else "morekeys/mouse.png")
-                ?: mouseSprite
-        } else mouseSprite
+        // mouse_left.png NÃO é outro mouse: é apenas o brilho azul de clique.
+        // O mouse-base precisa continuar visível e o overlay é desenhado por cima.
+        val mverMouse = if(activeSkin=="mver") mverBitmap("morekeys/mouse.png") ?: mouseSprite else mouseSprite
+        val mouseClickOverlay = if(activeSkin=="mver" && mouseButtonHeld) mverBitmap("morekeys/mouse_left.png") else null
         val mousePaint=Paint(spritePaint).apply {
             if(mouseColor!=Color.WHITE && activeSkin!="classic") colorFilter=PorterDuffColorFilter(mouseColor,PorterDuff.Mode.MULTIPLY)
         }
         val spriteWidth=if(activeSkin=="mver")104f else 101f
         val spriteHeight=if(activeSkin=="mver")68f else 58f
+        val mouseRect=RectF(mouseLeft,mouseTop,mouseLeft+spriteWidth*mouseScale,mouseTop+spriteHeight*mouseScale)
         canvas.save()
         canvas.rotate(mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
-        canvas.drawBitmap(mverMouse,null,RectF(mouseLeft,mouseTop,mouseLeft+spriteWidth*mouseScale,mouseTop+spriteHeight*mouseScale),mousePaint)
+        canvas.drawBitmap(mverMouse,null,mouseRect,mousePaint)
+        if(mouseClickOverlay!=null) canvas.drawBitmap(mouseClickOverlay,null,mouseRect,spritePaint)
         canvas.restore()
 
         // Não desenhar um segundo recorte de pata aqui: o braço clássico já
