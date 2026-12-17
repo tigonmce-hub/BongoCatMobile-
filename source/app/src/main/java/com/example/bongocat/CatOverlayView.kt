@@ -38,6 +38,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var backgroundStyle=0
     private var rgbEnabled=false
     private var activeSkin="classic"
+    private var selectedMverFace=0
     private var skinScale=1f
     private var skinYOffset=0f
     private var rgbPhase=0f
@@ -77,6 +78,7 @@ class CatOverlayView(context: Context) : View(context) {
     fun resetMouseTracking(){lastMouseX=Float.NaN;lastMouseY=Float.NaN}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
     fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
+    fun setMverFace(face:Int){selectedMverFace=face.coerceIn(0,3);invalidate()}
     fun setSkin(skin:String){
         val requested=skin.lowercase()
         // Migra instalações antigas: Dekim foi removido; React é a skin de teclado mantida.
@@ -470,6 +472,7 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawMverCharacterScene(canvas: Canvas) {
         val background = mverBitmap("morekeys/mousebg.png") ?: return
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
+        drawMverFullSceneSprite(canvas, "morekeys/face/$selectedMverFace.png")
 
         // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
         drawMouseAndArm(canvas)
