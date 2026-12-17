@@ -1,0 +1,71 @@
+name: Preparar modelo Bongo Cat clássico # assets Android
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/prepare-classic-model.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extrair projeto Android e modelo Mver
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_ZIP="Bombi-3.1.5-UI-Glass-Fonte.zip"
+          MODEL_ZIP="bongocat_mver_0.1.0_32.zip"
+          test -f "$PROJECT_ZIP"
+          test -f "$MODEL_ZIP"
+          rm -rf "$RUNNER_TEMP/project" "$RUNNER_TEMP/model" source
+          mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/model"
+          unzip -q "$PROJECT_ZIP" -d "$RUNNER_TEMP/project"
+          ROOT="$(find "$RUNNER_TEMP/project" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          test -n "$ROOT"
+          mkdir -p source
+          cp -a "$ROOT"/. source/
+          rm -rf source/.gradle source/**/build
+          unzip -q "$MODEL_ZIP" -d "$RUNNER_TEMP/model"
+          MODEL_ROOT="$(find "$RUNNER_TEMP/model" -name config.json -printf '%h\n' | head -n 1)"
+          test -n "$MODEL_ROOT"
+          ASSETS="source/app/src/main/assets/bongo_mver"
+          mkdir -p "$ASSETS"
+          cp "$MODEL_ROOT/config.json" "$ASSETS/"
+          cp -a "$MODEL_ROOT/img" "$ASSETS/"
+          echo "Android project: $ROOT"
+          echo "Model assets copied:"
+          find "$ASSETS" -type f | sort
+          echo "Model config:"
+          cat "$ASSETS/config.json"
+      - name: Commit fontes e assets extraídos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source .github/workflows/main.yml
+          git commit -m "Prepare classic Bongo Cat Mver assets for Android integration"
+          git push origin HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}
+      - name: Preparar Java e Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilar APK com o modelo clássico
+        run: |
+          set -euo pipefail
+          gradle -p source assembleDebug --stacktrace 2>&1 | tee build.log
+      - name: Publicar APK e log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-classic-Mver-integration-check
+          path: |
+            source/app/build/outputs/apk/debug/*.apk
+            build.log
+          if-no-files-found: warn
