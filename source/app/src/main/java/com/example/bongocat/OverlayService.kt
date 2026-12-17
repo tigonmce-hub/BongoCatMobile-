@@ -642,8 +642,9 @@ class OverlayService : Service() {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER_VERTICAL
         }
-        val faceButtons=(0..3).map { face ->
-            TextView(this).apply {
+        val faceButtons=mutableListOf<TextView>()
+        for(face in 0..3) {
+            val faceButton=TextView(this).apply {
                 text="Rosto ${face+1}"
                 gravity=Gravity.CENTER
                 textSize=12f
@@ -659,6 +660,7 @@ class OverlayService : Service() {
                     }
                 }
             }
+            faceButtons.add(faceButton)
         }
         faceButtons.forEach { faceRow.addView(it,LinearLayout.LayoutParams(0,dp(42),1f).apply { leftMargin=dp(4) }) }
         faceSection.addView(faceRow,LinearLayout.LayoutParams(-1,-2))
