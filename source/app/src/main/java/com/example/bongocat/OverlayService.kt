@@ -578,6 +578,7 @@ class OverlayService : Service() {
         val skinCards=mutableListOf<LinearLayout>()
         val skinOptions=listOf(
             Triple("Classic",R.drawable.bombi_character,"classic"),
+            Triple("Mver",R.drawable.bombi_character,"mver"),
             Triple("Usagi",R.drawable.skin_usagi_idle,"usagi"),
             Triple("React",R.drawable.skin_bongoreact_base,"bongoreact")
         )
@@ -601,7 +602,15 @@ class OverlayService : Service() {
                 }
             }
             val preview=ImageView(this).apply {
-                setImageResource(imageRes)
+                if(skinId=="mver") {
+                    runCatching {
+                        assets.open("bongo_mver/img/morekeys/mousebg.png").use {
+                            BitmapFactory.decodeStream(it)
+                        }
+                    }.getOrNull()?.let { setImageBitmap(it) } ?: setImageResource(imageRes)
+                } else {
+                    setImageResource(imageRes)
+                }
                 scaleType=ImageView.ScaleType.FIT_CENTER
                 contentDescription="Prévia da skin $name"
             }
