@@ -2,6 +2,11 @@ name: Gerar APK Bongo Cat
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "*.zip"
+      - "source/**"
+      - ".github/workflows/**"
   push:
     paths:
       - "*.zip"
@@ -18,12 +23,21 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar projeto Bombi 2.8
+      - name: Selecionar projeto (zip Bombi UI Glass tem prioridade)
         shell: bash
         run: |
           set -euo pipefail
-          PROJECT_DIR="$GITHUB_WORKSPACE/source"
-          test -f "$PROJECT_DIR/settings.gradle.kts" -o -f "$PROJECT_DIR/settings.gradle" || { echo "::error::Projeto Gradle não encontrado em source/"; exit 1; }
+          ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$ZIP" ]; then
+            echo "Usando o projeto dentro de $ZIP"
+            rm -rf "$RUNNER_TEMP/proj"
+            mkdir -p "$RUNNER_TEMP/proj"
+            unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
+            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          else
+            PROJECT_DIR="$GITHUB_WORKSPACE/source"
+          fi
+          test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
           echo "Projeto selecionado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -87,6 +101,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-2.8
-          path: source/app/build/outputs/apk/debug/*.apk
+          name: Bombi-APK-3.1.5
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
