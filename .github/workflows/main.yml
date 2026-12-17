@@ -37,7 +37,7 @@ jobs:
             rm -rf "$RUNNER_TEMP/proj"
             mkdir -p "$RUNNER_TEMP/proj"
             unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
-            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
+            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
           else
             PROJECT_DIR="$GITHUB_WORKSPACE/source"
           fi
@@ -53,7 +53,7 @@ jobs:
           # Os sprites do Rogu já são cenas completas. Retira a mesa/pad falsos
           # desenhados por baixo, que deslocavam a composição.
           s, n = re.subn(
-              r"(?ms)^\\s*// Mesa branca contínua.*?(?=^\\s*val mouseFrame\\s*=\\s*when)",
+              r"(?ms)^\s*// Mesa branca contínua.*?(?=^\s*val mouseFrame\s*=\s*when)",
               "",
               s, count=1
           )
@@ -62,19 +62,19 @@ jobs:
           # Usa o frame completo do teclado como cena, em vez de sobrepor outro
           # bitmap completo ao frame do mouse (causa do retângulo/arte duplicada).
           pat = re.compile(
-              r"(?s)if\\s*\\(heldKeys\\.isNotEmpty\\(\\)\\)\\s*\\{\\s*"
-              r"val overlay\\s*=\\s*when\\s*\\(roguKeyboardFrame\\)\\s*\\{"
-              r"(?P<cases>.*?)\\}\\s*"
-              r"canvas\\.drawBitmap\\(overlay,\\s*sceneSrc,\\s*sceneDst,\\s*spritePaint\\)\\s*\\}"
+              r"(?s)if\s*\(heldKeys\.isNotEmpty\(\)\)\s*\{\s*"
+              r"val overlay\s*=\s*when\s*\(roguKeyboardFrame\)\s*\{"
+              r"(?P<cases>.*?)\}\s*"
+              r"canvas\.drawBitmap\(overlay,\s*sceneSrc,\s*sceneDst,\s*spritePaint\)\s*\}"
           )
           m = pat.search(s)
           if not m:
               raise SystemExit("PATCH_FAIL: bloco de overlay do teclado não encontrado")
           cases = m.group("cases")
-          draw = "val frameToDraw = if (heldKeys.isNotEmpty()) when (roguKeyboardFrame) {" + cases + "} else mouseFrame\\n" + \\
+          draw = "val frameToDraw = if (heldKeys.isNotEmpty()) when (roguKeyboardFrame) {" + cases + "} else mouseFrame\n" + \
                  "canvas.drawBitmap(frameToDraw,sceneSrc,sceneDst,spritePaint)"
           s, n = re.subn(
-              r"canvas\\.drawBitmap\\(mouseFrame,\\s*sceneSrc,\\s*sceneDst,\\s*spritePaint\\)",
+              r"canvas\.drawBitmap\(mouseFrame,\s*sceneSrc,\s*sceneDst,\s*spritePaint\)",
               lambda _: draw, s, count=1
           )
           if n != 1:
