@@ -152,6 +152,7 @@ class OverlayService : Service() {
                 MainActivity.ACTION_SKIN_CHANGED -> {
                     val skinId = intent.getStringExtra(MainActivity.EXTRA_SKIN_ID) ?: return
                     cat?.setSkin(skinId)
+                    cat?.setMverFace(getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("mver_face",0))
                 }
                 MainActivity.ACTION_TEXTURE_CHANGED -> {
                     val kind=intent.getStringExtra(MainActivity.EXTRA_TEXTURE_KIND) ?: return
@@ -860,6 +861,7 @@ class OverlayService : Service() {
             setBackgroundStyle(prefs.getInt("background_style",0))
             val currentSkin=prefs.getString("cat_skin", "classic") ?: "classic"
             setSkin(currentSkin)
+            setMverFace(prefs.getInt("mver_face",0))
             setSkinScale(prefs.getFloat("skin_scale_$currentSkin",1f))
             setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
             listOf("keyboard","mouse","mousepad","background").forEach { kind ->
