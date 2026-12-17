@@ -594,6 +594,8 @@ class OverlayService : Service() {
                     selectedSkinForOptions=skinId
                     getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin",skinId).apply()
                     cat?.setSkin(skinId)
+                    cat?.setMverFace(prefs.getInt("mver_face",0))
+                    faceSection.visibility=if(skinId=="mver") View.VISIBLE else View.GONE
                     cat?.setSkinScale(prefs.getFloat("skin_scale_$skinId",1f))
                     cat?.setSkinYOffset(prefs.getFloat("skin_y_$skinId",0f))
                     skinCards.forEach { item ->
@@ -631,6 +633,36 @@ class OverlayService : Service() {
         }
         skinScroller.addView(skinRow)
         settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
+        val faceSection=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            visibility=if(selectedSkin=="mver") View.VISIBLE else View.GONE
+        }
+        sectionHeader(faceSection,"EXPRESSÃO DO MVER • ESCOLHA MANUAL")
+        val faceRow=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+        }
+        val faceButtons=(0..3).map { face ->
+            TextView(this).apply {
+                text="Rosto ${face+1}"
+                gravity=Gravity.CENTER
+                textSize=12f
+                typeface=GlassUi.font(600)
+                setTextColor(Color.rgb(70,56,78))
+                setPadding(dp(8),dp(10),dp(8),dp(10))
+                background=GlassUi.selectable(this@OverlayService,12f,face==prefs.getInt("mver_face",0))
+                setOnClickListener {
+                    prefs.edit().putInt("mver_face",face).apply()
+                    cat?.setMverFace(face)
+                    faceButtons.forEachIndexed { index, view ->
+                        view.background=GlassUi.selectable(this@OverlayService,12f,index==face)
+                    }
+                }
+            }
+        }
+        faceButtons.forEach { faceRow.addView(it,LinearLayout.LayoutParams(0,dp(42),1f).apply { leftMargin=dp(4) }) }
+        faceSection.addView(faceRow,LinearLayout.LayoutParams(-1,-2))
+        settingsPanel.addView(faceSection,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         sectionHeader(settingsPanel,"AJUSTES DO PERSONAGEM SELECIONADO")
         addSlider(settingsPanel,"Tamanho da skin",55,((prefs.getFloat("skin_scale_$selectedSkin",1f)-0.75f)*100f).toInt().coerceIn(0,55)){ value ->
             val scale=0.75f+value/100f
