@@ -1,6 +1,6 @@
 name: Preparar modelo Bongo Cat clássico
 on:
-  push:
+  pull_request:
     paths:
       - ".github/workflows/prepare-classic-model.yml"
   workflow_dispatch:
@@ -65,3 +65,24 @@ jobs:
           git add source .github/workflows/main.yml
           git commit -m "Prepare classic Bongo Cat Mver assets for Android integration"
           git push
+      - name: Preparar Java e Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilar APK com o modelo clássico
+        run: |
+          set -euo pipefail
+          gradle -p source assembleDebug --stacktrace 2>&1 | tee build.log
+      - name: Publicar APK e log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-classic-Mver-integration-check
+          path: |
+            source/app/build/outputs/apk/debug/*.apk
+            build.log
+          if-no-files-found: warn
