@@ -47,7 +47,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add source .github/workflows/main.yml
           git commit -m "Prepare classic Bongo Cat Mver assets for Android integration"
-          git push
+          git push origin HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}
       - name: Preparar Java e Gradle
         uses: actions/setup-java@v4
         with:
