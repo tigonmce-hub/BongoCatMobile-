@@ -36,6 +36,13 @@ jobs:
           mkdir -p "$ASSETS"
           cp "$MODEL_ROOT/config.json" "$ASSETS/"
           cp -a "$MODEL_ROOT/img" "$ASSETS/"
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("source/app/src/main/assets/bongo_mver")
+          for path in root.rglob("*"):
+              if path.is_file() and not path.name.isascii():
+                  path.unlink()
+          PY
           echo "Android project: $ROOT"
           echo "Model assets copied:"
           find "$ASSETS" -type f | sort
