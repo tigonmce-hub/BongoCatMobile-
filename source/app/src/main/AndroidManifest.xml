@@ -10,8 +10,8 @@
     <application
         android:allowBackup="true"
         android:label="@string/app_name"
-        android:icon="@drawable/bombi_launcher_photo"
-        android:roundIcon="@drawable/bombi_launcher_photo"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme">
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
