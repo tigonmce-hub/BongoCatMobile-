@@ -1,4 +1,3 @@
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/bombi_character"
-    android:gravity="center"
-    android:antialias="true" />
+    android:src="@drawable/bombi_launcher_photo"
+    android:gravity="center" />
