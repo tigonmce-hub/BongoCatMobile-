@@ -32,7 +32,10 @@ jobs:
           rm -rf "$RUNNER_TEMP/proj"
           mkdir -p "$RUNNER_TEMP/proj"
           unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
-          PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print | head -n 1 | xargs -r dirname)"
+          SETTINGS_FILE="$(find "$RUNNER_TEMP/proj" -type f -name settings.gradle.kts -print -quit)"
+          if [ -z "$SETTINGS_FILE" ]; then SETTINGS_FILE="$(find "$RUNNER_TEMP/proj" -type f -name settings.gradle -print -quit)"; fi
+          PROJECT_DIR=""
+          if [ -n "$SETTINGS_FILE" ]; then PROJECT_DIR="$(dirname "$SETTINGS_FILE")"; fi
           test -n "$PROJECT_DIR" || { echo "::error::Não encontrei settings.gradle nem settings.gradle.kts na fonte."; find "$RUNNER_TEMP/proj" -maxdepth 5 -type f | head -n 100; exit 1; }
           test -f "$PROJECT_DIR/app/build.gradle.kts" -o -f "$PROJECT_DIR/app/build.gradle" || { echo "::error::O projeto encontrado não tem app/build.gradle(.kts)."; find "$PROJECT_DIR" -maxdepth 4 -type f | head -n 100; exit 1; }
           echo "FONTE EXATA: $ZIP"
