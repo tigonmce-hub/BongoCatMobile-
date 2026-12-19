@@ -607,7 +607,11 @@ class OverlayService : Service() {
         }
         val prefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
         val storedSkin=prefs.getString("cat_skin","classic") ?: "classic"
-        val selectedSkin=if(storedSkin=="dekim_cat") "bongoreact" else storedSkin
+        val selectedSkin=when(storedSkin) {
+            "classic","mver","usagi","bongoreact" -> storedSkin
+            "dekim_cat" -> "bongoreact"
+            else -> "classic"
+        }
         if(storedSkin!=selectedSkin) prefs.edit().putString("cat_skin",selectedSkin).apply()
         selectedSkinForOptions=selectedSkin
         val skinCards=mutableListOf<LinearLayout>()
@@ -764,72 +768,15 @@ class OverlayService : Service() {
         settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
         addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
         addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
-        settingsPanel.addView(button(if(ffMode) "Modo FF: ligado (WASD, E, Q, SHIFT)" else "Modo FF: desligado") {
-            ffMode=!ffMode
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putBoolean("ff_mode",ffMode).apply()
-            cat?.setFFMode(ffMode)
-            Toast.makeText(this,if(ffMode)"Modo FF ligado: só WASD, E, Q e SHIFT animam" else "Modo FF desligado",Toast.LENGTH_SHORT).show()
-        })
-        settingsPanel.addView(label("No Modo FF, somente W, A, S, D, E, Q e SHIFT movimentam a pata do teclado. As outras teclas continuam funcionando normalmente no Android.",12f))
         sectionHeader(settingsPanel,"ATALHOS DE TECLADO FÍSICO")
 
-        sectionHeader(settingsPanel,"SONS")
-        settingsPanel.addView(button("Sons: ligar / desligar"){soundEnabled=!soundEnabled;Toast.makeText(this,if(soundEnabled)"Sons ligados" else "Sons desligados",Toast.LENGTH_SHORT).show()})
-        addSlider(settingsPanel,"Volume dos sons",100,soundVolume){value->soundVolume=value;try{toneGenerator?.release()}catch(_:Exception){};toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume)}
 
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
-        settingsPanel.addView(button("RGB Pack • ativar/desativar") {
-            rgbEnabled=!rgbEnabled
-            cat?.setRgbEnabled(rgbEnabled)
-        })
-        settingsPanel.addView(button("Green Screen Pack #4") {
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("cat_skin","greenscreen_pack").apply()
-            cat?.setSkin("greenscreen_pack")
-        })
-        settingsPanel.addView(button("RGB dinâmico: ligar / desligar") { rgbEnabled=!rgbEnabled; cat?.setRgbEnabled(rgbEnabled) })
         settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
         settingsPanel.addView(label("Tamanho do gato"))
         settingsPanel.addView(button("Diminuir tamanho") { resize(-20) })
         settingsPanel.addView(button("Aumentar tamanho") { resize(20) })
-        sectionHeader(settingsPanel,"Cor do teclado")
-        val colors = LinearLayout(this)
-        listOf(
-            "Preto" to Color.rgb(35,35,39),
-            "Rosa" to Color.rgb(245,145,165),
-            "Azul" to Color.rgb(105,175,245),
-            "Roxo" to Color.rgb(177,135,230),
-            "Verde" to Color.rgb(110,195,145),
-            "Branco" to Color.WHITE
-        ).forEach { (name, color) ->
-            colors.addView(button(name) { keyboardColor = color; cat?.setKeyboardColor(color) },
-                LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        settingsPanel.addView(colors)
-        sectionHeader(settingsPanel,"Cor do mouse")
-        val mouseColors = LinearLayout(this)
-        listOf("Preto" to Color.rgb(35,35,39), "Branco" to Color.WHITE,
-            "Rosa" to Color.rgb(242,145,164), "Azul" to Color.rgb(105,175,245)).forEach { (name,color) ->
-            mouseColors.addView(button(name) { mouseColor=color; cat?.setMouseColor(color) },
-                LinearLayout.LayoutParams(0,-2,1f))
-        }
-        settingsPanel.addView(mouseColors)
-        sectionHeader(settingsPanel,"Modelo do mouse")
-        val mouseStyles = LinearLayout(this)
-        listOf("Clássico" to 0, "Branco" to 1, "Gamer" to 2).forEach { (name, style) ->
-            mouseStyles.addView(button(name) { mouseStyle=style; cat?.setMouseStyle(style) },
-                LinearLayout.LayoutParams(0,-2,1f))
-        }
-        settingsPanel.addView(mouseStyles)
-        sectionHeader(settingsPanel,"Cor do mousepad")
-        val padColors = LinearLayout(this)
-        listOf("Preto" to Color.rgb(45,43,48), "Rosa" to Color.rgb(242,145,164),
-            "Azul" to Color.rgb(105,175,245), "Cinza" to Color.rgb(145,145,150),
-            "Verde" to Color.rgb(85,145,115)).forEach { (name,color) ->
-            padColors.addView(button(name) { mousepadColor=color; cat?.setMousepadColor(color) },
-                LinearLayout.LayoutParams(0,-2,1f))
-        }
-        settingsPanel.addView(padColors)
         sectionHeader(settingsPanel,"FUNDOS")
         val backgrounds=LinearLayout(this)
         listOf("Transparente" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
