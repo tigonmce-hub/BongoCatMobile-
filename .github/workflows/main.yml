@@ -122,6 +122,7 @@ jobs:
               private fun isCurrent(token: Long): Boolean =
                   running && generation == token && !Thread.currentThread().isInterrupted
           '''
+          new = "\n".join(line[10:] if line.startswith(" " * 14) else line for line in new.splitlines()) + "\n"
           if old not in s:
               raise SystemExit("Patch recusado: bloco start/stop não corresponde à versão do ZIP.")
           s = s.replace(old, new, 1)
