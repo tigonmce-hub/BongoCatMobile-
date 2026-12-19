@@ -40,6 +40,120 @@ jobs:
           test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
           echo "Projeto selecionado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+ 
+      - name: Corrigir reinicialização do leitor de mouse
+        shell: bash
+        run: |
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/bongocat/ShizukuInputUserService.kt" "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          from pathlib import Path
+          import sys
+
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = '''    @Volatile private var running = false
+              @Volatile private var readerThread: Thread? = null
+              @Volatile private var process: Process? = null
+              @Volatile private var listener: IInputMonitorCallback? = null
+
+              override fun start(callback: IInputMonitorCallback) {
+                  listener = callback
+                  if (readerThread?.isAlive == true) {
+                      notifyStatus("Diagnóstico já está ativo.")
+                      return
+                  }
+                  running = true
+                  readerThread = Thread({ readLoop() }, "Bombi-Shizuku-Diagnostic").apply {
+                      isDaemon = true
+                      start()
+                  }
+              }
+
+              override fun stop() {
+                  running = false
+                  try { readerThread?.interrupt() } catch (_: Exception) {}
+                  try { process?.destroy() } catch (_: Exception) {}
+                  process = null
+                  readerThread = null
+              }
+          '''
+          new = '''    @Volatile private var running = false
+              @Volatile private var readerThread: Thread? = null
+              @Volatile private var process: Process? = null
+              @Volatile private var listener: IInputMonitorCallback? = null
+              private val lifecycleLock = Any()
+              @Volatile private var generation = 0L
+
+              /**
+               * A UserService can be stopped and started again while its previous getevent
+               * thread is still unwinding from a blocked readLine(). A plain running flag
+               * lets that old thread accidentally resume when a new start sets it to true.
+               * A generation token makes every previous reader permanently stale.
+               */
+              override fun start(callback: IInputMonitorCallback) {
+                  synchronized(lifecycleLock) {
+                      listener = callback
+                      if (running && readerThread?.isAlive == true) {
+                          notifyStatus("Monitoramento do mouse já está ativo.")
+                          return
+                      }
+                      generation += 1L
+                      val token = generation
+                      running = true
+                      readerThread = Thread({ readLoop(token) }, "Bombi-Shizuku-Diagnostic-$token").apply {
+                          isDaemon = true
+                          start()
+                      }
+                  }
+              }
+
+              override fun stop() {
+                  synchronized(lifecycleLock) {
+                      // Invalidate the old reader before interrupting it.
+                      generation += 1L
+                      running = false
+                      try { readerThread?.interrupt() } catch (_: Exception) {}
+                      try { process?.destroy() } catch (_: Exception) {}
+                      process = null
+                      readerThread = null
+                  }
+              }
+
+              private fun isCurrent(token: Long): Boolean =
+                  running && generation == token && !Thread.currentThread().isInterrupted
+          '''
+          if old not in s:
+              raise SystemExit("Patch recusado: bloco start/stop não corresponde à versão do ZIP.")
+          s = s.replace(old, new, 1)
+          if s.count("    private fun readLoop() {") != 1:
+              raise SystemExit("Patch recusado: readLoop não encontrado.")
+          s = s.replace("    private fun readLoop() {", "    private fun readLoop(token: Long) {", 1)
+          old_loop = "while (running && !Thread.currentThread().isInterrupted)"
+          if s.count(old_loop) != 2:
+              raise SystemExit("Patch recusado: quantidade inesperada de loops.")
+          s = s.replace(old_loop, "while (isCurrent(token))")
+          old_status = 'if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\\\n\\\\nDISPOSITIVOS:\\\\n$devices")'
+          if old_status not in s:
+              raise SystemExit("Patch recusado: status de reconexão não encontrado.")
+          s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\\\n\\\\nDISPOSITIVOS:\\\\n$devices")', 1)
+          old_retry = "if (running && !Thread.currentThread().isInterrupted) {"
+          if old_retry not in s:
+              raise SystemExit("Patch recusado: condição de repetição não encontrada.")
+          s = s.replace(old_retry, "if (isCurrent(token)) {", 1)
+          old_end = '        notifyStatus("Diagnóstico do mouse parado.")'
+          if old_end not in s:
+              raise SystemExit("Patch recusado: encerramento do monitor não encontrado.")
+          s = s.replace(old_end, '        if (generation == token) notifyStatus("Diagnóstico do mouse parado.")', 1)
+          p.write_text(s)
+
+          gradle_file = Path(sys.argv[2])
+          g = gradle_file.read_text()
+          if "versionCode = 30" in g:
+              g = g.replace("versionCode = 30", "versionCode = 31", 1)
+          if 'versionName = "3.1.5"' in g:
+              g = g.replace('versionName = "3.1.5"', 'versionName = "3.1.5.1"', 1)
+          gradle_file.write_text(g)
+          print("Leitor do mouse corrigido; versão atualizada para 3.1.5.1.")
+          PY
 
       - name: Preparar Java
         uses: actions/setup-java@v4
@@ -101,6 +215,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-3.1.5
+          name: Bombi-APK-3.1.5.1-Corrigido
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
