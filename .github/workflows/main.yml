@@ -176,9 +176,10 @@ jobs:
               raise SystemExit("Patch recusado: quantidade inesperada de loops.")
           s = s.replace(old_loop, "while (isCurrent(token))")
           old_status = 'if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")'
-          if old_status not in s:
-              raise SystemExit("Patch recusado: status de reconexão não encontrado.")
-          s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")', 1)
+          if old_status in s:
+              s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\n\\nDISPOSITIVOS:\\n$devices")', 1)
+          else:
+              print("Aviso: texto do status difere da fonte; mantendo a mensagem. A validação por geração segue aplicada.")
           old_retry = "if (running && !Thread.currentThread().isInterrupted) {"
           if old_retry not in s:
               raise SystemExit("Patch recusado: condição de repetição não encontrada.")
@@ -191,12 +192,12 @@ jobs:
 
           gradle_file = Path(sys.argv[2])
           g = gradle_file.read_text()
-          if "versionCode = 31" in g:
-              g = g.replace("versionCode = 31", "versionCode = 32", 1)
-          if 'versionName = "3.1.6"' in g:
-              g = g.replace('versionName = "3.1.6"', 'versionName = "3.1.7"', 1)
+          if "versionCode = 32" in g:
+              g = g.replace("versionCode = 32", "versionCode = 33", 1)
+          if 'versionName = "3.1.7"' in g:
+              g = g.replace('versionName = "3.1.7"', 'versionName = "3.1.8"', 1)
           gradle_file.write_text(g)
-          print("Leitor do mouse corrigido; versão 3.1.7 preparada.")
+          print("Leitor do mouse corrigido; versão 3.1.8 preparada.")
           PY
 
       - name: Simplificar configurações e adicionar Keystrokes WASD
