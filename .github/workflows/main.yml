@@ -76,6 +76,7 @@ jobs:
                   readerThread = null
               }
           '''
+          old = "\n".join(line[10:] if line.startswith(" " * 14) else line for line in old.splitlines()) + "\n"
           new = '''    @Volatile private var running = false
               @Volatile private var readerThread: Thread? = null
               @Volatile private var process: Process? = null
