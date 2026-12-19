@@ -81,34 +81,17 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMverFace(face:Int){selectedMverFace=face.coerceIn(0,3);invalidate()}
     fun setSkin(skin:String){
         val requested=skin.lowercase()
-        // Migra instalações antigas: Dekim foi removido; React é a skin de teclado mantida.
-        activeSkin=if(requested=="dekim_cat") "bongoreact" else requested
-        rgbEnabled=activeSkin=="rgb_pack"
+        // Mantém apenas as skins disponíveis no seletor; opções removidas migram para Classic.
+        activeSkin=when(requested) {
+            "classic","mver","usagi","bongoreact" -> requested
+            "dekim_cat" -> "bongoreact"
+            else -> "classic"
+        }
         invalidate()
     }
     fun setSkinScale(value:Float){skinScale=value.coerceIn(0.75f,1.30f);invalidate()}
     fun setSkinYOffset(value:Float){skinYOffset=value.coerceIn(-42f,42f);invalidate()}
 
-    private fun drawSkinDecorations(c:Canvas) {
-        if(activeSkin=="rgb_pack") {
-            val brim=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(35,155,100)}
-            val capOutline=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(65,48,58);style=Paint.Style.STROKE;strokeWidth=3f}
-            c.drawOval(RectF(286f,91f,405f,119f),brim)
-            val panels=listOf(Color.rgb(255,190,35),Color.rgb(235,65,75),Color.rgb(65,105,220),Color.rgb(75,190,115))
-            val cap=Path().apply{moveTo(300f,91f);quadTo(308f,48f,352f,48f);quadTo(393f,49f,402f,92f);close()}
-            c.save();c.clipPath(cap)
-            val bounds=RectF(296f,45f,406f,96f);val w=bounds.width()/4f
-            panels.forEachIndexed{index,color->c.drawRect(bounds.left+index*w,bounds.top,bounds.left+(index+1)*w,bounds.bottom,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})}
-            c.restore()
-            c.drawPath(cap,capOutline);c.drawLine(352f,48f,352f,92f,capOutline)
-            c.drawCircle(352f,45f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(255,170,35)})
-            c.drawOval(RectF(345f,31f,359f,37f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(85,85,190)})
-        } else if(activeSkin=="greenscreen_pack") {
-            val frame=RectF(430f,28f,590f,132f)
-            c.drawRoundRect(frame,5f,5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(48,43,49)})
-            c.drawRect(RectF(438f,36f,582f,124f),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(0,255,0)})
-        }
-    }
     fun setTexture(kind:String,uri:Uri?){
         textures.remove(kind)?.recycle()
         if(uri!=null) try {
@@ -698,7 +681,6 @@ class CatOverlayView(context: Context) : View(context) {
             drawMouseAndArm(canvas)
         }
         drawSmokeEffect(canvas)
-        drawSkinDecorations(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
         if(activeSkin!="dekim_cat" && activeSkin!="bongoreact") {
             // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
