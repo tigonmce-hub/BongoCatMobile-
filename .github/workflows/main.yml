@@ -23,7 +23,7 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar projeto (zip Bombi UI Glass tem prioridade)
+      - name: Selecionar fonte Rogu 3.1.6
         shell: bash
         run: |
           set -euo pipefail
@@ -45,6 +45,53 @@ jobs:
           echo "Projeto selecionado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
  
+      - name: Restaurar ícone B de vidro da versão UI Glass
+        shell: bash
+        run: |
+          set -euo pipefail
+          GLASS_ZIP="Bombi-3.1.5-UI-Glass-Fonte.zip"
+          test -f "$GLASS_ZIP" || { echo "::error::Fonte UI Glass não encontrada."; exit 1; }
+          rm -rf "$RUNNER_TEMP/glass"
+          mkdir -p "$RUNNER_TEMP/glass"
+          unzip -q "$GLASS_ZIP" -d "$RUNNER_TEMP/glass"
+          GLASS_DIR="$(find "$RUNNER_TEMP/glass" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
+          test -n "$GLASS_DIR" || { echo "::error::Projeto UI Glass não encontrado."; exit 1; }
+          python3 - "$PROJECT_DIR" "$GLASS_DIR" <<'PY'
+          from pathlib import Path
+          import re, shutil, sys
+          current, glass = map(Path, sys.argv[1:])
+          cur_manifest = current / "app/src/main/AndroidManifest.xml"
+          old_manifest = glass / "app/src/main/AndroidManifest.xml"
+          if not cur_manifest.exists() or not old_manifest.exists(): raise SystemExit("Manifest Android ausente.")
+          def refs(s): return re.findall(r'android:(?:roundIcon|icon)\\s*=\\s*"@(?:mipmap|drawable)/([^\"]+)"', s)
+          cur_refs, old_refs = refs(cur_manifest.read_text()), refs(old_manifest.read_text())
+          if not cur_refs or not old_refs: raise SystemExit("Referência do ícone não encontrada nos manifests.")
+          print("Ícones Rogu:", cur_refs, "| UI Glass:", old_refs)
+          old_res, cur_res = glass / "app/src/main/res", current / "app/src/main/res"
+          names, copied = set(cur_refs + old_refs), set()
+          for resdir in old_res.iterdir():
+              if not resdir.is_dir() or not (resdir.name.startswith("mipmap") or resdir.name.startswith("drawable")): continue
+              for src in resdir.iterdir():
+                  if src.is_file() and (src.name.split(".", 1)[0] in names or src.name.startswith("ic_launcher")):
+                      dest = cur_res / resdir.name
+                      dest.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(src, dest / src.name)
+                      copied.add(f"{resdir.name}/{src.name}")
+          queue, seen = list(names), set()
+          while queue:
+              name = queue.pop()
+              if name in seen: continue
+              seen.add(name)
+              for resdir in old_res.glob("drawable*"):
+                  for src in resdir.glob(name + ".*"):
+                      dest = cur_res / resdir.name
+                      dest.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(src, dest / src.name)
+                      copied.add(f"{resdir.name}/{src.name}")
+                      if src.suffix == ".xml": queue.extend(re.findall(r'@(?:drawable|mipmap)/([A-Za-z0-9_]+)', src.read_text()))
+          if not copied: raise SystemExit("Nenhum recurso de ícone foi copiado.")
+          print("Recursos de ícone restaurados:", sorted(copied))
+          PY
       - name: Corrigir reinicialização do leitor de mouse
         shell: bash
         run: |
@@ -158,7 +205,7 @@ jobs:
           if 'versionName = "3.1.6"' in g:
               g = g.replace('versionName = "3.1.6"', 'versionName = "3.1.7"', 1)
           gradle_file.write_text(g)
-          print("Leitor do mouse corrigido; versão atualizada para 3.1.5.1.")
+          print("Leitor do mouse corrigido; versão 3.1.7 preparada.")
           PY
 
       - name: Simplificar configurações e adicionar Keystrokes WASD
@@ -286,9 +333,9 @@ jobs:
               s = s.replace(old, new, 1)
           cat.write_text(s)
 
-          g = gradle.read_text().replace("versionCode = 31", "versionCode = 32").replace('versionName = "3.1.6"', 'versionName = "3.1.7"')
+          g = gradle.read_text().replace("versionCode = 32", "versionCode = 33").replace('versionName = "3.1.7"', 'versionName = "3.1.8"')
           gradle.write_text(g)
-          print("Interface simplificada e Keystrokes WASD adicionadas; versão 3.1.6.")
+          print("Interface simplificada e Keystrokes WASD adicionadas; versão 3.1.8.")
           PY
 
       - name: Preparar Java
@@ -351,6 +398,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-3.1.5.1-Corrigido
+          name: Bombi-APK-3.1.8-Icone-B-Glass
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
