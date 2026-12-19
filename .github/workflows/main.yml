@@ -157,6 +157,136 @@ jobs:
           print("Leitor do mouse corrigido; versão atualizada para 3.1.5.1.")
           PY
 
+      - name: Simplificar configurações e adicionar Keystrokes WASD
+        shell: bash
+        run: |
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/bongocat/MainActivity.kt" "$PROJECT_DIR/app/src/main/java/com/example/bongocat/OverlayService.kt" "$PROJECT_DIR/app/src/main/java/com/example/bongocat/CatOverlayView.kt" "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          from pathlib import Path
+          import sys
+          main, overlay, cat, gradle = map(Path, sys.argv[1:])
+          s = main.read_text()
+          old = '        const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"\n'
+          if old not in s:
+              raise SystemExit("Não encontrei ACTION_SKIN_CHANGED em MainActivity.")
+          s = s.replace(old, old + '        const val ACTION_WASD_KEYSTROKES_CHANGED = "com.example.bongocat.WASD_KEYSTROKES_CHANGED"\n', 1)
+          old = '''        looks.addView(divider(54))
+                  looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
+                  root.addView(looks, lp(MATCH, WRAP))
+          '''
+          if old not in s:
+              raise SystemExit("Não encontrei a seção Aparência para inserir Keystrokes WASD.")
+          new = '''        looks.addView(divider(54))
+                  looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
+                  looks.addView(divider(54))
+                  val wasdEnabled = prefs.getBoolean("wasd_keystrokes_enabled", false)
+                  looks.addView(listRow("⌨", "Keystrokes WASD", if (wasdEnabled) "Indicador WASD ativado" else "Mostrar W, A, S e D quando forem pressionadas") {
+                      val enabled = !prefs.getBoolean("wasd_keystrokes_enabled", false)
+                      prefs.edit().putBoolean("wasd_keystrokes_enabled", enabled).apply()
+                      sendBroadcast(Intent(ACTION_WASD_KEYSTROKES_CHANGED).setPackage(packageName).putExtra("enabled", enabled))
+                      Toast.makeText(this, if (enabled) "Keystrokes WASD ativadas" else "Keystrokes WASD desativadas", Toast.LENGTH_SHORT).show()
+                      render(false)
+                  })
+                  root.addView(looks, lp(MATCH, WRAP))
+          '''
+          s = s.replace(old, new, 1)
+          main.write_text(s)
+
+          s = overlay.read_text()
+          def remove_between(text, start, end, label):
+              a, b = text.find(start), text.find(end)
+              if a < 0 or b < 0 or b <= a:
+                  raise SystemExit("Não encontrei seção " + label)
+              return text[:a] + text[b:]
+          s = remove_between(s, '        settingsPanel.addView(button(if(ffMode) "Modo FF: ligado', '        sectionHeader(settingsPanel,"ATALHOS DE TECLADO FÍSICO")', "Modo FF")
+          s = remove_between(s, '        sectionHeader(settingsPanel,"SONS")', '        settingsPanel.addView(label("Numpad ÷:', "Sons")
+          s = remove_between(s, '        settingsPanel.addView(button("RGB Pack • ativar/desativar")', '        settingsPanel.addView(label("Fotos personalizadas:', "RGB/Green Screen")
+          s = remove_between(s, '        sectionHeader(settingsPanel,"Cor do teclado")', '        sectionHeader(settingsPanel,"FUNDOS")', "cores e modelos de mouse/teclado")
+          old = '                MainActivity.ACTION_SKIN_CHANGED -> {\n'
+          if old not in s:
+              raise SystemExit("Não encontrei o receiver de skins.")
+          s = s.replace(old, '                MainActivity.ACTION_WASD_KEYSTROKES_CHANGED -> cat?.setWasdKeystrokesEnabled(intent.getBooleanExtra("enabled", false))\n' + old, 1)
+          old = '                addAction(MainActivity.ACTION_SKIN_CHANGED)\n'
+          if old not in s:
+              raise SystemExit("Não encontrei o filtro de skins.")
+          s = s.replace(old, old + '                addAction(MainActivity.ACTION_WASD_KEYSTROKES_CHANGED)\n', 1)
+          old = '            setSmokeEnabled(prefs.getBoolean("smoke_enabled",false))\n'
+          if old not in s:
+              raise SystemExit("Não encontrei inicialização do gato.")
+          s = s.replace(old, old + '            setWasdKeystrokesEnabled(prefs.getBoolean("wasd_keystrokes_enabled",false))\n', 1)
+          overlay.write_text(s)
+
+          s = cat.read_text()
+          old = '    private var ffMode = false\n'
+          if old not in s:
+              raise SystemExit("Não encontrei estado FF na View.")
+          s = s.replace(old, old + '    private var wasdKeystrokesEnabled = false\n    fun setWasdKeystrokesEnabled(enabled:Boolean){wasdKeystrokesEnabled=enabled;invalidate()}\n', 1)
+          marker = '    override fun onDraw(canvas:Canvas) {\n'
+          if marker not in s:
+              raise SystemExit("Não encontrei onDraw.")
+          helper = '''    /** HUD discreto de keystrokes: cada tecla acende somente enquanto está pressionada. */
+              private fun drawWasdKeystrokes(canvas:Canvas) {
+                  if (!wasdKeystrokesEnabled) return
+                  val panel = RectF(458f, 14f, 600f, 136f)
+                  val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(205, 20, 22, 32) }
+                  val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                      color = Color.argb(115, 150, 170, 220); style = Paint.Style.STROKE; strokeWidth = 1.5f
+                  }
+                  canvas.drawRoundRect(panel, 17f, 17f, panelPaint)
+                  canvas.drawRoundRect(panel, 17f, 17f, borderPaint)
+                  val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                      color = Color.rgb(205, 213, 232); textSize = 10f; textAlign = Paint.Align.CENTER
+                      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                  }
+                  canvas.drawText("KEYSTROKES", panel.centerX(), 32f, titlePaint)
+                  val keys = listOf(
+                      Triple("W", KeyEvent.KEYCODE_W, RectF(513f, 40f, 545f, 70f)),
+                      Triple("A", KeyEvent.KEYCODE_A, RectF(477f, 76f, 509f, 106f)),
+                      Triple("S", KeyEvent.KEYCODE_S, RectF(513f, 76f, 545f, 106f)),
+                      Triple("D", KeyEvent.KEYCODE_D, RectF(549f, 76f, 581f, 106f))
+                  )
+                  keys.forEach { (label, code, bounds) ->
+                      val down = heldKeys.contains(code)
+                      val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                          color = if (down) Color.rgb(76, 142, 255) else Color.argb(225, 48, 52, 68)
+                      }
+                      val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                          color = if (down) Color.rgb(177, 207, 255) else Color.argb(110, 155, 165, 190)
+                          style = Paint.Style.STROKE; strokeWidth = 1.2f
+                      }
+                      val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                          color = Color.WHITE; textSize = 15f; textAlign = Paint.Align.CENTER
+                          typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                      }
+                      canvas.drawRoundRect(bounds, 7f, 7f, fill)
+                      canvas.drawRoundRect(bounds, 7f, 7f, stroke)
+                      canvas.drawText(label, bounds.centerX(), bounds.centerY() + 5f, text)
+                  }
+              }
+
+          '''
+          helper = "\n".join(line[10:] if line.startswith(" " * 14) else line for line in helper.splitlines()) + "\n"
+          s = s.replace(marker, helper + marker, 1)
+          replacements = [
+              ('            drawSmokeEffect(canvas)\n            canvas.restore()\n            return\n',
+               '            drawSmokeEffect(canvas)\n            drawWasdKeystrokes(canvas)\n            canvas.restore()\n            return\n'),
+              ('            // O próprio sprite do Usagi já inclui o teclado. Não adicionar periféricos.\n            canvas.restore()\n            return\n',
+               '            // O próprio sprite do Usagi já inclui o teclado. Não adicionar periféricos.\n            drawWasdKeystrokes(canvas)\n            canvas.restore()\n            return\n'),
+              ('            drawContainedBitmapAlpha(canvas,bongoReactRightDown,catBounds,if(rightDown)(255*progress).toInt() else 0)\n            canvas.restore()\n            return\n',
+               '            drawContainedBitmapAlpha(canvas,bongoReactRightDown,catBounds,if(rightDown)(255*progress).toInt() else 0)\n            drawWasdKeystrokes(canvas)\n            canvas.restore()\n            return\n'),
+              ('        // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.\n\n        canvas.restore()\n',
+               '        // DOWN fica fixo no centro do teclado e entra no mesmo frame do evento de tecla.\n        drawWasdKeystrokes(canvas)\n        canvas.restore()\n')
+          ]
+          for old, new in replacements:
+              if old not in s:
+                  raise SystemExit("Não encontrei ponto de renderização de uma das skins.")
+              s = s.replace(old, new, 1)
+          cat.write_text(s)
+
+          g = gradle.read_text().replace("versionCode = 31", "versionCode = 32").replace('versionName = "3.1.5.1"', 'versionName = "3.1.6"')
+          gradle.write_text(g)
+          print("Interface simplificada e Keystrokes WASD adicionadas; versão 3.1.6.")
+          PY
+
       - name: Preparar Java
         uses: actions/setup-java@v4
         with:
