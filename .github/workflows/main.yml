@@ -27,7 +27,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIP="Bombi-3.1.6-Rogu-Corrigido-Fonte.zip"
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::A base Bombi 3.1.6 Rogu corrigido não foi encontrada."
+            exit 1
+          fi
           if [ -n "$ZIP" ]; then
             echo "Usando o projeto dentro de $ZIP"
             rm -rf "$RUNNER_TEMP/proj"
@@ -149,10 +153,10 @@ jobs:
 
           gradle_file = Path(sys.argv[2])
           g = gradle_file.read_text()
-          if "versionCode = 30" in g:
-              g = g.replace("versionCode = 30", "versionCode = 31", 1)
-          if 'versionName = "3.1.5"' in g:
-              g = g.replace('versionName = "3.1.5"', 'versionName = "3.1.5.1"', 1)
+          if "versionCode = 31" in g:
+              g = g.replace("versionCode = 31", "versionCode = 32", 1)
+          if 'versionName = "3.1.6"' in g:
+              g = g.replace('versionName = "3.1.6"', 'versionName = "3.1.7"', 1)
           gradle_file.write_text(g)
           print("Leitor do mouse corrigido; versão atualizada para 3.1.5.1.")
           PY
@@ -282,7 +286,7 @@ jobs:
               s = s.replace(old, new, 1)
           cat.write_text(s)
 
-          g = gradle.read_text().replace("versionCode = 31", "versionCode = 32").replace('versionName = "3.1.5.1"', 'versionName = "3.1.6"')
+          g = gradle.read_text().replace("versionCode = 31", "versionCode = 32").replace('versionName = "3.1.6"', 'versionName = "3.1.7"')
           gradle.write_text(g)
           print("Interface simplificada e Keystrokes WASD adicionadas; versão 3.1.6.")
           PY
