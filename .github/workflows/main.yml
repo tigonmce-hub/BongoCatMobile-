@@ -133,10 +133,10 @@ jobs:
           if s.count(old_loop) != 2:
               raise SystemExit("Patch recusado: quantidade inesperada de loops.")
           s = s.replace(old_loop, "while (isCurrent(token))")
-          old_status = 'if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\\\n\\\\nDISPOSITIVOS:\\\\n$devices")'
+          old_status = 'if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\n\\nDISPOSITIVOS:\\n$devices")'
           if old_status not in s:
               raise SystemExit("Patch recusado: status de reconexão não encontrado.")
-          s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\\\n\\\\nDISPOSITIVOS:\\\\n$devices")', 1)
+          s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\n\\nDISPOSITIVOS:\\n$devices")', 1)
           old_retry = "if (running && !Thread.currentThread().isInterrupted) {"
           if old_retry not in s:
               raise SystemExit("Patch recusado: condição de repetição não encontrada.")
