@@ -58,39 +58,30 @@ jobs:
           test -n "$GLASS_DIR" || { echo "::error::Projeto UI Glass não encontrado."; exit 1; }
           python3 - "$PROJECT_DIR" "$GLASS_DIR" <<'PY'
           from pathlib import Path
-          import re, shutil, sys
+          import shutil, sys
           current, glass = map(Path, sys.argv[1:])
-          cur_manifest = current / "app/src/main/AndroidManifest.xml"
-          old_manifest = glass / "app/src/main/AndroidManifest.xml"
-          if not cur_manifest.exists() or not old_manifest.exists(): raise SystemExit("Manifest Android ausente.")
-          def refs(s): return re.findall(r'android:(?:roundIcon|icon)\s*=\s*"@(?:mipmap|drawable)/([^\"]+)"', s)
-          cur_refs, old_refs = refs(cur_manifest.read_text()), refs(old_manifest.read_text())
-          if not cur_refs or not old_refs: raise SystemExit("Referência do ícone não encontrada nos manifests.")
-          print("Ícones Rogu:", cur_refs, "| UI Glass:", old_refs)
-          old_res, cur_res = glass / "app/src/main/res", current / "app/src/main/res"
-          names, copied = set(cur_refs + old_refs), set()
-          for resdir in old_res.iterdir():
-              if not resdir.is_dir() or not (resdir.name.startswith("mipmap") or resdir.name.startswith("drawable")): continue
-              for src in resdir.iterdir():
-                  if src.is_file() and (src.name.split(".", 1)[0] in names or src.name.startswith("ic_launcher")):
-                      dest = cur_res / resdir.name
-                      dest.mkdir(parents=True, exist_ok=True)
-                      shutil.copy2(src, dest / src.name)
-                      copied.add(f"{resdir.name}/{src.name}")
-          queue, seen = list(names), set()
-          while queue:
-              name = queue.pop()
-              if name in seen: continue
-              seen.add(name)
-              for resdir in old_res.glob("drawable*"):
-                  for src in resdir.glob(name + ".*"):
-                      dest = cur_res / resdir.name
-                      dest.mkdir(parents=True, exist_ok=True)
-                      shutil.copy2(src, dest / src.name)
-                      copied.add(f"{resdir.name}/{src.name}")
-                      if src.suffix == ".xml": queue.extend(re.findall(r'@(?:drawable|mipmap)/([A-Za-z0-9_]+)', src.read_text()))
-          if not copied: raise SystemExit("Nenhum recurso de ícone foi copiado.")
-          print("Recursos de ícone restaurados:", sorted(copied))
+          old_roots = [p for p in glass.rglob("res") if p.is_dir() and any(x.is_dir() for x in p.glob("mipmap*"))]
+          cur_roots = [p for p in current.rglob("res") if p.is_dir() and any(x.is_dir() for x in p.glob("mipmap*"))]
+          if not old_roots: raise SystemExit("A fonte UI Glass não contém recursos mipmap de launcher.")
+          if not cur_roots: raise SystemExit("A fonte Rogu não contém uma pasta res com mipmap.")
+          old_res, cur_res = old_roots[0], cur_roots[0]
+          copied = []
+          for src_dir in old_res.glob("mipmap*"):
+              if src_dir.is_dir():
+                  dst_dir = cur_res / src_dir.name
+                  if dst_dir.exists(): shutil.rmtree(dst_dir)
+                  shutil.copytree(src_dir, dst_dir)
+                  copied.extend(f"{src_dir.name}/{p.name}" for p in dst_dir.iterdir() if p.is_file())
+          for src_dir in old_res.glob("drawable*"):
+              if not src_dir.is_dir(): continue
+              for src in src_dir.iterdir():
+                  if src.is_file() and ("launcher" in src.stem.lower() or "icon" in src.stem.lower()):
+                      dst_dir = cur_res / src_dir.name
+                      dst_dir.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(src, dst_dir / src.name)
+                      copied.append(f"{src_dir.name}/{src.name}")
+          if not copied: raise SystemExit("Nenhum recurso do ícone foi copiado.")
+          print("Ícone B restaurado da fonte UI Glass:", *sorted(copied), sep="\\n - ")
           PY
       - name: Corrigir reinicialização do leitor de mouse
         shell: bash
