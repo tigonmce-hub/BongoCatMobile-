@@ -23,12 +23,12 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar versão enviada ontem (fonte original)
+      - name: Selecionar fonte UI Glass original de 18/12
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="Bongo-Cat-Keyboard-Overlay-main.zip"
-          test -f "$ZIP" || { echo "::error::A fonte enviada em 18/12 não foi encontrada."; exit 1; }
+          ZIP="Bombi-3.1.5-UI-Glass-Fonte.zip"
+          test -f "$ZIP" || { echo "::error::A fonte UI Glass enviada em 18/12 não foi encontrada."; exit 1; }
           rm -rf "$RUNNER_TEMP/proj"
           mkdir -p "$RUNNER_TEMP/proj"
           unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
@@ -41,7 +41,7 @@ jobs:
       - name: Guardar cópia da fonte selecionada para auditoria
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-Fonte-18-12-Auditoria
+          name: Bombi-UI-Glass-18-12-Auditoria
           path: ${{ env.PROJECT_DIR }}/
           if-no-files-found: error
       - name: Preparar Java
