@@ -54,7 +54,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/glass"
           mkdir -p "$RUNNER_TEMP/glass"
           unzip -q "$GLASS_ZIP" -d "$RUNNER_TEMP/glass"
-          GLASS_DIR="$(find "$RUNNER_TEMP/glass" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
+          GLASS_DIR="$(find "$RUNNER_TEMP/glass" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
           test -n "$GLASS_DIR" || { echo "::error::Projeto UI Glass não encontrado."; exit 1; }
           python3 - "$PROJECT_DIR" "$GLASS_DIR" <<'PY'
           from pathlib import Path
@@ -63,7 +63,7 @@ jobs:
           cur_manifest = current / "app/src/main/AndroidManifest.xml"
           old_manifest = glass / "app/src/main/AndroidManifest.xml"
           if not cur_manifest.exists() or not old_manifest.exists(): raise SystemExit("Manifest Android ausente.")
-          def refs(s): return re.findall(r'android:(?:roundIcon|icon)\\s*=\\s*"@(?:mipmap|drawable)/([^\"]+)"', s)
+          def refs(s): return re.findall(r'android:(?:roundIcon|icon)\s*=\s*"@(?:mipmap|drawable)/([^\"]+)"', s)
           cur_refs, old_refs = refs(cur_manifest.read_text()), refs(old_manifest.read_text())
           if not cur_refs or not old_refs: raise SystemExit("Referência do ícone não encontrada nos manifests.")
           print("Ícones Rogu:", cur_refs, "| UI Glass:", old_refs)
@@ -184,10 +184,10 @@ jobs:
           if s.count(old_loop) != 2:
               raise SystemExit("Patch recusado: quantidade inesperada de loops.")
           s = s.replace(old_loop, "while (isCurrent(token))")
-          old_status = 'if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\n\\nDISPOSITIVOS:\\n$devices")'
+          old_status = 'if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")'
           if old_status not in s:
               raise SystemExit("Patch recusado: status de reconexão não encontrado.")
-          s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\\n\\nDISPOSITIVOS:\\n$devices")', 1)
+          s = s.replace(old_status, 'if (isCurrent(token)) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")', 1)
           old_retry = "if (running && !Thread.currentThread().isInterrupted) {"
           if old_retry not in s:
               raise SystemExit("Patch recusado: condição de repetição não encontrada.")
