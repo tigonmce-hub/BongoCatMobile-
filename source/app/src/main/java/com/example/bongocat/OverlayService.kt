@@ -38,6 +38,8 @@ class OverlayService : Service() {
     private lateinit var wm: WindowManager
     private var root: LinearLayout? = null
     private var controls: LinearLayout? = null
+    private var compactToggleButton: TextView? = null
+    private var closeOverlayButton: TextView? = null
     private var settings: LinearLayout? = null
     private var cat: CatOverlayView? = null
     private lateinit var params: WindowManager.LayoutParams
@@ -619,8 +621,10 @@ class OverlayService : Service() {
         bar.addView(button("☰ Opções", true) { toggleSettings() })
         bar.addView(button("−", true) { resize(-30) })
         bar.addView(button("+", true) { resize(30) })
-        bar.addView(button("Compacto", true) { toggleCompact() })
-        bar.addView(button("×", true) { stopSelf() })
+        compactToggleButton=button("Compacto", true) { toggleCompact() }
+        bar.addView(compactToggleButton)
+        closeOverlayButton=button("×", true) { stopSelf() }
+        bar.addView(closeOverlayButton)
         controls = bar
 
         val settingsPanel = LinearLayout(this).apply {
@@ -994,7 +998,7 @@ class OverlayService : Service() {
         }
         container.addView(barScroller,LinearLayout.LayoutParams(-1,-2))
         container.alpha=opacity/100f
-        controls?.visibility=if(compact) View.GONE else View.VISIBLE
+        controls?.visibility=View.VISIBLE
         val panelWidth=dp(340).coerceAtMost((resources.displayMetrics.widthPixels-dp(24)).coerceAtLeast(dp(240)))
         val settingsScrollView=ScrollView(this).apply{
             isFillViewport=false
@@ -1009,6 +1013,7 @@ class OverlayService : Service() {
         settingsScroll=settingsScrollView
         container.addView(settingsScrollView)
         root = container
+        applyCompactUi()
 
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else WindowManager.LayoutParams.TYPE_PHONE
@@ -1072,11 +1077,20 @@ class OverlayService : Service() {
         updateWindow()
     }
 
+    private fun applyCompactUi() {
+        val bar=controls ?: return
+        compactToggleButton?.text=if(compact) "Expandir" else "Compacto"
+        for(index in 0 until bar.childCount) {
+            val child=bar.getChildAt(index)
+            child.visibility=if(!compact || child===compactToggleButton || child===closeOverlayButton) View.VISIBLE else View.GONE
+        }
+        if(compact) settingsScroll?.visibility=View.GONE
+    }
+
     private fun toggleCompact() {
         compact = !compact
         getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putBoolean("compact_mode",compact).apply()
-        controls?.visibility = if (compact) View.GONE else View.VISIBLE
-        settingsScroll?.visibility = View.GONE
+        applyCompactUi()
         updateWindow()
     }
 
@@ -1098,7 +1112,7 @@ class OverlayService : Service() {
         catParams.width=(catSize*stretchX).toInt().coerceAtMost((screenWidth-dp(16)).coerceAtLeast(dp(120)))
         catParams.height=(catSize*.579f*stretchY).toInt().coerceAtLeast(dp(80))
         catParams.x=params.x.coerceIn(0,(screenWidth-catParams.width).coerceAtLeast(0))
-        val desiredY=params.y+(if(compact) 0 else view.measuredHeight)
+        val desiredY=params.y+view.measuredHeight
         catParams.y=desiredY.coerceIn(0,(screenHeight-catParams.height-dp(16)).coerceAtLeast(0))
         try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (e: Exception) {
             android.util.Log.w("BombiOverlay","Não foi possível reposicionar o personagem",e)
