@@ -227,6 +227,71 @@ class MainActivity : Activity() {
         minWidth = dp(sizeDp); minHeight = dp(sizeDp)
     }
 
+    /** Roleta desenhada de verdade: setores, prêmios e ponteiro, sem emoji estático. */
+    private inner class RewardWheelView : View(this@MainActivity) {
+        private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            textSize = dp(13).toFloat()
+        }
+        private val colors = intArrayOf(
+            Color.rgb(72, 132, 255), Color.rgb(139, 92, 246),
+            Color.rgb(236, 72, 153), Color.rgb(245, 158, 11),
+            Color.rgb(16, 185, 129), Color.rgb(59, 130, 246),
+            Color.rgb(168, 85, 247), Color.rgb(14, 165, 233)
+        )
+        private val prizes = arrayOf("10", "15", "20", "30", "50", "15", "10", "MOLDURA")
+
+        init {
+            contentDescription = "Roleta com prêmios de 10, 15, 20, 30 e 50 mensagens e moldura"
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val side = min(width, height).toFloat()
+            val inset = dp(7).toFloat()
+            val bounds = android.graphics.RectF(
+                (width - side) / 2f + inset, (height - side) / 2f + inset,
+                (width + side) / 2f - inset, (height + side) / 2f - inset
+            )
+            canvas.save()
+            canvas.rotate(-90f, width / 2f, height / 2f)
+            for (i in prizes.indices) {
+                fill.color = colors[i]
+                canvas.drawArc(bounds, i * 45f, 45.5f, true, fill)
+                val angle = Math.toRadians(i * 45.0 + 22.5)
+                val radius = side * 0.31f
+                val x = width / 2f + kotlin.math.cos(angle).toFloat() * radius
+                val y = height / 2f + kotlin.math.sin(angle).toFloat() * radius
+                canvas.save()
+                canvas.rotate(i * 45f + 22.5f, x, y)
+                canvas.drawText(prizes[i], x, y + dp(4), label)
+                canvas.restore()
+            }
+            fill.color = Color.WHITE
+            fill.setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.argb(100, 0, 0, 0))
+            canvas.drawCircle(width / 2f, height / 2f, side * 0.105f, fill)
+            fill.clearShadowLayer()
+            fill.color = Color.rgb(75, 91, 210)
+            canvas.drawCircle(width / 2f, height / 2f, side * 0.065f, fill)
+            canvas.restore()
+            fill.color = Color.WHITE
+            val cx = width / 2f
+            val top = (height - side) / 2f
+            val pointer = android.graphics.Path().apply {
+                moveTo(cx, top - dp(1).toFloat())
+                lineTo(cx - dp(12), top + dp(20).toFloat())
+                lineTo(cx + dp(12), top + dp(20).toFloat())
+                close()
+            }
+            fill.setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), Color.DKGRAY)
+            canvas.drawPath(pointer, fill)
+            fill.clearShadowLayer()
+        }
+    }
+
     // ───────────────────────── Página ─────────────────────────
 
     private fun buildPage(): ScrollView {
@@ -260,6 +325,32 @@ class MainActivity : Activity() {
         val sv = buildPage()
         scroll = sv
         rootFrame.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
+        if (screen == 6) {
+            val aiBubble = TextView(this).apply {
+                text = "✦"
+                textSize = 27f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = "Abrir Bombi AI"
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    colors = intArrayOf(Color.rgb(105, 87, 255), Color.rgb(45, 155, 255))
+                    gradientType = GradientDrawable.LINEAR_GRADIENT
+                    cornerRadius = dp(32).toFloat()
+                    setStroke(dp(2), Color.argb(150, 255, 255, 255))
+                }
+                elevation = dp(12).toFloat()
+                GlassUi.asButton(this)
+                GlassUi.pressable(this) {
+                    loadBombiProfile { profile -> aiProfile = profile; if (screen == 7) refresh() }
+                    go(7)
+                }
+            }
+            rootFrame.addView(aiBubble, FrameLayout.LayoutParams(dp(62), dp(62), Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = dp(22)
+                bottomMargin = dp(26) + insetBottom
+            })
+        }
         applyInsets()
         if (animate) {
             val c = content ?: return
@@ -1081,11 +1172,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         balance.addView(txt("SALDO ATUAL", 11.5f, GlassUi.accent, 700, 0.08f))
         balance.addView(txt("${aiProfile.optInt("messages", 0)} mensagens", 20f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
         root.addView(balance, lp(MATCH, WRAP, top = 14))
-        val wheel = TextView(this).apply {
-            text = "🎡"; textSize = 104f; gravity = Gravity.CENTER
-            background = GlassUi.glass(context, 120f, strong = true)
-            setPadding(dp(26), dp(22), dp(26), dp(22))
-        }
+        val wheel = RewardWheelView()
         val wheelCard = card()
         wheelCard.gravity = Gravity.CENTER
         wheelCard.addView(wheel, lp(dp(190), dp(190)))
@@ -1167,10 +1254,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
-        root.addView(listRow("🤖", "Bombi AI", "Assistente exclusivo do aplicativo") {
-            loadBombiProfile { profile -> aiProfile = profile; if (screen == 7) refresh() }
-            go(7)
-        }, lp(MATCH, WRAP, top = 12))
         root.addView(listRow("🎡", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
             loadBombiProfile { profile -> aiProfile = profile; if (screen == 9) refresh() }
             go(9)
