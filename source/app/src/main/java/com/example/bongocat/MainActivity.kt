@@ -1209,6 +1209,26 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             })
             if (id != "frame_rainbow") frames.addView(divider(54))
         }
+
+        if (betaRole == "creator_admin") {
+            creatorRequest(JSONObject().put("action", "catalog-list")) { result ->
+                val items = result.optJSONArray("items") ?: return@creatorRequest
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    if (item.optString("kind") != "frame" || !item.optBoolean("is_published")) continue
+                    val id = item.optString("slug")
+                    if (frameNames.any { it.first == id }) continue
+                    val label = "🖼️ " + item.optString("title")
+                    frames.addView(divider(54))
+                    frames.addView(listRow("🖼️", label, "Item do catálogo • Criador") {
+                        prefs.edit().putString("profile_frame", id).apply()
+                        Toast.makeText(this, label + " selecionada", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    })
+                }
+            }
+        }
+
         root.addView(frames, lp(MATCH, WRAP, top = 14))
 
         val png = card()
