@@ -638,9 +638,32 @@ class CatOverlayView(context: Context) : View(context) {
         val background = mverBitmap("morekeys/mousebg.png") ?: return
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
         drawBackgroundColor(canvas,preserveMverHead=true)
-        // A foto substitui apenas a área de cenário. Preserve a silhueta da cabeça
-        // que faz parte do sprite-base; rosto, braços, patas e periféricos vêm depois.
-        drawBackgroundTexture(canvas,preserveMverHead=true)
+        // A foto deve preencher o cenário inteiro, inclusive a área que antes
+        // ficava vazia ao redor/atrás da cabeça. Em seguida recompomos somente
+        // a silhueta original do Mver por cima da foto, sem deixar o fundo rosa
+        // do sprite-base formar uma placa/polígono atrás do personagem.
+        val customBackground = textures["background"]
+        if (customBackground != null && !customBackground.isRecycled) {
+            drawBackgroundTexture(canvas)
+            val headMask = Path().apply {
+                moveTo(0f,153f)
+                lineTo(171f,108f)
+                cubicTo(205f,82f,247f,62f,266f,53f)
+                cubicTo(279f,37f,288f,19f,297f,20f)
+                cubicTo(307f,21f,309f,45f,316f,54f)
+                cubicTo(365f,67f,410f,88f,442f,107f)
+                lineTo(475f,88f)
+                cubicTo(490f,94f,485f,145f,473f,172f)
+                lineTo(505f,240f)
+                close()
+            }
+            canvas.save()
+            canvas.clipPath(headMask)
+            canvas.drawBitmap(background, null, RectF(0f,0f,612f,354f), spritePaint)
+            canvas.restore()
+        } else {
+            drawBackgroundTexture(canvas,preserveMverHead=true)
+        }
         // Texturas personalizadas são aplicadas dentro dos periféricos Mver,
         // antes dos sprites de teclas/mãos, para preservar seus contornos.
         val mverPad=Path().apply {
