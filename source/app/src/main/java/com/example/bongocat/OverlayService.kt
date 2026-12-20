@@ -187,6 +187,11 @@ class OverlayService : Service() {
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
                     if(down) { cat?.keyDown(code) } else cat?.keyUp(code)
                 }
+                KeyCaptureService.ACTION_ACCESSIBILITY_KEY_STATE -> {
+                    val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
+                    val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
+                    if(down) { cat?.keyDownFromAccessibility(code) } else cat?.keyUpFromAccessibility(code)
+                }
                 KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) { cat?.mouseDown() } else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
@@ -228,6 +233,7 @@ class OverlayService : Service() {
             val filter = IntentFilter().apply {
                 addAction(KeyCaptureService.ACTION_KEY_TAP)
                 addAction(KeyCaptureService.ACTION_KEY_STATE)
+                addAction(KeyCaptureService.ACTION_ACCESSIBILITY_KEY_STATE)
                 addAction(KeyCaptureService.ACTION_MOUSE_BUTTON)
                 addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
                 addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
