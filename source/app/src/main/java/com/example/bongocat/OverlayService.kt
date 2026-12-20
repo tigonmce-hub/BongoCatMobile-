@@ -111,8 +111,10 @@ class OverlayService : Service() {
             }
         }
         override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            // AccessibilityService é a única fonte de teclas em todos os modos.
-            // Usar também os eventos do getevent duplicava cada pressionamento.
+            // Teclas físicas e virtuais do GG Mouse Pro chegam pelo monitor Shizuku.
+            inputMonitorHandler.post {
+                if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode)
+            }
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
@@ -250,18 +252,6 @@ class OverlayService : Service() {
             mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
-            KeyCaptureService.keyStateListener = { code, down ->
-                val target = cat
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    if (down) { target?.keyDown(code) }
-                    else target?.keyUp(code)
-                } else {
-                    target?.let { view -> view.post {
-                        if (down) { view.keyDown(code) }
-                        else view.keyUp(code)
-                    } }
-                }
-            }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -1225,7 +1215,6 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
-        KeyCaptureService.keyStateListener = null
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
