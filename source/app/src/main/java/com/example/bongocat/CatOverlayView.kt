@@ -82,7 +82,12 @@ class CatOverlayView(context: Context) : View(context) {
     fun setSmokeEnabled(enabled:Boolean){smokeEnabled=enabled;invalidate()}
     fun resetMouseTracking(){lastMouseX=Float.NaN;lastMouseY=Float.NaN}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
-    fun setRgbEnabled(enabled:Boolean){rgbEnabled=enabled;invalidate()}
+    fun setRgbEnabled(enabled:Boolean){
+        if(rgbEnabled==enabled) return
+        rgbEnabled=enabled
+        if(enabled && isAttachedToWindow) startRgbAnimator() else if(!enabled) stopRgbAnimator()
+        invalidate()
+    }
     fun setMverFace(face:Int){selectedMverFace=face.coerceIn(0,3);invalidate()}
     fun setSkin(skin:String){
         val requested=skin.lowercase()
@@ -237,8 +242,32 @@ class CatOverlayView(context: Context) : View(context) {
         c.restore()
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
-    override fun onAttachedToWindow(){super.onAttachedToWindow(); sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite; if(rgbAnimator==null)rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply{duration=5200;repeatCount=ValueAnimator.INFINITE;addUpdateListener{rgbPhase=it.animatedValue as Float;if(rgbEnabled)invalidate()};start()}}
-    override fun onDetachedFromWindow(){rgbAnimator?.cancel();rgbAnimator=null;keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel();super.onDetachedFromWindow()}
+    private fun startRgbAnimator(){
+        if(!rgbEnabled || rgbAnimator!=null || !ValueAnimator.areAnimatorsEnabled()) return
+        rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply {
+            duration=5200L
+            repeatCount=ValueAnimator.INFINITE
+            addUpdateListener {
+                rgbPhase=it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+    private fun stopRgbAnimator(){
+        rgbAnimator?.cancel()
+        rgbAnimator=null
+    }
+    override fun onAttachedToWindow(){
+        super.onAttachedToWindow()
+        sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite
+        startRgbAnimator()
+    }
+    override fun onDetachedFromWindow(){
+        stopRgbAnimator()
+        keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel()
+        super.onDetachedFromWindow()
+    }
 
     /** UP permanece visível até o evento real de pressionar. */
     private val heldKeys = linkedSetOf<Int>()
