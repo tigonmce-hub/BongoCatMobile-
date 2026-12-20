@@ -161,7 +161,9 @@ class CatOverlayView(context: Context) : View(context) {
                     lineTo(475f,88f)
                     cubicTo(490f,94f,485f,145f,473f,172f)
                     lineTo(505f,240f)
-                    lineTo(612f,231f)
+                    // Fecha diretamente na extremidade esquerda da linha da mesa.
+                    // Não estender a máscara até o canto direito: isso invadia a área
+                    // do cenário e fazia a foto cobrir partes do personagem.
                     close()
                 } else {
                     moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
