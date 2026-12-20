@@ -80,7 +80,7 @@ jobs:
               }
           }
           EOF
-          gradle -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleRelease --stacktrace 2>&1 | tee build.log
+          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleRelease --stacktrace 2>&1 | tee build.log
 
       - name: Publicar log
         if: always()
