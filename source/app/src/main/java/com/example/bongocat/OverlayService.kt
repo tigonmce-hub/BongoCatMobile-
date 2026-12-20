@@ -537,13 +537,13 @@ class OverlayService : Service() {
         dialog.window?.let { window ->
             window.setBackgroundDrawableResource(android.R.color.transparent)
             window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            window.setLayout(dp(330),WindowManager.LayoutParams.WRAP_CONTENT)
+            window.setLayout(dp(330).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)),WindowManager.LayoutParams.WRAP_CONTENT)
             window.setGravity(Gravity.CENTER)
         }
         cat?.resetMouseTracking()
         dialog.setOnDismissListener { cat?.resetMouseTracking() }
         dialog.show()
-        dialog.window?.setLayout(dp(330),WindowManager.LayoutParams.WRAP_CONTENT)
+        dialog.window?.setLayout(dp(330).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)),WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
     private fun playTone(tone:Int){
