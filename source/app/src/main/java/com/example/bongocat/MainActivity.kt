@@ -1230,6 +1230,37 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
 
         root.addView(frames, lp(MATCH, WRAP, top = 14))
+        val communityLooks = card()
+        communityLooks.addView(txt("FONTES E ACESSÓRIOS DA COMUNIDADE", 11.5f, GlassUi.accent, 700, 0.08f))
+        communityLooks.addView(txt("Itens publicados pelo Creator Studio aparecem aqui.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
+        val lookList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        communityLooks.addView(lookList, lp(MATCH, WRAP, top = 8))
+        publicCatalogRequest { items ->
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val kind = item.optString("kind")
+                val title = item.optString("title")
+                val asset = item.optString("asset_uri")
+                if (kind == "font") {
+                    lookList.addView(listRow("🔤", title, "Fonte de perfil") {
+                        if (asset.startsWith("http")) {
+                            prefs.edit().putString("profile_font", item.optString("slug")).apply()
+                            Toast.makeText(this, "Fonte selecionada. A aplicação visual completa depende da integração do arquivo ao tema.", Toast.LENGTH_LONG).show()
+                            refresh()
+                        } else Toast.makeText(this, "Esta fonte ainda não tem arquivo associado.", Toast.LENGTH_SHORT).show()
+                    })
+                } else if (kind == "accessory" && asset.isNotBlank()) {
+                    lookList.addView(listRow("🎀", title, "Aplicar acessório ao Bombi") {
+                        prefs.edit().putString("texture_accessory", asset).apply()
+                        sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_URI, asset))
+                        Toast.makeText(this, "Acessório aplicado.", Toast.LENGTH_SHORT).show()
+                    })
+                }
+            }
+            if (lookList.childCount == 0) lookList.addView(txt("Ainda não há fontes ou acessórios publicados.", 12.5f, GlassUi.muted))
+        }
+        root.addView(communityLooks, lp(MATCH, WRAP, top = 14))
+
 
         val png = card()
         png.addView(txt("ACESSÓRIOS PNG", 11.5f, GlassUi.accent, 700, 0.08f))
