@@ -47,8 +47,6 @@ class KeyCaptureService : AccessibilityService() {
         serviceInfo = serviceInfo.apply {
             eventTypes = eventTypes or
                 AccessibilityEvent.TYPE_VIEW_CLICKED or
-                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or
-                AccessibilityEvent.TYPE_VIEW_HOVER_EXIT or
                 AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
         }
         applyKeyFilterMode()
