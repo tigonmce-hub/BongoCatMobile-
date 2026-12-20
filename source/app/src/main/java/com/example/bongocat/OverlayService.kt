@@ -100,10 +100,11 @@ class OverlayService : Service() {
     }
     private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
         override fun onMouseMove(x: Float, y: Float) {
-            if (isShizukuInputMode()) enqueueMouseMove(x, y)
+            // O monitor Shizuku observa o mouse físico em todos os modos,
+            // inclusive quando o usuário não está usando um mapeador.
+            enqueueMouseMove(x, y)
         }
         override fun onMouseButton(down: Boolean) {
-            if (!isShizukuInputMode()) return
             inputMonitorHandler.post {
                 if (down) { cat?.mouseDown() }
                 else cat?.mouseUp()
@@ -277,7 +278,9 @@ class OverlayService : Service() {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
                 Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
-                if (isShizukuInputMode()) startShizukuInputMonitor()
+                // Se Shizuku já estiver autorizado, iniciar o monitor também no modo Seguro.
+                // Assim o mouse físico continua sendo observado sem selecionar GG/Completo. 
+                startShizukuInputMonitor()
             } catch (e: Exception) {
                 android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
             }
@@ -684,7 +687,8 @@ class OverlayService : Service() {
     private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku" || mouseMode == "gg"
 
     private fun startShizukuInputMonitor() {
-        if (!isShizukuInputMode()) return
+        // Captura física independente do modo visual selecionado. A função continua
+        // inofensiva quando Shizuku não está instalado/autorizado: apenas não conecta.
         if (inputMonitorBound || inputMonitor != null) return
         try {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
