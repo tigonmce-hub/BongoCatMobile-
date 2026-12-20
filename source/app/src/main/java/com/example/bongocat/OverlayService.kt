@@ -96,22 +96,25 @@ class OverlayService : Service() {
 
     private val inputMonitorArgs by lazy {
         Shizuku.UserServiceArgs(ComponentName(packageName, ShizukuInputUserService::class.java.name))
-            .tag("bombi-input-reader").version(1).daemon(false).processNameSuffix("bombi_input")
+            .tag("bombi-input-reader").version(2).daemon(false).processNameSuffix("bombi_input")
     }
     private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
         override fun onMouseMove(x: Float, y: Float) {
-            if (isShizukuInputMode()) enqueueMouseMove(x, y)
+            // O monitor Shizuku observa o mouse físico em todos os modos,
+            // inclusive quando o usuário não está usando um mapeador.
+            enqueueMouseMove(x, y)
         }
         override fun onMouseButton(down: Boolean) {
-            if (!isShizukuInputMode()) return
             inputMonitorHandler.post {
                 if (down) { cat?.mouseDown() }
                 else cat?.mouseUp()
             }
         }
         override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            // AccessibilityService é a única fonte de teclas em todos os modos.
-            // Usar também os eventos do getevent duplicava cada pressionamento.
+            // Teclas físicas e virtuais do GG Mouse Pro chegam pelo monitor Shizuku.
+            inputMonitorHandler.post {
+                if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode)
+            }
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
@@ -139,7 +142,7 @@ class OverlayService : Service() {
                 hasPendingMousePosition = false
             }
             // Evita deixar a pata presa caso o monitor caia durante um clique.
-            inputMonitorHandler.post { cat?.mouseUp(); cat?.resetMouseTracking() }
+            inputMonitorHandler.post { cat?.mouseUp(); cat?.releasePhysicalKeys(); cat?.resetMouseTracking() }
             inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
@@ -184,6 +187,11 @@ class OverlayService : Service() {
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
                     if(down) { cat?.keyDown(code) } else cat?.keyUp(code)
                 }
+                KeyCaptureService.ACTION_ACCESSIBILITY_KEY_STATE -> {
+                    val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
+                    val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
+                    if(down) { cat?.keyDownFromAccessibility(code) } else cat?.keyUpFromAccessibility(code)
+                }
                 KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) { cat?.mouseDown() } else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
@@ -225,6 +233,7 @@ class OverlayService : Service() {
             val filter = IntentFilter().apply {
                 addAction(KeyCaptureService.ACTION_KEY_TAP)
                 addAction(KeyCaptureService.ACTION_KEY_STATE)
+                addAction(KeyCaptureService.ACTION_ACCESSIBILITY_KEY_STATE)
                 addAction(KeyCaptureService.ACTION_MOUSE_BUTTON)
                 addAction(KeyCaptureService.ACTION_MOUSE_MOVE)
                 addAction(KeyCaptureService.ACTION_MOUSE_CLICK)
@@ -249,18 +258,6 @@ class OverlayService : Service() {
             mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
-            KeyCaptureService.keyStateListener = { code, down ->
-                val target = cat
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    if (down) { target?.keyDown(code) }
-                    else target?.keyUp(code)
-                } else {
-                    target?.let { view -> view.post {
-                        if (down) { view.keyDown(code) }
-                        else view.keyUp(code)
-                    } }
-                }
-            }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -277,7 +274,9 @@ class OverlayService : Service() {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
                 Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
-                if (isShizukuInputMode()) startShizukuInputMonitor()
+                // Se Shizuku já estiver autorizado, iniciar o monitor também no modo Seguro.
+                // Assim o mouse físico continua sendo observado sem selecionar GG/Completo. 
+                startShizukuInputMonitor()
             } catch (e: Exception) {
                 android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
             }
@@ -530,7 +529,7 @@ class OverlayService : Service() {
             window.setGravity(Gravity.CENTER)
         }
         cat?.resetMouseTracking()
-        dialog.setOnDismissListener { cat?.mouseUp(); cat?.resetMouseTracking() }
+        dialog.setOnDismissListener { cat?.mouseUp(); cat?.releasePhysicalKeys(); cat?.resetMouseTracking() }
         dialog.show()
         dialog.window?.setLayout(dp(340).coerceAtMost(resources.displayMetrics.widthPixels - dp(24)), WindowManager.LayoutParams.WRAP_CONTENT)
     }
@@ -684,7 +683,8 @@ class OverlayService : Service() {
     private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku" || mouseMode == "gg"
 
     private fun startShizukuInputMonitor() {
-        if (!isShizukuInputMode()) return
+        // Captura física independente do modo visual selecionado. A função continua
+        // inofensiva quando Shizuku não está instalado/autorizado: apenas não conecta.
         if (inputMonitorBound || inputMonitor != null) return
         try {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
@@ -706,6 +706,7 @@ class OverlayService : Service() {
             hasPendingMousePosition = false
         }
         cat?.mouseUp()
+        cat?.releasePhysicalKeys()
         cat?.resetMouseTracking()
         try { inputMonitor?.stop() } catch (_: Exception) {}
         try {
@@ -1221,7 +1222,6 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
-        KeyCaptureService.keyStateListener = null
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
