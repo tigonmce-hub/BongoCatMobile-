@@ -1,4 +1,5 @@
 # Build da versão beta protegida; R8 minifica e ofusca o código do app.
+# Build acionado para validar a correção de captura do GG Mouse Pro.
 name: Gerar APK Bombi Cat Mobile (Beta Protegida)
 
 on:
