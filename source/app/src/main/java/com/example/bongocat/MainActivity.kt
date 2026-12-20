@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private var loginBusy = false
     private var aiBusy = false
     private val aiHistory = mutableListOf<JSONObject>()
+    private var aiProfile = JSONObject()
     @Volatile private var validatingSession = false
     private var loginStatus: TextView? = null
     private var animating = false
@@ -237,6 +238,8 @@ class MainActivity : Activity() {
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
             7 -> buildAiAssistant(c)
+            8 -> buildProfile(c)
+            9 -> buildDailyRoulette(c)
             else -> buildHome(c)
         }
         val contentWidth = min(resources.displayMetrics.widthPixels, dp(560))
@@ -887,7 +890,13 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(chip("ASSISTENTE", GlassUi.accent))
         root.addView(top, lp(MATCH, WRAP))
-        root.addView(heading("Bombi AI 🤖", "Seu assistente para personalizar e entender o Bombi."), lp(MATCH, WRAP, top = 18))
+        root.addView(heading("Bombi AI 🤖", "Uma IA feita exclusivamente para o Bombi Cat Mobile."), lp(MATCH, WRAP, top = 18))
+        val balance = aiProfile.optInt("messages", 0)
+        val quota = card(padding = 16)
+        quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
+        quota.addView(txt("$balance mensagens disponíveis", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        quota.addView(btn("🎡  Girar roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
+        root.addView(quota, lp(MATCH, WRAP, top = 12))
         val intro = card()
         intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
         intro.addView(txt("Tirar dúvidas sobre teclado, mouse, skins, acessórios PNG e configurações do aplicativo.", 14.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 8))
@@ -934,6 +943,155 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(txt("A IA precisa de conexão com a internet. Não envie senhas ou informações pessoais.", 12f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 12))
     }
 
+    private fun accountRequest(action: String, extra: JSONObject = JSONObject(), callback: (JSONObject) -> Unit) {
+        val token = betaSessionToken
+        if (token.isNullOrBlank()) {
+            Toast.makeText(this, "Entre na sua conta beta para continuar.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Thread {
+            val result = try {
+                val connection = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-ai").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 12000; readTimeout = 20000; doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("apikey", BETA_PUBLISHABLE_KEY)
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                val payload = JSONObject(extra.toString()).put("action", action)
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                JSONObject(response.ifBlank { "{}" })
+            } catch (_: Exception) { JSONObject().put("error", "Sem conexão. Tente novamente.") }
+            runOnUiThread { callback(result) }
+        }.start()
+    }
+
+    private fun loadBombiProfile(callback: (JSONObject) -> Unit) {
+        accountRequest("profile_get") { result ->
+            val profile = result.optJSONObject("profile")
+            if (profile != null) callback(profile)
+            else {
+                Toast.makeText(this, result.optString("error", "Não foi possível carregar o perfil."), Toast.LENGTH_SHORT).show()
+                callback(aiProfile)
+            }
+        }
+    }
+
+    private fun buildProfile(root: LinearLayout) {
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(backButton { go(6) })
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(chip("MEU PERFIL", GlassUi.accent))
+        root.addView(top, lp(MATCH, WRAP))
+        root.addView(heading("Seu perfil 🐾", "Escolha como você aparece na comunidade Bombi."), lp(MATCH, WRAP, top = 18))
+        val profileCard = card()
+        profileCard.addView(txt("NOME", 11.5f, GlassUi.accent, 700, 0.08f))
+        val name = EditText(this).apply {
+            setText(aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover")))
+            hint = "Seu nome"; textSize = 16f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted)
+            background = GlassUi.glass(context, 16f, strong = true); setPadding(dp(14), dp(12), dp(14), dp(12))
+            filters = arrayOf(android.text.InputFilter.LengthFilter(24))
+        }
+        profileCard.addView(name, lp(MATCH, WRAP, top = 8))
+        profileCard.addView(txt("BIOGRAFIA", 11.5f, GlassUi.accent, 700, 0.08f), lp(MATCH, WRAP, top = 16))
+        val bio = EditText(this).apply {
+            setText(aiProfile.optString("bio", prefs.getString("profile_bio", "")))
+            hint = "Conte um pouquinho sobre você..."; textSize = 14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted)
+            background = GlassUi.glass(context, 16f, strong = true); setPadding(dp(14), dp(12), dp(14), dp(12))
+            minLines = 2; maxLines = 3; filters = arrayOf(android.text.InputFilter.LengthFilter(100))
+        }
+        profileCard.addView(bio, lp(MATCH, WRAP, top = 8))
+        profileCard.addView(btn("Salvar perfil", Look.PRIMARY) {
+            val n = name.text.toString().trim(); val b = bio.text.toString().trim()
+            if (n.isEmpty()) { name.error = "Escolha um nome"; return@btn }
+            accountRequest("profile_save", JSONObject().put("name", n).put("bio", b)) { result ->
+                val p = result.optJSONObject("profile")
+                if (p != null) {
+                    aiProfile = p
+                    prefs.edit().putString("profile_name", n).putString("profile_bio", b).apply()
+                    Toast.makeText(this, "Perfil salvo!", Toast.LENGTH_SHORT).show()
+                    refresh()
+                } else Toast.makeText(this, result.optString("error", "Não foi possível salvar."), Toast.LENGTH_LONG).show()
+            }
+        }, lp(MATCH, WRAP, top = 14))
+        root.addView(profileCard, lp(MATCH, WRAP, top = 18))
+
+        val cosmetics = aiProfile.optJSONArray("cosmetics") ?: org.json.JSONArray()
+        val frames = card()
+        frames.addView(txt("MOLDURA DO PERFIL", 11.5f, GlassUi.accent, 700, 0.08f))
+        frames.addView(txt("As molduras especiais são desbloqueadas na roleta diária.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        val frameNames = listOf("frame_blue" to "🔵 Moldura Azul", "frame_stars" to "✨ Moldura Estrelada", "frame_rainbow" to "🌈 Moldura Arco-íris")
+        frameNames.forEach { (id, label) ->
+            val unlocked = (0 until cosmetics.length()).any { cosmetics.optString(it) == id }
+            frames.addView(listRow(if (unlocked) "🖼️" else "🔒", label, if (unlocked) "Desbloqueada" else "Ganhe na roleta diária") {
+                if (unlocked) {
+                    prefs.edit().putString("profile_frame", id).apply()
+                    Toast.makeText(this, "$label selecionada", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "Essa moldura ainda está bloqueada.", Toast.LENGTH_SHORT).show()
+            })
+            if (id != "frame_rainbow") frames.addView(divider(54))
+        }
+        root.addView(frames, lp(MATCH, WRAP, top = 14))
+
+        val png = card()
+        png.addView(txt("ACESSÓRIOS PNG", 11.5f, GlassUi.accent, 700, 0.08f))
+        png.addView(txt("Adicione uma coroa ou outro PNG transparente por cima do Bombi.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        png.addView(listRow("👑", "Escolher acessório PNG", "Importar da galeria") { chooseAccessory() })
+        png.addView(divider(54))
+        png.addView(listRow("↕️", "Ajustar acessório", "Mudar posição e tamanho") { adjustAccessory() })
+        png.addView(divider(54))
+        png.addView(listRow("✕", "Remover acessório", "Retirar o PNG atual") {
+            prefs.edit().remove("texture_accessory").apply()
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
+            Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
+        })
+        root.addView(png, lp(MATCH, WRAP, top = 14))
+    }
+
+    private fun buildDailyRoulette(root: LinearLayout) {
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(backButton { go(6) })
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(chip("RECOMPENSA DIÁRIA", GlassUi.accent))
+        root.addView(top, lp(MATCH, WRAP))
+        root.addView(heading("Roleta diária 🎡", "Uma tentativa por dia. Os prêmios são adicionados automaticamente."), lp(MATCH, WRAP, top = 18))
+        val balance = card(padding = 16)
+        balance.addView(txt("SALDO ATUAL", 11.5f, GlassUi.accent, 700, 0.08f))
+        balance.addView(txt("${aiProfile.optInt("messages", 0)} mensagens", 20f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        root.addView(balance, lp(MATCH, WRAP, top = 14))
+        val wheel = TextView(this).apply {
+            text = "🎡"; textSize = 104f; gravity = Gravity.CENTER
+            background = GlassUi.glass(context, 120f, strong = true)
+            setPadding(dp(26), dp(22), dp(26), dp(22))
+        }
+        val wheelCard = card()
+        wheelCard.gravity = Gravity.CENTER
+        wheelCard.addView(wheel, lp(dp(190), dp(190)))
+        wheelCard.addView(txt("10 • 15 • 20 • 30 • 50 mensagens\nMolduras especiais raras", 14f, GlassUi.muted, 500).apply { gravity = Gravity.CENTER },
+            lp(MATCH, WRAP, top = 14))
+        val canRoll = aiProfile.optBoolean("can_roll", true)
+        wheelCard.addView(btn(if (canRoll) "GIRAR AGORA" else "VOLTE AMANHÃ", Look.PRIMARY) {
+            if (!aiProfile.optBoolean("can_roll", true)) {
+                Toast.makeText(this, "Você já girou hoje. Volte amanhã!", Toast.LENGTH_SHORT).show()
+                return@btn
+            }
+            val animator = android.animation.ObjectAnimator.ofFloat(wheel, View.ROTATION, 0f, 1440f)
+            animator.duration = 2400
+            animator.start()
+            accountRequest("roulette") { result ->
+                val claimed = result.optBoolean("claimed", false)
+                val prize = result.optString("reward", result.optString("error", "Não foi possível girar."))
+                val p = result.optJSONObject("profile")
+                if (p != null) aiProfile = p
+                Toast.makeText(this, if (claimed) "🎉 Você ganhou: $prize!" else prize, Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        }, lp(MATCH, WRAP, top = 18))
+        root.addView(wheelCard, lp(MATCH, WRAP, top = 14))
+    }
+
     private fun sendAiMessage(message: String, onReply: (String) -> Unit) {
         if (betaSessionToken.isNullOrBlank()) {
             Toast.makeText(this, "Entre na sua conta beta para usar o Bombi AI.", Toast.LENGTH_LONG).show()
@@ -973,11 +1131,28 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildHome(root: LinearLayout) {
-        root.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent), LinearLayout.LayoutParams(WRAP, WRAP))
+        val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        homeTop.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent))
+        homeTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val profileIcon = iconTile("👤", 46)
+        profileIcon.contentDescription = "Abrir perfil"
+        GlassUi.pressable(profileIcon) {
+            go(8)
+            loadBombiProfile { profile -> aiProfile = profile; if (screen == 8) refresh() }
+        }
+        homeTop.addView(profileIcon)
+        root.addView(homeTop, lp(MATCH, WRAP))
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
-        root.addView(listRow("🤖", "Bombi AI", "Converse com o assistente inteligente") { go(7) }, lp(MATCH, WRAP, top = 12))
+        root.addView(listRow("🤖", "Bombi AI", "Assistente exclusivo do aplicativo") {
+            loadBombiProfile { profile -> aiProfile = profile; if (screen == 7) refresh() }
+            go(7)
+        }, lp(MATCH, WRAP, top = 12))
+        root.addView(listRow("🎡", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
+            loadBombiProfile { profile -> aiProfile = profile; if (screen == 9) refresh() }
+            go(9)
+        }, lp(MATCH, WRAP, top = 8))
 
         val controls = card()
         controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -1170,6 +1345,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         when {
             screen == -2 -> super.onBackPressed()
             screen == -1 -> go(-2)
+            screen == 8 || screen == 9 || screen == 7 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
