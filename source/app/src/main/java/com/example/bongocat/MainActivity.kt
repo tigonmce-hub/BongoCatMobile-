@@ -1220,6 +1220,85 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(png, lp(MATCH, WRAP, top = 14))
     }
 
+    private fun buildSocialSection(root: LinearLayout) {
+        val panel = card()
+        panel.addView(txt("COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
+        panel.addView(txt("Perfil fechado: publicações visíveis somente para você e amigos aceitos. Não há mensagens privadas nem busca pública de pessoas.", 12.5f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 6))
+        val username = EditText(this).apply { hint="Nome de usuário da pessoa"; setSingleLine(true); textSize=14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted); background=GlassUi.glass(context,14f,strong=true); setPadding(dp(12),dp(10),dp(12),dp(10)) }
+        panel.addView(username,lp(MATCH,WRAP,top=12))
+        panel.addView(btn("Enviar solicitação de amizade",Look.GLASS){
+            val value=username.text.toString().trim()
+            if(value.isBlank()) username.error="Digite o usuário" else accountRequest("friend_add",JSONObject().put("username",value)){result->
+                val status=result.optString("status")
+                val message=when(status){"pending"->"Solicitação enviada.";"incoming"->"Essa pessoa já solicitou amizade.";"accepted"->"Vocês já são amigos.";else->result.optString("error","Não foi possível enviar.")}
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show()
+            }
+        },lp(MATCH,WRAP,top=8))
+        val requestsBox=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        panel.addView(txt("SOLICITAÇÕES RECEBIDAS",11f,GlassUi.accent,700),lp(MATCH,WRAP,top=18))
+        panel.addView(requestsBox,lp(MATCH,WRAP,top=6))
+        accountRequest("friend_requests"){result->
+            requestsBox.removeAllViews()
+            val items=result.optJSONArray("requests") ?: org.json.JSONArray()
+            if(items.length()==0) requestsBox.addView(txt("Nenhuma solicitação no momento.",12.5f,GlassUi.muted))
+            for(i in 0 until items.length()){
+                val item=items.optJSONObject(i) ?: continue
+                requestsBox.addView(txt(item.optString("name")+"  @"+item.optString("username"),14f,GlassUi.ink,600))
+                val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+                actions.addView(btn("Aceitar",Look.SUCCESS){accountRequest("friend_respond",JSONObject().put("request_id",item.optString("id")).put("accept",true)){refresh()}},lp(0,WRAP,end=5).also{it.weight=1f})
+                actions.addView(btn("Recusar",Look.GLASS){accountRequest("friend_respond",JSONObject().put("request_id",item.optString("id")).put("accept",false)){refresh()}},lp(0,WRAP,start=5).also{it.weight=1f})
+                requestsBox.addView(actions,lp(MATCH,WRAP,top=6,bottom=8))
+            }
+        }
+        val friendsBox=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        panel.addView(txt("SEUS AMIGOS",11f,GlassUi.accent,700),lp(MATCH,WRAP,top=18))
+        panel.addView(friendsBox,lp(MATCH,WRAP,top=6))
+        accountRequest("friends"){result->
+            friendsBox.removeAllViews()
+            val items=result.optJSONArray("friends") ?: org.json.JSONArray()
+            if(items.length()==0) friendsBox.addView(txt("Você ainda não tem amigos.",12.5f,GlassUi.muted))
+            for(i in 0 until items.length()){
+                val item=items.optJSONObject(i) ?: continue
+                val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+                row.addView(txt(item.optString("name")+"  @"+item.optString("username"),13.5f,GlassUi.ink,600),LinearLayout.LayoutParams(0,WRAP,1f))
+                row.addView(btn("Bloquear",Look.GLASS){
+                    android.app.AlertDialog.Builder(this).setTitle("Bloquear conta?").setMessage("A pessoa será removida dos amigos e não verá suas publicações.").setNegativeButton("Cancelar",null).setPositiveButton("Bloquear"){_,_->accountRequest("block_user",JSONObject().put("username",item.optString("username"))){refresh()}}.show()
+                })
+                friendsBox.addView(row,lp(MATCH,WRAP,top=8))
+            }
+        }
+        val postInput=EditText(this).apply{hint="Compartilhe algo com seus amigos (até 500 caracteres)";textSize=14f;setTextColor(GlassUi.ink);setHintTextColor(GlassUi.muted);minLines=2;maxLines=4;background=GlassUi.glass(context,14f,strong=true);setPadding(dp(12),dp(10),dp(12),dp(10));filters=arrayOf(android.text.InputFilter.LengthFilter(500))}
+        panel.addView(txt("NOVA PUBLICAÇÃO",11f,GlassUi.accent,700),lp(MATCH,WRAP,top=18))
+        panel.addView(postInput,lp(MATCH,WRAP,top=6))
+        panel.addView(btn("Publicar para meus amigos",Look.PRIMARY){
+            val value=postInput.text.toString().trim()
+            if(value.isBlank()) postInput.error="Escreva algo antes de publicar" else accountRequest("post_create",JSONObject().put("content",value)){result->
+                if(result.has("post")){postInput.setText("");Toast.makeText(this,"Publicação criada.",Toast.LENGTH_SHORT).show();refresh()}else Toast.makeText(this,result.optString("error","Falha ao publicar."),Toast.LENGTH_LONG).show()
+            }
+        },lp(MATCH,WRAP,top=8))
+        val feedBox=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        panel.addView(txt("PUBLICAÇÕES",11f,GlassUi.accent,700),lp(MATCH,WRAP,top=18))
+        panel.addView(feedBox,lp(MATCH,WRAP,top=6))
+        accountRequest("feed"){result->
+            feedBox.removeAllViews()
+            val items=result.optJSONArray("posts") ?: org.json.JSONArray()
+            if(items.length()==0) feedBox.addView(txt("Ainda não há publicações. Adicione amigos para ver o feed.",12.5f,GlassUi.muted))
+            for(i in 0 until items.length()){
+                val post=items.optJSONObject(i) ?: continue
+                val postCard=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(12),dp(12),dp(12));background=GlassUi.glass(context,16f,strong=true)}
+                postCard.addView(txt(post.optString("name")+"  @"+post.optString("username"),13f,GlassUi.ink,700))
+                postCard.addView(txt(post.optString("content"),13.5f,GlassUi.ink,400,0f,4),lp(MATCH,WRAP,top=8))
+                if(post.optString("username")!=aiProfile.optString("username")){
+                    postCard.addView(btn("Denunciar conta",Look.GLASS){
+                        val reason=EditText(this).apply{hint="Motivo da denúncia";setTextColor(GlassUi.ink)}
+                        android.app.AlertDialog.Builder(this).setTitle("Denunciar conta").setView(reason).setNegativeButton("Cancelar",null).setPositiveButton("Enviar"){_,_->accountRequest("report_user",JSONObject().put("username",post.optString("username")).put("reason",reason.text.toString())){Toast.makeText(this,"Denúncia enviada para análise.",Toast.LENGTH_SHORT).show()}}.show()
+                    },lp(MATCH,WRAP,top=8))
+                }
+                feedBox.addView(postCard,lp(MATCH,WRAP,top=8))
+            }
+        }
+        root.addView(panel,lp(MATCH,WRAP,top=18))
+    }
     private fun buildDailyRoulette(root: LinearLayout) {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(6) })
