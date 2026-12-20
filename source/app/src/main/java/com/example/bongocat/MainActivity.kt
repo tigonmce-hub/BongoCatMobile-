@@ -784,8 +784,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Não deixar uma janela antiga ativa antes de autenticar esta abertura da Beta.
-        stopService(Intent(this, OverlayService::class.java))
+        // A abertura da galeria a partir da janela flutuante não é uma nova sessão:
+        // manter o OverlayService ativo preserva a captura de teclado/mouse durante
+        // a escolha da imagem. Só encerrar a janela em uma abertura normal do app.
+        val isTexturePickerLaunch = intent?.hasExtra(EXTRA_PICK_TEXTURE_KIND) == true
+        if (!isTexturePickerLaunch) {
+            stopService(Intent(this, OverlayService::class.java))
+        }
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
