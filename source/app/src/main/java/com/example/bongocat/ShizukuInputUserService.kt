@@ -135,6 +135,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             var hotplugWatcher: Thread? = null
             // Keep the pressed-key map outside try so finally can always release it.
             val pressedKeysByDevice = mutableMapOf<String, MutableSet<Int>>()
+            val pressedButtonsByDevice = mutableMapOf<String, MutableSet<String>>()
             try {
                 val mouseDevices = readMouseDevicePaths()
                 if (mouseDevices.isEmpty()) {
@@ -192,27 +193,45 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 line.contains("scan dir failed", ignoreCase = true) -> {
                                 notifyStatus("ERRO DE ACESSO AO INPUT: ${line.take(240)}\n\nDISPOSITIVOS:\n$devices")
                             }
-                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("DOWN") -> {
-                                otherCount++
-                                notifyButton(true)
-                            }
                             (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT") ||
                                 line.contains("BTN_TOUCH") || line.contains("BTN_TOOL_FINGER")) && line.contains("DOWN") -> {
                                 otherCount++
-                                notifyButton(true)
+                                val button = when {
+                                    line.contains("BTN_LEFT") -> "BTN_LEFT"
+                                    line.contains("BTN_RIGHT") -> "BTN_RIGHT"
+                                    line.contains("BTN_TOOL_FINGER") -> "BTN_TOOL_FINGER"
+                                    else -> "BTN_TOUCH"
+                                }
+                                val wasPressed = pressedButtonsByDevice.values.any { it.isNotEmpty() }
+                                val deviceButtons = pressedButtonsByDevice.getOrPut(eventDevice) { mutableSetOf() }
+                                if (deviceButtons.add(button) && !wasPressed) notifyButton(true)
                             }
                             (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT") ||
                                 line.contains("BTN_TOUCH") || line.contains("BTN_TOOL_FINGER")) && line.contains("UP") -> {
                                 otherCount++
-                                notifyButton(false)
+                                val button = when {
+                                    line.contains("BTN_LEFT") -> "BTN_LEFT"
+                                    line.contains("BTN_RIGHT") -> "BTN_RIGHT"
+                                    line.contains("BTN_TOOL_FINGER") -> "BTN_TOOL_FINGER"
+                                    else -> "BTN_TOUCH"
+                                }
+                                val deviceButtons = pressedButtonsByDevice[eventDevice]
+                                if (deviceButtons?.remove(button) == true &&
+                                    pressedButtonsByDevice.values.none { it.isNotEmpty() }) notifyButton(false)
+                                if (deviceButtons?.isEmpty() == true) pressedButtonsByDevice.remove(eventDevice)
                             }
                             line.contains("ABS_MT_TRACKING_ID") && line.trim().endsWith("ffffffff", ignoreCase = true) -> {
                                 otherCount++
-                                notifyButton(false)
+                                val deviceButtons = pressedButtonsByDevice[eventDevice]
+                                if (deviceButtons?.remove("ABS_MT_TRACKING_ID") == true &&
+                                    pressedButtonsByDevice.values.none { it.isNotEmpty() }) notifyButton(false)
+                                if (deviceButtons?.isEmpty() == true) pressedButtonsByDevice.remove(eventDevice)
                             }
                             line.contains("ABS_MT_TRACKING_ID") && !line.trim().endsWith("ffffffff", ignoreCase = true) -> {
                                 otherCount++
-                                notifyButton(true)
+                                val wasPressed = pressedButtonsByDevice.values.any { it.isNotEmpty() }
+                                val deviceButtons = pressedButtonsByDevice.getOrPut(eventDevice) { mutableSetOf() }
+                                if (deviceButtons.add("ABS_MT_TRACKING_ID") && !wasPressed) notifyButton(true)
                             }
                             line.contains("EV_KEY") -> {
                                 keyCount++
@@ -302,7 +321,8 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 // Also release on exceptions, permission loss, or process termination.
                 pressedKeysByDevice.values.flatMap { it.toList() }.distinct().forEach { notifyKey(it, false) }
                 pressedKeysByDevice.clear()
-                notifyButton(false)
+                if (pressedButtonsByDevice.values.any { it.isNotEmpty() }) notifyButton(false)
+                pressedButtonsByDevice.clear()
                 try { child?.destroy() } catch (_: Exception) {}
                 if (process === child) process = null
             }
