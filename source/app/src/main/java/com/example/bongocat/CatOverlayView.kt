@@ -420,9 +420,9 @@ class CatOverlayView(context: Context) : View(context) {
     private val bongoReactRightUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_up,true) }
     private val bongoReactRightDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_down,true) }
     // Três personagens 2D completos, cada um com poses idle/left/right.
-    private val usagiIdle:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_idle) }
-    private val usagiLeft:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_left) }
-    private val usagiRight:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.skin_usagi_right) }
+    private val usagiIdle:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_usagi_idle,true) }
+    private val usagiLeft:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_usagi_left,true) }
+    private val usagiRight:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_usagi_right,true) }
     private fun isFullSceneSkin() = activeSkin=="usagi"
 
     private fun drawClassicCatMask(canvas:Canvas) {
@@ -654,6 +654,9 @@ class CatOverlayView(context: Context) : View(context) {
         }
         // Personagens 2D completos: usam os próprios arquivos de animação e a cena/mesa incluída.
         if(isFullSceneSkin()) {
+            // Os sprites do Usagi removem o fundo uniforme nas bordas; assim a
+            // imagem personalizada também aparece atrás desta personagem.
+            drawBackgroundTexture(canvas)
             val leftKeys=setOf(
                 KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
                 KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
