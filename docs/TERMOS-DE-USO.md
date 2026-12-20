@@ -31,4 +31,4 @@ O aplicativo é fornecido em caráter beta, como está, sem garantia de funciona
 Estes termos podem ser atualizados. Quando a versão mudar, o aplicativo solicitará nova aceitação antes do login.
 
 ## 9. Contato
-Para dúvidas, solicitações ou relatos, utilize o canal oficial de distribuição pelo qual recebeu o acesso beta.
+Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta beta ou relatos de problemas, escreva para **suporte.bombicat@gmail.com**.
