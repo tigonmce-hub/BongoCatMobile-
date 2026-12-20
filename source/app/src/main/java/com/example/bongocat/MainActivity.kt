@@ -16,17 +16,25 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.min
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
     private var pendingTextureKind = "keyboard"
-    private var screen = 0
+    private var screen = -1
+    private var betaSessionToken: String? = null
+    private var loginBusy = false
+    private var loginStatus: TextView? = null
     private var animating = false
     private var skipResumeRefresh = false
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
@@ -44,6 +52,8 @@ class MainActivity : Activity() {
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
         private const val PICK_TEXTURE = 401
+        private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
+        private const val BETA_PUBLISHABLE_KEY = "sb_publishable_zVhTNGtlk6n--7hRXQsSDg_Jha2_5rv"
         private const val STATE_SCREEN = "bombi_screen"
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -208,6 +218,7 @@ class MainActivity : Activity() {
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content = c
         when (screen) {
+            -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
             else -> buildHome(c)
@@ -288,6 +299,135 @@ class MainActivity : Activity() {
             }
         }
         setContentView(rootFrame)
+    }
+
+
+    // ───────────────────────── Acesso Beta Antecipada ─────────────────────────
+
+    private fun betaRequest(payload: JSONObject): JSONObject {
+        val connection = (URL(BETA_API_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12000
+            readTimeout = 12000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("apikey", BETA_PUBLISHABLE_KEY)
+        }
+        try {
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            return JSONObject(response.ifBlank { "{}" }).put("_http_status", connection.responseCode)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun buildBetaLogin(root: LinearLayout) {
+        root.gravity = Gravity.CENTER_HORIZONTAL
+        root.addView(chip("BOMBI  •  VERSÃO BETA ANTECIPADA", GlassUi.accent),
+            LinearLayout.LayoutParams(WRAP, WRAP))
+        root.addView(heading("Acesso exclusivo", "Coloque seu usuário e senha autorizados para continuar.", 32f),
+            lp(MATCH, WRAP, top = 18))
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi Beta", 176, "BOMBI BETA 🐾"),
+            lp(MATCH, WRAP, top = 22, bottom = 18))
+
+        val panel = card(padding = 20)
+        panel.addView(txt("ENTRAR NA BETA", 11.5f, GlassUi.accent, 700, 0.08f))
+        panel.addView(txt("Usuário", 13.5f, GlassUi.muted, 600), lp(MATCH, WRAP, top = 16, bottom = 6))
+        val username = EditText(this).apply {
+            hint = "Seu nome de usuário"
+            textSize = 16f
+            singleLine = true
+            setTextColor(GlassUi.ink)
+            setHintTextColor(GlassUi.muted)
+            typeface = GlassUi.font(500)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GlassUi.glass(context, 16f, strong = true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
+        }
+        panel.addView(username, lp(MATCH, WRAP))
+        panel.addView(txt("Senha", 13.5f, GlassUi.muted, 600), lp(MATCH, WRAP, top = 14, bottom = 6))
+        val password = EditText(this).apply {
+            hint = "Sua senha"
+            textSize = 16f
+            singleLine = true
+            setTextColor(GlassUi.ink)
+            setHintTextColor(GlassUi.muted)
+            typeface = GlassUi.font(500)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GlassUi.glass(context, 16f, strong = true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        }
+        panel.addView(password, lp(MATCH, WRAP))
+        loginStatus = txt("Acesso restrito a participantes autorizados.", 12.5f, GlassUi.muted, 400, 0f, 3)
+        panel.addView(loginStatus!!, lp(MATCH, WRAP, top = 12))
+        panel.addView(btn("Entrar na Beta  →", Look.PRIMARY) {
+            val userValue = username.text.toString().trim()
+            val passValue = password.text.toString()
+            if (userValue.length !in 3..32 || passValue.length < 8) {
+                loginStatus?.text = "Confira o usuário e a senha."
+                loginStatus?.setTextColor(GlassUi.warning)
+            } else if (!loginBusy) {
+                loginBusy = true
+                loginStatus?.text = "Verificando acesso..."
+                loginStatus?.setTextColor(GlassUi.muted)
+                Thread {
+                    try {
+                        val result = betaRequest(JSONObject()
+                            .put("action", "login")
+                            .put("username", userValue)
+                            .put("password", passValue))
+                        val status = result.optInt("_http_status", 500)
+                        val token = result.optString("token", "")
+                        runOnUiThread {
+                            loginBusy = false
+                            if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
+                                betaSessionToken = token
+                                password.text?.clear()
+                                loginStatus = null
+                                screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
+                                render(animate = true)
+                            } else {
+                                loginStatus?.text = result.optString("error", "Não foi possível validar o acesso.")
+                                loginStatus?.setTextColor(GlassUi.warning)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        runOnUiThread {
+                            loginBusy = false
+                            loginStatus?.text = "Sem conexão. Verifique a internet e tente novamente."
+                            loginStatus?.setTextColor(GlassUi.warning)
+                        }
+                    }
+                }.start()
+            }
+        }, lp(MATCH, WRAP, top = 16))
+        root.addView(panel, lp(MATCH, WRAP, top = 8))
+        root.addView(txt("Beta privada • sem cadastro público", 12f, GlassUi.muted).apply {
+            gravity = Gravity.CENTER
+        }, lp(MATCH, WRAP, top = 18))
+    }
+
+    private fun validateBetaSession() {
+        val token = betaSessionToken ?: return
+        Thread {
+            val valid = try {
+                val result = betaRequest(JSONObject().put("action", "validate").put("token", token))
+                result.optInt("_http_status", 500) in 200..299 && result.optBoolean("valid", false)
+            } catch (_: Exception) {
+                true // Falha temporária de rede não encerra uma sessão já validada.
+            }
+            if (!valid) runOnUiThread {
+                betaSessionToken = null
+                loginBusy = false
+                screen = -1
+                render(animate = true)
+                Toast.makeText(this, "Acesso Beta encerrado ou conta bloqueada.", Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     // ───────────────────────── Boas-vindas ─────────────────────────
@@ -649,8 +789,9 @@ class MainActivity : Activity() {
             } catch (_: Exception) {}
             previousHandler?.uncaughtException(thread, error)
         }
-        val restored = savedInstanceState?.getInt(STATE_SCREEN, -1) ?: -1
-        screen = if (restored >= 0) restored else if (prefs.getBoolean("intro_done", false)) 6 else 0
+        // A Beta exige autenticação em cada abertura do processo; a sessão fica somente em memória.
+        betaSessionToken = null
+        screen = -1
         setupWindow()
         skipResumeRefresh = true
         render(animate = true)
@@ -678,6 +819,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
+            screen == -1 -> super.onBackPressed()
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
@@ -699,6 +841,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (skipResumeRefresh) { skipResumeRefresh = false; return }
+        if (betaSessionToken != null) validateBetaSession()
         if (screen in 1..5) refresh()
     }
 
