@@ -31,8 +31,6 @@ import android.widget.ImageView
 import android.widget.Toast
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
-import android.media.AudioManager
-import android.media.ToneGenerator
 
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -51,15 +49,11 @@ class OverlayService : Service() {
     private var stretchY = 1f
     private var mouseSensitivity = 100
     private var mouseSpeed = 65
-    private var ffMode = false
     private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
     private var fixed = false
     private var selectedSkinForOptions = "classic"
     @Volatile private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
-    private var soundEnabled = false
-    private var soundVolume = 70
-    private var toneGenerator: ToneGenerator? = null
     private var inputMonitor: IInputMonitor? = null
     private var inputMonitorBound = false
     private val inputMonitorHandler = Handler(Looper.getMainLooper())
@@ -111,7 +105,7 @@ class OverlayService : Service() {
         override fun onMouseButton(down: Boolean) {
             if (!isShizukuInputMode()) return
             inputMonitorHandler.post {
-                if (down) { cat?.mouseDown(); playTone(ToneGenerator.TONE_PROP_ACK) }
+                if (down) { cat?.mouseDown() }
                 else cat?.mouseUp()
             }
         }
@@ -181,22 +175,21 @@ class OverlayService : Service() {
     private var mouseColor = Color.WHITE
     private var mousepadColor = Color.WHITE
     private var mouseStyle = 0
-    private var rgbEnabled = false
     private val inputReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                KeyCaptureService.ACTION_KEY_TAP -> { cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                KeyCaptureService.ACTION_KEY_TAP -> { cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)) }
                 KeyCaptureService.ACTION_KEY_STATE -> {
                     val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
-                    if(down) { cat?.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
+                    if(down) { cat?.keyDown(code) } else cat?.keyUp(code)
                 }
-                KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) { cat?.mouseDown(); playTone(ToneGenerator.TONE_PROP_ACK) } else cat?.mouseUp()
+                KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) { cat?.mouseDown() } else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
                 )
-                KeyCaptureService.ACTION_MOUSE_CLICK -> { cat?.mouseClick(); playTone(ToneGenerator.TONE_PROP_ACK) }
+                KeyCaptureService.ACTION_MOUSE_CLICK -> { cat?.mouseClick() }
                 KeyCaptureService.ACTION_SHORTCUT_TOGGLE -> cat?.visibility = if(cat?.visibility==View.VISIBLE) View.GONE else View.VISIBLE
                 KeyCaptureService.ACTION_SHORTCUT_FIXED -> {
                     fixed=!fixed
@@ -257,11 +250,11 @@ class OverlayService : Service() {
             KeyCaptureService.keyStateListener = { code, down ->
                 val target = cat
                 if (Looper.myLooper() == Looper.getMainLooper()) {
-                    if (down) { target?.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                    if (down) { target?.keyDown(code) }
                     else target?.keyUp(code)
                 } else {
                     target?.let { view -> view.post {
-                        if (down) { view.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                        if (down) { view.keyDown(code) }
                         else view.keyUp(code)
                     } }
                 }
@@ -686,10 +679,7 @@ class OverlayService : Service() {
         dialog.window?.setLayout(dp(330).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)),WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
-    private fun playTone(tone:Int){
-        if(!soundEnabled)return
-        try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
-    }
+
 
     private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku" || mouseMode == "gg"
 
@@ -916,29 +906,7 @@ class OverlayService : Service() {
             cat?.setSkinYOffset(offset)
         }
         settingsPanel.addView(button("⌨️  Testar teclado na tela (simulação)") { showInputTestDialog() })
-        sectionHeader(settingsPanel,"MODO DE JOGO")
-        ffMode=prefs.getBoolean("ff_mode",false)
-        settingsPanel.addView(button(if(ffMode) "Modo Free Fire: ligado ✓" else "Modo Free Fire: desligado") {
-            ffMode=!ffMode
-            prefs.edit().putBoolean("ff_mode",ffMode).apply()
-            cat?.setFFMode(ffMode)
-            Toast.makeText(this,if(ffMode) "Animação prioriza teclas de movimento" else "Todas as teclas animam o Bombi",Toast.LENGTH_SHORT).show()
-        })
-        sectionHeader(settingsPanel,"SMOKE • CLASSIC")
-        var smokeOn=prefs.getBoolean("smoke_enabled",false)
-        settingsPanel.addView(button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
-            smokeOn=!smokeOn
-            prefs.edit().putBoolean("smoke_enabled",smokeOn).apply()
-            cat?.setSmokeEnabled(smokeOn)
-            Toast.makeText(this,if(smokeOn) "Efeito Smoke ativado" else "Efeito Smoke desativado",Toast.LENGTH_SHORT).show()
-        })
-        settingsPanel.addView(button(if(rgbEnabled) "RGB do teclado (Classic): ligado ✓" else "RGB do teclado (Classic): desligado") {
-            rgbEnabled=!rgbEnabled
-            prefs.edit().putBoolean("rgb_enabled",rgbEnabled).apply()
-            cat?.setRgbEnabled(rgbEnabled)
-            Toast.makeText(this,if(rgbEnabled) "RGB ativado" else "RGB desativado",Toast.LENGTH_SHORT).show()
-        })
-
+        prefs.edit().putBoolean("ff_mode",false).putBoolean("smoke_enabled",false).putBoolean("rgb_enabled",false).putBoolean("sound_enabled",false).apply()
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
         settingsPanel.addView(button("Fixar / liberar movimento da janela") {
             fixed=!fixed
@@ -1072,24 +1040,6 @@ class OverlayService : Service() {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {}
         })
-        sectionHeader(settingsPanel,"ÁUDIO E RESPOSTAS")
-        settingsPanel.addView(button(if(soundEnabled) "Sons: ligados ✓" else "Sons: desligados") {
-            soundEnabled=!soundEnabled
-            prefs.edit().putBoolean("sound_enabled",soundEnabled).apply()
-            Toast.makeText(this,if(soundEnabled) "Sons ativados" else "Sons desativados",Toast.LENGTH_SHORT).show()
-        })
-        addSlider(settingsPanel,"Volume dos sons",100,soundVolume){ value ->
-            soundVolume=value
-            prefs.edit().putInt("sound_volume",soundVolume).apply()
-            try {
-                toneGenerator?.release()
-                toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume.coerceAtLeast(1))
-            } catch (e: Exception) {
-                toneGenerator=null
-                android.util.Log.w("BombiOverlay","Não foi possível atualizar o volume",e)
-            }
-        }
-
         sectionHeader(settingsPanel,"Transparência da janela")
         val alpha = SeekBar(this).apply {
             max = 100
@@ -1117,15 +1067,11 @@ class OverlayService : Service() {
             setMouseColor(mouseColor)
             setMousepadColor(mousepadColor)
             setMouseStyle(mouseStyle)
-            setRgbEnabled(rgbEnabled)
             setMouseSensitivity(mouseSensitivity/100f)
             setMouseSpeed(mouseSpeed/100f)
             val prefs=getSharedPreferences("bongo_custom", MODE_PRIVATE)
-            ffMode=prefs.getBoolean("ff_mode",false)
-            setFFMode(ffMode)
             setHatStyle(prefs.getInt("hat_style",0))
             setGlassesStyle(0)
-            setSmokeEnabled(prefs.getBoolean("smoke_enabled",false))
             setBackgroundStyle(prefs.getInt("background_style",0))
             val currentSkin=prefs.getString("cat_skin", "classic") ?: "classic"
             setSkin(currentSkin)
@@ -1281,7 +1227,6 @@ class OverlayService : Service() {
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderDeadListener(shizukuBinderDeadListener) } catch (_: Exception) {}
         stopShizukuInputMonitor()
-        try { toneGenerator?.release() } catch (_: Exception) {}
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
