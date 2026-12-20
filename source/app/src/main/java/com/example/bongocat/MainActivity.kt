@@ -338,7 +338,7 @@ class MainActivity : Activity() {
         val username = EditText(this).apply {
             hint = "Seu nome de usuário"
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(GlassUi.ink)
             setHintTextColor(GlassUi.muted)
             typeface = GlassUi.font(500)
@@ -352,7 +352,7 @@ class MainActivity : Activity() {
         val password = EditText(this).apply {
             hint = "Sua senha"
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(GlassUi.ink)
             setHintTextColor(GlassUi.muted)
             typeface = GlassUi.font(500)
@@ -422,6 +422,7 @@ class MainActivity : Activity() {
             }
             if (!valid) runOnUiThread {
                 betaSessionToken = null
+                stopService(Intent(this, OverlayService::class.java))
                 loginBusy = false
                 screen = -1
                 render(animate = true)
@@ -781,6 +782,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Não deixar uma janela antiga ativa antes de autenticar esta abertura da Beta.
+        stopService(Intent(this, OverlayService::class.java))
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
