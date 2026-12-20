@@ -1355,6 +1355,15 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         panel.addView(txt("DESCOBRIR PESSOAS", 11f, GlassUi.accent, 700), lp(MATCH, WRAP, top = 14))
         val username = EditText(this).apply { hint="Nome de usuário da pessoa"; setSingleLine(true); textSize=14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted); background=GlassUi.glass(context,14f,strong=true); setPadding(dp(12),dp(10),dp(12),dp(10)) }
         panel.addView(username,lp(MATCH,WRAP,top=12))
+        panel.addView(btn("Encontrar perfil", Look.PRIMARY) {
+            val value = username.text.toString().trim().removePrefix("@")
+            if (value.isBlank()) { username.error = "Digite um usuário"; return@btn }
+            accountRequest("public_profile", JSONObject().put("username", value)) { result ->
+                val profile = result.optJSONObject("profile")
+                if (profile == null) Toast.makeText(this, result.optString("error", "Perfil não encontrado."), Toast.LENGTH_SHORT).show()
+                else showPublicProfile(profile)
+            }
+        }, lp(MATCH, WRAP, top = 7))
         panel.addView(btn("Enviar solicitação de amizade",Look.GLASS){
             val value=username.text.toString().trim()
             if(value.isBlank()) username.error="Digite o usuário" else accountRequest("friend_add",JSONObject().put("username",value)){result->
@@ -1428,6 +1437,21 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         root.addView(panel,lp(MATCH,WRAP,top=18))
     }
+    private fun showPublicProfile(profile: JSONObject) {
+        val username = profile.optString("username")
+        val message = profile.optString("name") + "  @" + username + "\n\n" + profile.optString("bio") + "\n\n" + profile.optInt("post_count") + " publicações"
+        val status = profile.optString("friend_status", "none")
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("Perfil Bombi").setMessage(message).setNegativeButton("Fechar", null)
+        if (status == "none") dialog.setPositiveButton("Adicionar amigo") { _, _ ->
+            accountRequest("friend_add", JSONObject().put("username", username)) { result ->
+                Toast.makeText(this, result.optString("status", result.optString("error", "Solicitação enviada.")), Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        } else if (status == "pending") dialog.setPositiveButton("Solicitação enviada", null)
+        else if (status == "accepted") dialog.setPositiveButton("Vocês são amigos", null)
+        dialog.show()
+    }
+
     private fun buildDailyRoulette(root: LinearLayout) {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(6) })
