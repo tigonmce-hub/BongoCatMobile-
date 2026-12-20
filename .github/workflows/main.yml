@@ -1,4 +1,4 @@
-name: Gerar APK Bongo Cat
+name: Gerar APK Bombi Beta Antecipada
 
 on:
   workflow_dispatch:
@@ -104,6 +104,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-APK-3.1.6
+          name: Bombi-Beta-Antecipada-3.1.6
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
