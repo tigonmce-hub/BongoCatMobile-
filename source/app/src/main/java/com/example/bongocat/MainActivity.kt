@@ -805,7 +805,7 @@ class MainActivity : Activity() {
         }
         // Uma recriação de Activity (rotação/tema) não é uma nova abertura do app.
         // Recupera a sessão somente do estado não configuracional em memória.
-        val retained = lastCustomNonConfigurationInstance as? RetainedState
+        val retained = lastNonConfigurationInstance as? RetainedState
         betaSessionToken = retained?.betaToken
         screen = retained?.screen ?: -1
         setupWindow()
@@ -827,7 +827,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onRetainCustomNonConfigurationInstance(): Any {
+    override fun onRetainNonConfigurationInstance(): Any? {
         return RetainedState(screen, betaSessionToken)
     }
 
