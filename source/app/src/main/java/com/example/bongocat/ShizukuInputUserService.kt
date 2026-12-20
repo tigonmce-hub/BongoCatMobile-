@@ -132,6 +132,8 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
+            // Keep the pressed-key map outside try so finally can always release it.
+            val pressedKeysByDevice = mutableMapOf<String, MutableSet<Int>>()
             try {
                 val mouseDevices = readMouseDevicePaths()
                 if (mouseDevices.isEmpty()) {
@@ -156,9 +158,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 var otherCount = 0
                 var lastDevice = "ainda nenhum"
                 var lastStatusAt = System.nanoTime()
-                // Track held keys per event node; identical keys from two keyboards
-                // stay held until every device has emitted its matching UP.
-                val pressedKeysByDevice = mutableMapOf<String, MutableSet<Int>>()
                 BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
