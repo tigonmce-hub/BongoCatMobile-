@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -29,6 +31,7 @@ import kotlin.math.min
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import android.util.Base64
 
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
@@ -63,6 +66,7 @@ class MainActivity : Activity() {
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
         private const val PICK_TEXTURE = 401
+        private const val PICK_AVATAR = 403
         private const val REQUEST_TUTORIAL_NOTIFICATIONS = 101
         @Volatile private var crashHandlerInstalled = false
         private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
@@ -1070,6 +1074,52 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
     }
 
+    private fun loadAvatarInto(target: ImageView, url: String?) {
+        if (url.isNullOrBlank()) { target.setImageResource(android.R.drawable.sym_def_app_icon); return }
+        Thread {
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.connectTimeout = 10000; connection.readTimeout = 12000
+                val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                connection.disconnect()
+                if (bitmap != null) runOnUiThread { if (!isFinishing && !isDestroyed) target.setImageBitmap(bitmap) }
+            } catch (_: Exception) { }
+        }.start()
+    }
+
+    private fun chooseProfileAvatar() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        startActivityForResult(pick, PICK_AVATAR)
+    }
+
+    private fun uploadProfileAvatar(uri: Uri) {
+        Thread {
+            val result = try {
+                val original = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: throw IllegalStateException("Imagem inválida.")
+                val ratio = min(640f / original.width, 640f / original.height).coerceAtMost(1f)
+                val scaled = if (ratio < 1f) Bitmap.createScaledBitmap(original, (original.width * ratio).toInt().coerceAtLeast(1), (original.height * ratio).toInt().coerceAtLeast(1), true) else original
+                val output = java.io.ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 78, output)
+                if (scaled !== original) scaled.recycle()
+                original.recycle()
+                val payload = JSONObject().put("action", "profile_avatar_save").put("mime_type", "image/jpeg").put("image_base64", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+                val connection = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-ai").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 15000; readTimeout = 45000; doOutput = true
+                    setRequestProperty("Content-Type", "application/json"); setRequestProperty("apikey", BETA_PUBLISHABLE_KEY); setRequestProperty("Authorization", "Bearer $betaSessionToken")
+                }
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                val response = JSONObject(stream?.bufferedReader()?.use { it.readText() }.orEmpty().ifBlank { "{}" })
+                connection.disconnect()
+                response
+            } catch (e: Exception) { JSONObject().put("error", e.message ?: "Falha ao enviar a foto.") }
+            runOnUiThread {
+                val profile = result.optJSONObject("profile")
+                if (profile != null) { aiProfile = profile; Toast.makeText(this, "Foto de perfil atualizada!", Toast.LENGTH_SHORT).show(); refresh() }
+                else Toast.makeText(this, result.optString("error", "Não foi possível atualizar a foto."), Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
     private fun buildProfile(root: LinearLayout) {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(6) })
@@ -1093,7 +1143,16 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 setStroke(dp(if (selectedFrame.isEmpty()) 1 else 3), frameColor)
             }
         }
-        profilePreview.addView(txt("👤  ${aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover"))}", 18f, GlassUi.ink, 700))
+        val avatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(3), frameColor) }
+            clipToOutline = true
+            setImageResource(android.R.drawable.sym_def_app_icon)
+        }
+        loadAvatarInto(avatar, aiProfile.optString("avatar_url").takeIf { it.isNotBlank() })
+        profilePreview.addView(avatar, lp(dp(92), dp(92), bottom = 10))
+        profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() }, lp(MATCH, WRAP, bottom = 10))
+        profilePreview.addView(txt("${aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover"))}", 18f, GlassUi.ink, 700))
         profilePreview.addView(txt(aiProfile.optString("bio", prefs.getString("profile_bio", "Sua bio aparece aqui.")), 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
         root.addView(profilePreview, lp(MATCH, WRAP, top = 14))
         val profileCard = card()
@@ -1345,6 +1404,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     @Deprecated("Legacy activity result is retained for Android 8+")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PICK_AVATAR && resultCode == RESULT_OK) { data?.data?.let { uploadProfileAvatar(it) }; return }
         if ((requestCode == PICK_ACCESSORY || requestCode == PICK_TEXTURE) && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             if (requestCode == PICK_ACCESSORY) {
