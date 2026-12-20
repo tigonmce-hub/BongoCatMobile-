@@ -95,10 +95,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     // Não incluímos a tela física comum para evitar que toques do usuário
                     // movimentem o mascote enquanto o modo GG estiver ativo.
                     val lowerName = name.lowercase()
-                    val virtualName = listOf(
-                        "uinput", "virtual", "gg mouse", "gamepad mapper", "key mapper",
-                        "touch mapper", "mouse mapper", "android input"
-                    ).any { lowerName.contains(it) }
                     // Do not confuse the tablet's built-in digitizer with the mapper.
                     // GG versions may publish an absolute pointer under a generic device
                     // name, so accept ABS/ABS_MT devices unless their name clearly identifies
@@ -112,8 +108,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                         (block.contains("ABS_X") && block.contains("ABS_Y")) ||
                         (block.contains("ABS_MT_POSITION_X") && block.contains("ABS_MT_POSITION_Y"))
                     ) && (block.contains("BTN_TOUCH") || block.contains("BTN_TOOL_FINGER"))
-                    val mappedTouch = hasAbsoluteAxes && !physicalTouchscreen &&
-                        (virtualName || lowerName.isNotBlank())
+                    val mappedTouch = hasAbsoluteAxes && !physicalTouchscreen
                     if ((hasRelativeAxes && hasRelativeButton) || mappedTouch) path else null
                 }.distinct()
         } catch (e: Exception) {
