@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private data class RetainedState(val screen: Int, val betaToken: String?)
 
     private var pendingTextureKind = "keyboard"
+    private val PICK_ACCESSORY = 402
     private var screen = -2
     private var betaSessionToken: String? = null
     private var loginBusy = false
@@ -910,12 +911,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         looks.addView(divider(54))
         looks.addView(listRow("▰", "Escolher imagem do mousepad", "Personalize a área do apoio do mouse") { chooseTexture("mousepad") })
         looks.addView(divider(54))
-        looks.addView(listRow("👑", "Adicionar acessório PNG", "Adicione uma coroa ou outro detalhe sobre o Bombi") {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Acessório PNG")
-                .setMessage("Nesta etapa, a opção está sendo apresentada. Na próxima implementação, você poderá escolher um PNG transparente e posicioná-lo sobre o Bombi, sem cobrir o personagem nem o fundo.")
-                .setPositiveButton("Entendi", null)
-                .show()
+        looks.addView(listRow("👑", "Escolher acessório PNG", "Aplicar uma coroa ou detalhe transparente sobre o Bombi") { chooseAccessory() })
+        looks.addView(divider(54))
+        looks.addView(listRow("↕️", "Ajustar acessório", "Mudar posição e tamanho do PNG") { adjustAccessory() })
+        looks.addView(divider(54))
+        looks.addView(listRow("✕", "Remover acessório", "Voltar a exibir o Bombi sem PNG") {
+            prefs.edit().remove("texture_accessory").apply()
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
+            Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
         })
         root.addView(looks, lp(MATCH, WRAP))
 
@@ -924,6 +927,43 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     // ───────────────────────── Lógica (inalterada) ─────────────────────────
+
+    private fun chooseAccessory() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(pick, PICK_ACCESSORY)
+    }
+
+    private fun adjustAccessory() {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        fun control(label: String, key: String, min: Int, max: Int, initial: Int) {
+            val value = txt("$label: $initial", 14f, GlassUi.ink, 600)
+            panel.addView(value)
+            panel.addView(android.widget.SeekBar(this).apply {
+                this.max = max - min
+                progress = (initial - min).coerceIn(0, this.max)
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                        val v = progress + min
+                        value.text = "$label: $v"
+                        prefs.edit().putInt(key, v).apply()
+                    }
+                    override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+                })
+            })
+        }
+        control("Horizontal", "accessory_x", -120, 120, prefs.getInt("accessory_x", 0))
+        control("Vertical", "accessory_y", -100, 100, prefs.getInt("accessory_y", 0))
+        control("Tamanho (%)", "accessory_size", 30, 180, prefs.getInt("accessory_size", 100))
+        android.app.AlertDialog.Builder(this).setTitle("Posição do acessório").setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
+            }.setNegativeButton("Fechar", null).show()
+    }
 
     private fun chooseTexture(kind: String) {
         pendingTextureKind = kind
@@ -938,8 +978,21 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     @Deprecated("Legacy activity result is retained for Android 8+")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == PICK_TEXTURE && resultCode == RESULT_OK) {
+        if ((requestCode == PICK_ACCESSORY || requestCode == PICK_TEXTURE) && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
+            if (requestCode == PICK_ACCESSORY) {
+                try {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Não foi possível manter acesso ao PNG. Escolha outro arquivo.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                prefs.edit().putString("texture_accessory", uri.toString()).apply()
+                sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName)
+                    .putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_URI, uri.toString()))
+                Toast.makeText(this, "Acessório PNG aplicado ao Bombi", Toast.LENGTH_SHORT).show()
+                return
+            }
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } catch (e: Exception) {
