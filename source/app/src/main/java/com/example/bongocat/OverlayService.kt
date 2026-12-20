@@ -245,6 +245,7 @@ class OverlayService : Service() {
             mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
             soundEnabled=saved.getBoolean("sound_enabled",false)
             soundVolume=saved.getInt("sound_volume",70).coerceIn(0,100)
+            rgbEnabled=saved.getBoolean("rgb_enabled",false)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
             KeyCaptureService.keyStateListener = { code, down ->
@@ -766,6 +767,14 @@ class OverlayService : Service() {
             cat?.setSkinYOffset(offset)
         }
         settingsPanel.addView(button("⌨️  Testar teclado e mouse (interativo)") { showInputTestDialog() })
+        sectionHeader(settingsPanel,"MODO DE JOGO")
+        ffMode=prefs.getBoolean("ff_mode",false)
+        settingsPanel.addView(button(if(ffMode) "Modo Free Fire: ligado ✓" else "Modo Free Fire: desligado") {
+            ffMode=!ffMode
+            prefs.edit().putBoolean("ff_mode",ffMode).apply()
+            cat?.setFFMode(ffMode)
+            Toast.makeText(this,if(ffMode) "Animação prioriza teclas de movimento" else "Todas as teclas animam o Bombi",Toast.LENGTH_SHORT).show()
+        })
         sectionHeader(settingsPanel,"SMOKE • CLASSIC")
         var smokeOn=prefs.getBoolean("smoke_enabled",false)
         settingsPanel.addView(button(if(smokeOn) "Fumaça: ligada ✓" else "Fumaça: desligada") {
@@ -773,6 +782,12 @@ class OverlayService : Service() {
             prefs.edit().putBoolean("smoke_enabled",smokeOn).apply()
             cat?.setSmokeEnabled(smokeOn)
             Toast.makeText(this,if(smokeOn) "Efeito Smoke ativado" else "Efeito Smoke desativado",Toast.LENGTH_SHORT).show()
+        })
+        settingsPanel.addView(button(if(rgbEnabled) "RGB do teclado: ligado ✓" else "RGB do teclado: desligado") {
+            rgbEnabled=!rgbEnabled
+            prefs.edit().putBoolean("rgb_enabled",rgbEnabled).apply()
+            cat?.setRgbEnabled(rgbEnabled)
+            Toast.makeText(this,if(rgbEnabled) "RGB ativado" else "RGB desativado",Toast.LENGTH_SHORT).show()
         })
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
