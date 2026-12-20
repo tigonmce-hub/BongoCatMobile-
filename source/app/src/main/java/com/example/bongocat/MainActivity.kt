@@ -801,13 +801,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A abertura da galeria a partir da janela flutuante não é uma nova sessão:
-        // manter o OverlayService ativo preserva a captura de teclado/mouse durante
-        // a escolha da imagem. Só encerrar a janela em uma abertura normal do app.
-        val isTexturePickerLaunch = intent?.hasExtra(EXTRA_PICK_TEXTURE_KIND) == true
-        if (!isTexturePickerLaunch) {
-            stopService(Intent(this, OverlayService::class.java))
-        }
+        // Abrir a tela principal não deve desligar o mascote em segundo plano.
+        // O usuário controla explicitamente o serviço pelo botão "Desligar Bombi".
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -894,10 +889,9 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Permita Exibir sobre outros apps e depois toque novamente.", Toast.LENGTH_LONG).show()
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_START_NOTIFICATIONS)
-            return
-        }
+        // POST_NOTIFICATIONS não é requisito para iniciar um foreground service.
+        // Se a permissão for negada, o Android ainda mantém o aviso do serviço
+        // na interface de tarefas; não bloqueamos o mascote por causa disso.
         startBombiService()
     }
 
