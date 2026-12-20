@@ -438,7 +438,7 @@ Os dados são usados para autenticar a beta, manter preferências, exibir imagen
 Os dados locais permanecem até serem alterados, apagados ou removidos ao limpar os dados/desinstalar o app. Você pode revogar permissões de acessibilidade, sobreposição e Shizuku nas Configurações do Android. A retenção de contas e sessões no servidor depende da configuração do backend.
 
 4. SEGURANÇA E DIREITOS
-O login usa HTTPS, mas nenhum sistema é totalmente livre de riscos. Use senha exclusiva e não compartilhe suas credenciais. Para solicitações sobre a conta beta, use o canal oficial pelo qual recebeu o acesso. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
+O login usa HTTPS, mas nenhum sistema é totalmente livre de riscos. Use senha exclusiva e não compartilhe suas credenciais. Para solicitar informações, correção ou exclusão de dados da conta beta, ou esclarecer dúvidas sobre esta política, escreva para suporte.bombicat@gmail.com. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
 
 5. ATUALIZAÇÕES
 Mudanças nesta política podem exigir novo aceite antes do login."""
@@ -468,7 +468,7 @@ O app é fornecido em caráter beta, como está, sem garantia de funcionamento i
 Quando a versão dos termos mudar, o app solicitará nova aceitação antes do login.
 
 8. CONTATO
-Para dúvidas e solicitações, utilize o canal oficial pelo qual recebeu o acesso beta."""
+Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta beta ou relatos de problemas, escreva para suporte.bombicat@gmail.com."""
 
     private fun buildBetaLogin(root: LinearLayout) {
         if (!hasCurrentLegalConsent()) {
