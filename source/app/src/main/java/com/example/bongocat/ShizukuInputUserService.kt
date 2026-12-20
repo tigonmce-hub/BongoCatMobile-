@@ -48,7 +48,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         return try {
             child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
             val output = StringBuilder()
-            BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
+            BufferedReader(InputStreamReader(monitoredProcess.inputStream)).use { reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
                     if (output.length < 12000) output.append(line).append('\n')
@@ -132,6 +132,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
+            var hotplugWatcher: Thread? = null
             // Keep the pressed-key map outside try so finally can always release it.
             val pressedKeysByDevice = mutableMapOf<String, MutableSet<Int>>()
             try {
@@ -142,8 +143,30 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     continue
                 }
                 val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
-                child = Runtime.getRuntime().exec(command)
-                process = child
+                val monitoredProcess = Runtime.getRuntime().exec(command)
+                child = monitoredProcess
+                process = monitoredProcess
+                val watchedDevices = mouseDevices.toSet()
+                // GG Mouse Pro may create its uinput nodes after Bombi is already open.
+                // Restart getevent when the selected device set changes so hot-plugged
+                // virtual keyboards/mice are included without restarting the overlay.
+                hotplugWatcher = Thread({
+                    while (running && monitoredProcess.isAlive && !Thread.currentThread().isInterrupted) {
+                        try { Thread.sleep(1800L) } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            break
+                        }
+                        val currentDevices = readMouseDevicePaths().toSet()
+                        if (currentDevices != watchedDevices) {
+                            notifyStatus("Dispositivo de entrada alterado; atualizando captura…")
+                            try { monitoredProcess.destroy() } catch (_: Exception) {}
+                            break
+                        }
+                    }
+                }, "Bombi-Input-Hotplug").apply {
+                    isDaemon = true
+                    start()
+                }
                 var pointerX = 0f
                 var pointerY = 0f
                 // Keep each device's frame and ABS baseline separate because getevent interleaves devices.
@@ -275,6 +298,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 Log.w("BombiInputUser", "Falha no diagnóstico getevent", e)
                 notifyStatus("FALHA NO MONITOR: ${e.javaClass.simpleName}: ${e.message}\n\nDISPOSITIVOS:\n$devices")
             } finally {
+                try { hotplugWatcher?.interrupt() } catch (_: Exception) {}
                 // Also release on exceptions, permission loss, or process termination.
                 pressedKeysByDevice.values.flatMap { it.toList() }.distinct().forEach { notifyKey(it, false) }
                 pressedKeysByDevice.clear()
