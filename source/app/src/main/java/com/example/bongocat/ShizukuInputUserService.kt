@@ -9,6 +9,7 @@ import java.io.InputStreamReader
 /**
  * Read-only diagnostic of kernel input devices from the Shizuku process.
  * It never injects, grabs, or consumes input events.
+ * GG Mouse Pro compatibility: monitor relative and mapped absolute pointer devices.
  */
 class ShizukuInputUserService : IInputMonitor.Stub() {
     @Volatile private var running = false
