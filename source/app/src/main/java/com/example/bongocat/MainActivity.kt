@@ -1264,6 +1264,15 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }.start()
     }
 
+    private fun publicCatalogRequest(done: (org.json.JSONArray) -> Unit) {
+        val token = betaSessionToken ?: return
+        Thread {
+            val result = try { betaRequest(JSONObject().put("action", "catalog-public-list").put("token", token)) }
+            catch (_: Exception) { JSONObject() }
+            runOnUiThread { if (!isFinishing && !isDestroyed) done(result.optJSONArray("items") ?: org.json.JSONArray()) }
+        }.start()
+    }
+
     private fun buildCreatorPanel(root: LinearLayout) {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(8) })
