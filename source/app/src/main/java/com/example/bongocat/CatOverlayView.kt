@@ -653,6 +653,14 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.save()
         canvas.rotate(mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
         canvas.drawBitmap(mverMouse,null,mouseRect,mousePaint)
+        // A opção de imagem do mouse estava ligada a drawMouse(), uma rotina
+        // que não é chamada pelas cenas atuais. Aplica a textura sobre o corpo
+        // efetivamente desenhado, mantendo a silhueta oval e seu contorno.
+        val mouseTexturePath=Path().apply { addOval(mouseRect,Path.Direction.CW) }
+        drawTexture(canvas,"mouse",mouseTexturePath)
+        canvas.drawOval(mouseRect,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=Color.argb(95,0,0,0); style=Paint.Style.STROKE; strokeWidth=1.5f
+        })
         canvas.restore()
 
         // Não desenhar um segundo recorte de pata aqui: o braço clássico já
@@ -741,6 +749,10 @@ class CatOverlayView(context: Context) : View(context) {
             drawBackgroundTexture(canvas)
             drawContainedBitmap(canvas,bongoReactBase,catBounds)
             drawCenteredClassicKeyboard(canvas)
+            val reactKeyboardTexture=Path().apply {
+                moveTo(158f,232f); lineTo(548f,286f); lineTo(507f,351f); lineTo(158f,295f); close()
+            }
+            drawTexture(canvas,"keyboard",reactKeyboardTexture)
             // UP e DOWN de cada lado são estados exclusivos, com crossfade curto (72–86 ms).
             drawContainedBitmapAlpha(canvas,bongoReactLeftUp,catBounds,if(leftDown)(255*(1f-progress)).toInt() else 255)
             drawContainedBitmapAlpha(canvas,bongoReactLeftDown,catBounds,if(leftDown)(255*progress).toInt() else 0)
@@ -760,6 +772,10 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="classic") {
             drawBackgroundTexture(canvas,preserveClassicHead=true)
+            val classicKeyboardTexture=Path().apply {
+                moveTo(246f,221f); lineTo(599f,285f); lineTo(559f,350f); lineTo(245f,286f); close()
+            }
+            drawTexture(canvas,"keyboard",classicKeyboardTexture)
             // A máscara mantém a cabeça original visível enquanto a foto ocupa
             // somente o espaço de fundo ao redor dela.
             // UP original fica visível em repouso. O PNG DOWN só entra ao pressionar
