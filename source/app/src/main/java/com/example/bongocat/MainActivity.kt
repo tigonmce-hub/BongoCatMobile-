@@ -1137,8 +1137,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
                 val response = stream.bufferedReader().use { it.readText() }
                 val result = JSONObject(response)
-                if (connection.responseCode in 200..299) reply = result.optString("reply", "Não consegui montar uma resposta.")
-                else reply = result.optString("error", "Não foi possível conectar ao Bombi AI.")
+                if (connection.responseCode in 200..299) {
+                    reply = result.optString("reply", "Não consegui montar uma resposta.")
+                    if (result.has("messages")) aiProfile.put("messages", result.optInt("messages"))
+                } else reply = result.optString("error", "Não foi possível conectar ao Bombi AI.")
                 connection.disconnect()
             } catch (_: Exception) {
                 reply = "Não consegui conectar agora. Confira sua internet e tente novamente."
