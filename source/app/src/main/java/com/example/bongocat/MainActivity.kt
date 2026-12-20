@@ -1426,6 +1426,17 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 val postCard=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(12),dp(12),dp(12));background=GlassUi.glass(context,16f,strong=true)}
                 postCard.addView(txt(post.optString("name")+"  @"+post.optString("username"),13f,GlassUi.ink,700))
                 postCard.addView(txt(post.optString("content"),13.5f,GlassUi.ink,400,0f,4),lp(MATCH,WRAP,top=8))
+                val socialActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                socialActions.addView(btn((if (post.optBoolean("liked")) "♥ Curtido" else "♡ Curtir") + "  " + post.optInt("likes"), Look.GLASS) {
+                    accountRequest("post_like", JSONObject().put("post_id", post.optString("id"))) { result ->
+                        if (result.has("liked")) refresh() else Toast.makeText(this, result.optString("error", "Não foi possível curtir."), Toast.LENGTH_SHORT).show()
+                    }
+                }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(5) })
+                socialActions.addView(btn("Comentários " + post.optInt("comments"), Look.GLASS) {
+                    showPostComments(post)
+                }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(5) })
+                postCard.addView(socialActions, lp(MATCH, WRAP, top = 10))
+
                 if(post.optString("username")!=aiProfile.optString("username")){
                     postCard.addView(btn("Denunciar conta",Look.GLASS){
                         val reason=EditText(this).apply{hint="Motivo da denúncia";setTextColor(GlassUi.ink)}
@@ -1449,6 +1460,51 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             }
         } else if (status == "pending") dialog.setPositiveButton("Solicitação enviada", null)
         else if (status == "accepted") dialog.setPositiveButton("Vocês são amigos", null)
+        dialog.show()
+    }
+
+    private fun showPostComments(post: JSONObject) {
+        val postId = post.optString("id")
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(4)) }
+        val commentsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(commentsBox, lp(MATCH, WRAP))
+        val input = EditText(this).apply {
+            hint = "Escreva um comentário"
+            textSize = 14f
+            setTextColor(GlassUi.ink)
+            minLines = 1
+            maxLines = 3
+            filters = arrayOf(android.text.InputFilter.LengthFilter(300))
+        }
+        panel.addView(input, lp(MATCH, WRAP, top = 10))
+        fun loadComments() {
+            accountRequest("post_comments", JSONObject().put("post_id", postId)) { result ->
+                commentsBox.removeAllViews()
+                val items = result.optJSONArray("comments") ?: org.json.JSONArray()
+                if (items.length() == 0) commentsBox.addView(txt("Ainda não há comentários.", 12f, GlassUi.muted))
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    commentsBox.addView(txt(item.optString("name") + "  @" + item.optString("username"), 12f, GlassUi.accent, 700), lp(MATCH, WRAP, top = 8))
+                    commentsBox.addView(txt(item.optString("content"), 13f, GlassUi.ink), lp(MATCH, WRAP, top = 2))
+                }
+            }
+        }
+        loadComments()
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("Comentários").setView(panel)
+            .setNegativeButton("Fechar", null).setPositiveButton("Comentar", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                if (value.isBlank()) { input.error = "Escreva um comentário"; return@setOnClickListener }
+                accountRequest("post_comment", JSONObject().put("post_id", postId).put("content", value)) { result ->
+                    if (result.optJSONObject("comment") != null) {
+                        input.setText("")
+                        loadComments()
+                        Toast.makeText(this, "Comentário publicado.", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(this, result.optString("error", "Falha ao comentar."), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         dialog.show()
     }
 
