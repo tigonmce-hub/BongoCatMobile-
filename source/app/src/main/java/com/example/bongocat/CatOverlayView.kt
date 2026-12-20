@@ -776,9 +776,6 @@ class CatOverlayView(context: Context) : View(context) {
         // efetivamente desenhado, mantendo a silhueta oval e seu contorno.
         val mouseTexturePath=Path().apply { addOval(mouseRect,Path.Direction.CW) }
         drawTexture(canvas,"mouse",mouseTexturePath)
-        canvas.drawOval(mouseRect,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.argb(95,0,0,0); style=Paint.Style.STROKE; strokeWidth=1.5f
-        })
         canvas.restore()
 
         // Não desenhar um segundo recorte de pata aqui: o braço clássico já

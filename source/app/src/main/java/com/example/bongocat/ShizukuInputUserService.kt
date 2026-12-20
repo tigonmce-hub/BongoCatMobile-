@@ -9,6 +9,7 @@ import java.io.InputStreamReader
 /**
  * Read-only diagnostic of kernel input devices from the Shizuku process.
  * It never injects, grabs, or consumes input events.
+ * GG Mouse Pro compatibility: monitor relative and mapped absolute pointer devices.
  */
 class ShizukuInputUserService : IInputMonitor.Stub() {
     @Volatile private var running = false
@@ -64,7 +65,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: "dispositivo"
                     val name = Regex("name:\\s*\"([^\"]+)\"").find(block)?.groupValues?.getOrNull(1)
                         ?: block.lineSequence().firstOrNull()?.take(100) ?: "sem nome"
-                    val axes = listOf("REL_X", "REL_Y", "ABS_X", "ABS_Y", "ABS_MT_POSITION_X", "ABS_MT_POSITION_Y", "BTN_LEFT", "BTN_MOUSE")
+                    val axes = listOf("REL_X", "REL_Y", "ABS_X", "ABS_Y", "ABS_MT_POSITION_X", "ABS_MT_POSITION_Y", "BTN_LEFT", "BTN_MOUSE", "BTN_TOUCH", "BTN_TOOL_FINGER")
                         .filter { block.contains(it) }
                     "$path — $name" + if (axes.isEmpty()) " [sem eixos de mouse óbvios]" else " [${axes.joinToString(", ")}]"
                 }
@@ -86,12 +87,37 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             raw.split(Regex("(?=add device\\s+\\d+:)"))
                 .mapNotNull { block ->
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
+                    val name = Regex("name:\\s*\"([^\"]+)\"").find(block)
+                        ?.groupValues?.getOrNull(1).orEmpty()
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) path else null
+                    val hasRelativeButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    // Alguns mapeadores publicam o cursor como tela virtual via uinput:
+                    // nesses casos o fluxo é ABS_MT + BTN_TOUCH, não REL_X/REL_Y.
+                    // Não incluímos a tela física comum para evitar que toques do usuário
+                    // movimentem o mascote enquanto o modo GG estiver ativo.
+                    val lowerName = name.lowercase()
+                    // Do not confuse the tablet's built-in digitizer with the mapper.
+                    // GG versions may publish an absolute pointer under a generic device
+                    // name, so accept ABS/ABS_MT devices unless their name clearly identifies
+                    // the physical touchscreen. Unknown names are kept only when they look
+                    // like a virtual/mapped device; this avoids tracking ordinary finger taps.
+                    val physicalTouchscreen = listOf(
+                        "touchscreen", "touch screen", "goodix", "focaltech",
+                        "synaptics", "fts_ts", "sec_touch", "ilitek", "novatek"
+                    ).any { lowerName.contains(it) }
+                    val hasAbsoluteAxes = (
+                        (block.contains("ABS_X") && block.contains("ABS_Y")) ||
+                        (block.contains("ABS_MT_POSITION_X") && block.contains("ABS_MT_POSITION_Y"))
+                    )
+                    val hasPointerButton = listOf("BTN_TOUCH", "BTN_TOOL_FINGER", "BTN_LEFT", "BTN_MOUSE")
+                        .any { block.contains(it) }
+                    val mappedPointer = hasAbsoluteAxes && hasPointerButton && !physicalTouchscreen
+                    // Mantém somente dispositivos de ponteiro. O teclado continua
+                    // usando o caminho original e imediato do AccessibilityService.
+                    if ((hasRelativeAxes && hasRelativeButton) || mappedPointer) path else null
                 }.distinct()
         } catch (e: Exception) {
-            notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
+            notifyStatus("Não foi possível identificar o mouse/mapeador: ${e.javaClass.simpleName}: ${e.message}")
             emptyList()
         } finally {
             try { child?.destroy() } catch (_: Exception) {}
@@ -103,6 +129,10 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
+            var hotplugWatcher: Thread? = null
+            // Keep the pressed-key map outside try so finally can always release it.
+            val pressedKeysByDevice = mutableMapOf<String, MutableSet<Int>>()
+            val pressedButtonsByDevice = mutableMapOf<String, MutableSet<String>>()
             try {
                 val mouseDevices = readMouseDevicePaths()
                 if (mouseDevices.isEmpty()) {
@@ -111,14 +141,36 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     continue
                 }
                 val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
-                child = Runtime.getRuntime().exec(command)
-                process = child
-                var frameDx = 0f
-                var frameDy = 0f
+                val monitoredProcess = Runtime.getRuntime().exec(command)
+                child = monitoredProcess
+                process = monitoredProcess
+                val watchedDevices = mouseDevices.toSet()
+                // GG Mouse Pro may create its uinput nodes after Bombi is already open.
+                // Restart getevent when the selected device set changes so hot-plugged
+                // virtual keyboards/mice are included without restarting the overlay.
+                hotplugWatcher = Thread({
+                    while (running && monitoredProcess.isAlive && !Thread.currentThread().isInterrupted) {
+                        try { Thread.sleep(1800L) } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            break
+                        }
+                        val currentDevices = readMouseDevicePaths().toSet()
+                        if (currentDevices != watchedDevices) {
+                            notifyStatus("Dispositivo de entrada alterado; atualizando captura…")
+                            try { monitoredProcess.destroy() } catch (_: Exception) {}
+                            break
+                        }
+                    }
+                }, "Bombi-Input-Hotplug").apply {
+                    isDaemon = true
+                    start()
+                }
                 var pointerX = 0f
                 var pointerY = 0f
-                var lastAbsX: Long? = null
-                var lastAbsY: Long? = null
+                // Keep each device's frame and ABS baseline separate because getevent interleaves devices.
+                val frameDeltas = mutableMapOf<String, Pair<Float, Float>>()
+                val lastAbsXByDevice = mutableMapOf<String, Long>()
+                val lastAbsYByDevice = mutableMapOf<String, Long>()
                 var relXCount = 0
                 var relYCount = 0
                 var absXCount = 0
@@ -130,6 +182,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
+                        val eventDevice = Regex("/dev/input/event\\d+").find(line)?.value ?: lastDevice
                         Regex("/dev/input/event\\d+").find(line)?.value?.let { lastDevice = it }
                         when {
                             line.contains("Permission denied", ignoreCase = true) ||
@@ -137,13 +190,45 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 line.contains("scan dir failed", ignoreCase = true) -> {
                                 notifyStatus("ERRO DE ACESSO AO INPUT: ${line.take(240)}\n\nDISPOSITIVOS:\n$devices")
                             }
-                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("DOWN") -> {
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT") ||
+                                line.contains("BTN_TOUCH") || line.contains("BTN_TOOL_FINGER")) && line.contains("DOWN") -> {
                                 otherCount++
-                                notifyButton(true)
+                                val button = when {
+                                    line.contains("BTN_LEFT") -> "BTN_LEFT"
+                                    line.contains("BTN_RIGHT") -> "BTN_RIGHT"
+                                    line.contains("BTN_TOOL_FINGER") -> "BTN_TOOL_FINGER"
+                                    else -> "BTN_TOUCH"
+                                }
+                                val wasPressed = pressedButtonsByDevice.values.any { it.isNotEmpty() }
+                                val deviceButtons = pressedButtonsByDevice.getOrPut(eventDevice) { mutableSetOf() }
+                                if (deviceButtons.add(button) && !wasPressed) notifyButton(true)
                             }
-                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("UP") -> {
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT") ||
+                                line.contains("BTN_TOUCH") || line.contains("BTN_TOOL_FINGER")) && line.contains("UP") -> {
                                 otherCount++
-                                notifyButton(false)
+                                val button = when {
+                                    line.contains("BTN_LEFT") -> "BTN_LEFT"
+                                    line.contains("BTN_RIGHT") -> "BTN_RIGHT"
+                                    line.contains("BTN_TOOL_FINGER") -> "BTN_TOOL_FINGER"
+                                    else -> "BTN_TOUCH"
+                                }
+                                val deviceButtons = pressedButtonsByDevice[eventDevice]
+                                if (deviceButtons?.remove(button) == true &&
+                                    pressedButtonsByDevice.values.none { it.isNotEmpty() }) notifyButton(false)
+                                if (deviceButtons?.isEmpty() == true) pressedButtonsByDevice.remove(eventDevice)
+                            }
+                            line.contains("ABS_MT_TRACKING_ID") && line.trim().endsWith("ffffffff", ignoreCase = true) -> {
+                                otherCount++
+                                val deviceButtons = pressedButtonsByDevice[eventDevice]
+                                if (deviceButtons?.remove("ABS_MT_TRACKING_ID") == true &&
+                                    pressedButtonsByDevice.values.none { it.isNotEmpty() }) notifyButton(false)
+                                if (deviceButtons?.isEmpty() == true) pressedButtonsByDevice.remove(eventDevice)
+                            }
+                            line.contains("ABS_MT_TRACKING_ID") && !line.trim().endsWith("ffffffff", ignoreCase = true) -> {
+                                otherCount++
+                                val wasPressed = pressedButtonsByDevice.values.any { it.isNotEmpty() }
+                                val deviceButtons = pressedButtonsByDevice.getOrPut(eventDevice) { mutableSetOf() }
+                                if (deviceButtons.add("ABS_MT_TRACKING_ID") && !wasPressed) notifyButton(true)
                             }
                             line.contains("EV_KEY") -> {
                                 keyCount++
@@ -151,9 +236,18 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 val state = line.trim().substringAfterLast(" ")
                                 val keyCode = androidKeyCode(keyName)
                                 if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+                                    val deviceKeys = pressedKeysByDevice.getOrPut(eventDevice) { mutableSetOf() }
                                     when (state) {
-                                        "DOWN" -> notifyKey(keyCode, true)
-                                        "UP" -> notifyKey(keyCode, false)
+                                        "DOWN" -> {
+                                            val wasAlreadyDown = pressedKeysByDevice.values.any { keyCode in it }
+                                            if (deviceKeys.add(keyCode) && !wasAlreadyDown) notifyKey(keyCode, true)
+                                        }
+                                        "UP" -> {
+                                            if (deviceKeys.remove(keyCode) && pressedKeysByDevice.values.none { keyCode in it }) {
+                                                notifyKey(keyCode, false)
+                                            }
+                                            if (deviceKeys.isEmpty()) pressedKeysByDevice.remove(eventDevice)
+                                        }
                                     }
                                 }
                             }
@@ -161,35 +255,40 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 relXCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                frameDx += delta.toFloat()
+                                val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                frameDeltas[eventDevice] = (frame.first + delta.toFloat()) to frame.second
                             }
                             line.contains("EV_REL") && line.contains("REL_Y") -> {
                                 relYCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                frameDy += delta.toFloat()
+                                val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                frameDeltas[eventDevice] = frame.first to (frame.second + delta.toFloat())
                             }
                             line.contains("EV_ABS") && (line.contains("ABS_X") || line.contains("ABS_MT_POSITION_X")) -> {
                                 absXCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                lastAbsX?.let { frameDx += (value - it).toFloat() / 16f }
-                                lastAbsX = value
+                                lastAbsXByDevice.put(eventDevice, value)?.let { previous ->
+                                    val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                    frameDeltas[eventDevice] = (frame.first + (value - previous).toFloat() / 16f) to frame.second
+                                }
                             }
                             line.contains("EV_ABS") && (line.contains("ABS_Y") || line.contains("ABS_MT_POSITION_Y")) -> {
                                 absYCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                lastAbsY?.let { frameDy += (value - it).toFloat() / 16f }
-                                lastAbsY = value
+                                lastAbsYByDevice.put(eventDevice, value)?.let { previous ->
+                                    val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                    frameDeltas[eventDevice] = frame.first to (frame.second + (value - previous).toFloat() / 16f)
+                                }
                             }
                             line.contains("SYN_REPORT") -> {
-                                if (frameDx != 0f || frameDy != 0f) {
-                                    pointerX += frameDx
-                                    pointerY += frameDy
+                                val frame = frameDeltas.remove(eventDevice) ?: (0f to 0f)
+                                if (frame.first != 0f || frame.second != 0f) {
+                                    pointerX += frame.first
+                                    pointerY += frame.second
                                     notifyMove(pointerX, pointerY)
-                                    frameDx = 0f
-                                    frameDy = 0f
                                 }
                             }
                             else -> if (line.contains("EV_")) otherCount++
@@ -215,6 +314,12 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 Log.w("BombiInputUser", "Falha no diagnóstico getevent", e)
                 notifyStatus("FALHA NO MONITOR: ${e.javaClass.simpleName}: ${e.message}\n\nDISPOSITIVOS:\n$devices")
             } finally {
+                try { hotplugWatcher?.interrupt() } catch (_: Exception) {}
+                // Also release on exceptions, permission loss, or process termination.
+                pressedKeysByDevice.values.flatMap { it.toList() }.distinct().forEach { notifyKey(it, false) }
+                pressedKeysByDevice.clear()
+                if (pressedButtonsByDevice.values.any { it.isNotEmpty() }) notifyButton(false)
+                pressedButtonsByDevice.clear()
                 try { child?.destroy() } catch (_: Exception) {}
                 if (process === child) process = null
             }
