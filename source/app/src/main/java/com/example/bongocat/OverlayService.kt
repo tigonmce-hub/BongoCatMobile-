@@ -64,7 +64,7 @@ class OverlayService : Service() {
             try { Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true) }
             catch (e: Exception) { android.util.Log.w("BombiMouse", "Falha ao liberar bind expirado", e) }
             inputMonitorBound = false
-            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            inputMonitorHandler.postDelayed(Runnable { startShizukuInputMonitor() }, 1500L)
         }
     }
 
@@ -142,7 +142,7 @@ class OverlayService : Service() {
                 android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
                 inputMonitor = null
                 inputMonitorBound = false
-                inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+                inputMonitorHandler.postDelayed(Runnable { startShizukuInputMonitor() }, 1500L)
             }
         }
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -155,7 +155,7 @@ class OverlayService : Service() {
             }
             // Evita deixar a pata presa caso o monitor caia durante um clique.
             inputMonitorHandler.post { cat?.mouseUp(); cat?.releasePhysicalKeys(); cat?.resetMouseTracking() }
-            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            inputMonitorHandler.postDelayed(Runnable { startShizukuInputMonitor() }, 1500L)
         }
     }
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
@@ -176,7 +176,7 @@ class OverlayService : Service() {
             cat?.mouseUp()
             cat?.resetMouseTracking()
         }
-        inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
+        inputMonitorHandler.postDelayed(Runnable { startShizukuInputMonitor() }, 2000L)
     }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
         if(requestCode==501){
@@ -710,7 +710,7 @@ class OverlayService : Service() {
             inputMonitorBound = false
             inputMonitor = null
             android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
-            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+            inputMonitorHandler.postDelayed(Runnable { startShizukuInputMonitor() }, 1500L)
         }
     }
 
