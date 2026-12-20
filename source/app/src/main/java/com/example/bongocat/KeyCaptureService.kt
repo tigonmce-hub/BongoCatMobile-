@@ -15,6 +15,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
  * Global mouse motion is handled separately by the Shizuku UserService.
  */
 class KeyCaptureService : AccessibilityService() {
+    private val pressedKeyCodes = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
     private val inputModeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_INPUT_MODE_CHANGED) applyKeyFilterMode()
@@ -67,13 +68,27 @@ class KeyCaptureService : AccessibilityService() {
         }
     }
 
+    private fun releaseCapturedKeys() {
+        val keys= synchronized(pressedKeyCodes) {
+            val snapshot=pressedKeyCodes.toList()
+            pressedKeyCodes.clear()
+            snapshot
+        }
+        keys.forEach { code ->
+            val listener=keyStateListener
+            if(listener!=null) listener.invoke(code,false)
+            else sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
+                .putExtra(EXTRA_KEY_CODE,code).putExtra(EXTRA_KEY_DOWN,false))
+        }
+    }
+
     override fun onInterrupt() {
-        // Android may interrupt accessibility feedback temporarily. The system
-        // owns this service lifecycle; do not tear down any input state here.
-        android.util.Log.i("BombiInput", "Acessibilidade interrompida temporariamente")
+        releaseCapturedKeys()
+        android.util.Log.i("BombiInput", "Acessibilidade interrompida; teclas liberadas")
     }
 
     override fun onDestroy() {
+        releaseCapturedKeys()
         try { unregisterReceiver(inputModeReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
@@ -91,6 +106,7 @@ class KeyCaptureService : AccessibilityService() {
         // devem enfileirar broadcasts nem atrasar o desenho da pata.
         if((event.action==KeyEvent.ACTION_DOWN && event.repeatCount==0) || event.action==KeyEvent.ACTION_UP) {
             val down = event.action == KeyEvent.ACTION_DOWN
+            if(down) pressedKeyCodes.add(event.keyCode) else pressedKeyCodes.remove(event.keyCode)
             // Caminho direto dentro do processo: evita fila/latência de BroadcastReceiver
             // para cada tecla. O broadcast fica apenas como fallback se o overlay ainda não iniciou.
             val listener = keyStateListener
