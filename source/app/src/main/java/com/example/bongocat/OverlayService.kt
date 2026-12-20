@@ -842,7 +842,7 @@ class OverlayService : Service() {
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1.5f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            startShizukuInputMonitor()
+                            openShizuku()
                             Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show()
                         }
                         "shizuku" -> openShizuku()
@@ -857,7 +857,7 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(modes)
         settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
-        settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
+        settingsPanel.addView(label("Completo, Shizuku e GG Mouse Pro usam o monitor de ponteiro do Shizuku; é necessário iniciar e autorizar o Shizuku. O teclado continua sendo observado pelo serviço de acessibilidade sem consumir os comandos do jogo.",12f))
         mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
