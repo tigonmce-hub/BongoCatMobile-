@@ -170,7 +170,12 @@ class CatOverlayView(context: Context) : View(context) {
             sky.op(head,Path.Op.DIFFERENCE)
             c.clipPath(sky)
         } else if(preserveClassicHead) {
-            val clip=Path().apply { addRect(target,Path.Direction.CW) }
+            // Classic: limitar o fundo à região acima da linha da mesa inclinada.
+            // O retângulo antigo alcançava o topo do teclado e cobria parte dele.
+            val clip=Path().apply {
+                moveTo(0f,0f); lineTo(612f,0f); lineTo(612f,232f)
+                lineTo(263f,232f); lineTo(0f,185f); close()
+            }
             val head=Path().apply {
                 moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
                 lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
