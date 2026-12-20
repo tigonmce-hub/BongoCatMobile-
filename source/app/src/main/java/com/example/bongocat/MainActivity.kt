@@ -609,7 +609,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                         val result = betaRequest(JSONObject()
                             .put("action", "login")
                             .put("username", userValue)
-                            .put("password", passValue))
+                            .put("password", passValue)
+                            .put("device_model", android.os.Build.MODEL ?: "Desconhecido"))
                         val status = result.optInt("_http_status", 500)
                         val token = result.optString("token", "")
                         runOnUiThread {
