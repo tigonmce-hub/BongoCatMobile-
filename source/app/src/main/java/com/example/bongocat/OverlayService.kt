@@ -104,20 +104,18 @@ class OverlayService : Service() {
     }
     private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
         override fun onMouseMove(x: Float, y: Float) {
-            enqueueMouseMove(x, y)
+            if (isShizukuInputMode()) enqueueMouseMove(x, y)
         }
         override fun onMouseButton(down: Boolean) {
+            if (!isShizukuInputMode()) return
             inputMonitorHandler.post {
                 if (down) { cat?.mouseDown(); playTone(ToneGenerator.TONE_PROP_ACK) }
                 else cat?.mouseUp()
             }
         }
         override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            // AccessibilityService is the keyboard source in GG mode; Shizuku is
-            // retained for mouse events. This avoids missing injected virtual keys.
-            if (mouseMode != "gg") {
-                inputMonitorHandler.post { if (down) cat?.keyDown(keyCode) else cat?.keyUp(keyCode) }
-            }
+            // AccessibilityService é a única fonte de teclas em todos os modos.
+            // Usar também os eventos do getevent duplicava cada pressionamento.
         }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
@@ -277,7 +275,7 @@ class OverlayService : Service() {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
                 Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
-                startShizukuInputMonitor()
+                if (isShizukuInputMode()) startShizukuInputMonitor()
             } catch (e: Exception) {
                 android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
             }
@@ -544,9 +542,10 @@ class OverlayService : Service() {
         try{toneGenerator?.startTone(tone,70)}catch(_:Exception){}
     }
 
-    private fun isShizukuInputMode() = mouseMode == "shizuku" || mouseMode == "gg"
+    private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku" || mouseMode == "gg"
 
     private fun startShizukuInputMonitor() {
+        if (!isShizukuInputMode()) return
         if (inputMonitorBound || inputMonitor != null) return
         try {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
@@ -833,7 +832,7 @@ class OverlayService : Service() {
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            startShizukuInputMonitor()
+                            stopShizukuInputMonitor()
                             Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
                         }
                         "complete" -> {
@@ -968,9 +967,17 @@ class OverlayService : Service() {
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
         }
-        container.addView(bar)
+        // A barra tem mais controles do que cabem em celulares estreitos.
+        // Mantém todos acessíveis com rolagem horizontal em vez de cortar o botão Fechar.
+        val barScroller=HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false
+            overScrollMode=View.OVER_SCROLL_NEVER
+            addView(bar,HorizontalScrollView.LayoutParams(-2,-2))
+        }
+        container.addView(barScroller,LinearLayout.LayoutParams(-1,-2))
         container.alpha=opacity/100f
         controls?.visibility=if(compact) View.GONE else View.VISIBLE
+        val panelWidth=dp(340).coerceAtMost((resources.displayMetrics.widthPixels-dp(24)).coerceAtLeast(dp(240)))
         val settingsScrollView=ScrollView(this).apply{
             isFillViewport=false
             addView(settingsPanel)
@@ -979,7 +986,7 @@ class OverlayService : Service() {
             outlineProvider=android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline=true
             elevation=dp(10).toFloat()
-            layoutParams=LinearLayout.LayoutParams((340*resources.displayMetrics.density).toInt(),(380*resources.displayMetrics.density).toInt()).apply{topMargin=(6*resources.displayMetrics.density).toInt()}
+            layoutParams=LinearLayout.LayoutParams(panelWidth,dp(380)).apply{topMargin=dp(6)}
         }
         settingsScroll=settingsScrollView
         container.addView(settingsScrollView)
