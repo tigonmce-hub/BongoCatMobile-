@@ -522,6 +522,16 @@ class CatOverlayView(context: Context) : View(context) {
         // A foto substitui apenas a área de cenário. Preserve a silhueta da cabeça
         // que faz parte do sprite-base; rosto, braços, patas e periféricos vêm depois.
         drawBackgroundTexture(canvas,preserveMverHead=true)
+        // Texturas personalizadas são aplicadas dentro dos periféricos Mver,
+        // antes dos sprites de teclas/mãos, para preservar seus contornos.
+        val mverPad=Path().apply {
+            moveTo(7f,191f); lineTo(263f,193f); lineTo(260f,276f); lineTo(8f,242f); close()
+        }
+        drawTexture(canvas,"mousepad",mverPad)
+        val mverKeyboard=Path().apply {
+            moveTo(291f,222f); lineTo(469f,245f); lineTo(455f,319f); lineTo(286f,293f); close()
+        }
+        drawTexture(canvas,"keyboard",mverKeyboard)
         drawMverFullSceneSprite(canvas, "morekeys/face/$selectedMverFace.png")
 
         // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
