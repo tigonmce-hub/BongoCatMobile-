@@ -1,4 +1,4 @@
-name: Gerar APK Bombi Beta Antecipada
+name: Gerar APK Bombi Cat Mobile (Beta)
 
 on:
   workflow_dispatch:
@@ -104,6 +104,6 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-Beta-Antecipada-3.1.6
+          name: Bombi-Cat-Mobile-Beta-3.1.7
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
