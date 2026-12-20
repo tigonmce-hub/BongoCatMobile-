@@ -149,8 +149,17 @@ class OverlayService : Service() {
         inputMonitor = null
         inputMonitorBound = false
         inputMonitorHandler.removeCallbacksAndMessages(null)
-        cat?.mouseUp()
-        cat?.resetMouseTracking()
+        // O callback de movimento pode ter sido removido junto com os retries.
+        // Limpa a flag para permitir que o próximo pacote poste um novo callback.
+        synchronized(mouseMoveLock) {
+            mouseMoveDispatchPending = false
+            hasPendingMousePosition = false
+        }
+        // ValueAnimator e View devem ser atualizados na thread principal.
+        inputMonitorHandler.post {
+            cat?.mouseUp()
+            cat?.resetMouseTracking()
+        }
         inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
     }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
