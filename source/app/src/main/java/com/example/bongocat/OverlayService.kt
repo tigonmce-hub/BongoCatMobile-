@@ -1073,7 +1073,7 @@ class OverlayService : Service() {
             setMverFace(prefs.getInt("mver_face",0))
             setSkinScale(prefs.getFloat("skin_scale_$currentSkin",1f))
             setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
-            listOf("keyboard","mouse","mousepad","background").forEach { kind ->
+            listOf("keyboard","mouse","mousepad","background","accessory").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
         }
