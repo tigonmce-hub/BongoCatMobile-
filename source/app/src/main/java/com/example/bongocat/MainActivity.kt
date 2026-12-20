@@ -986,7 +986,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
         quota.addView(txt("$balance mensagens disponíveis", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
-        quota.addView(btn("🎡  Girar roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
+        quota.addView(btn("Girar roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
         root.addView(quota, lp(MATCH, WRAP, top = 12))
         val intro = card()
         intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -1167,7 +1167,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(chip("RECOMPENSA DIÁRIA", GlassUi.accent))
         root.addView(top, lp(MATCH, WRAP))
-        root.addView(heading("Roleta diária 🎡", "Uma tentativa por dia. Os prêmios são adicionados automaticamente."), lp(MATCH, WRAP, top = 18))
+        root.addView(heading("Roleta diária", "Uma tentativa por dia. Os prêmios são adicionados automaticamente."), lp(MATCH, WRAP, top = 18))
         val balance = card(padding = 16)
         balance.addView(txt("SALDO ATUAL", 11.5f, GlassUi.accent, 700, 0.08f))
         balance.addView(txt("${aiProfile.optInt("messages", 0)} mensagens", 20f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
@@ -1254,7 +1254,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
-        root.addView(listRow("🎡", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
+        root.addView(listRow("◉", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
             loadBombiProfile { profile -> aiProfile = profile; if (screen == 9) refresh() }
             go(9)
         }, lp(MATCH, WRAP, top = 8))
