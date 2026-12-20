@@ -986,6 +986,25 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         top.addView(chip("MEU PERFIL", GlassUi.accent))
         root.addView(top, lp(MATCH, WRAP))
         root.addView(heading("Seu perfil 🐾", "Escolha como você aparece na comunidade Bombi."), lp(MATCH, WRAP, top = 18))
+        val selectedFrame = prefs.getString("profile_frame", "") ?: ""
+        val frameColor = when (selectedFrame) {
+            "frame_blue" -> Color.rgb(65, 150, 255)
+            "frame_stars" -> Color.rgb(174, 125, 255)
+            "frame_rainbow" -> Color.rgb(255, 115, 170)
+            else -> GlassUi.accent
+        }
+        val profilePreview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(35, 255, 255, 255))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(if (selectedFrame.isEmpty()) 1 else 3), frameColor)
+            }
+        }
+        profilePreview.addView(txt("👤  ${aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover"))}", 18f, GlassUi.ink, 700))
+        profilePreview.addView(txt(aiProfile.optString("bio", prefs.getString("profile_bio", "Sua bio aparece aqui.")), 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        root.addView(profilePreview, lp(MATCH, WRAP, top = 14))
         val profileCard = card()
         profileCard.addView(txt("NOME", 11.5f, GlassUi.accent, 700, 0.08f))
         val name = EditText(this).apply {
@@ -1029,6 +1048,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 if (unlocked) {
                     prefs.edit().putString("profile_frame", id).apply()
                     Toast.makeText(this, "$label selecionada", Toast.LENGTH_SHORT).show()
+                    refresh()
                 } else Toast.makeText(this, "Essa moldura ainda está bloqueada.", Toast.LENGTH_SHORT).show()
             })
             if (id != "frame_rainbow") frames.addView(divider(54))
