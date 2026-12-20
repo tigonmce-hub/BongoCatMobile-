@@ -1,4 +1,5 @@
-name: Gerar APK Bombi Cat Mobile (Beta)
+# Build da versão beta protegida; R8 minifica e ofusca o código do app.
+name: Gerar APK Bombi Cat Mobile (Beta Protegida)
 
 on:
   workflow_dispatch:
@@ -23,25 +24,23 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Selecionar projeto (zip Bombi UI Glass tem prioridade)
+      - name: Selecionar projeto
         shell: bash
         run: |
           set -euo pipefail
           ZIP="$(ls Bombi-*Glass*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
           if [ -f "$GITHUB_WORKSPACE/source/settings.gradle.kts" ]; then
             PROJECT_DIR="$GITHUB_WORKSPACE/source"
-            echo "Usando fontes integradas da branch: $PROJECT_DIR"
           elif [ -n "$ZIP" ]; then
-            echo "Usando o projeto dentro de $ZIP"
             rm -rf "$RUNNER_TEMP/proj"
             mkdir -p "$RUNNER_TEMP/proj"
             unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
-            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+            PROJECT_DIR="$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
           else
-            PROJECT_DIR="$GITHUB_WORKSPACE/source"
+            echo "::error::Projeto Gradle não encontrado"
+            exit 1
           fi
-          test -f "$PROJECT_DIR/settings.gradle.kts" || { echo "::error::Projeto Gradle não encontrado"; exit 1; }
-          echo "Projeto selecionado: $PROJECT_DIR"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Preparar Java
@@ -55,25 +54,33 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Compilar APK
+      - name: Normalizar PNG original sem alterar a imagem
         shell: bash
         run: |
           set -euo pipefail
-          echo "Projeto: $PROJECT_DIR"
-          ls -la "$PROJECT_DIR"
-          cat > jvm17.init.gradle <<'EOF'
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          p = Path("source/app/src/main/res/drawable-nodpi/skin_smoke_puff.png")
+          with Image.open(p) as im:
+              im.load()
+              rgba = im.convert("RGBA")
+              rgba.save(p, format="PNG", optimize=False, compress_level=9)
+          with Image.open(p) as check:
+              check.verify()
+          print(f"PNG validado e regravado sem perda: {p}")
+          PY
+
+      - name: Compilar APK release com R8
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/jvm17.init.gradle" <<'EOF'
           import org.gradle.api.JavaVersion
           import org.gradle.api.tasks.compile.JavaCompile
-
           allprojects { project ->
               project.plugins.withId('com.android.application') {
-                  def androidExt = project.extensions.findByName('android')
-                  if (androidExt != null) {
-                      androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
-                      androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
-                  }
-              }
-              project.plugins.withId('com.android.library') {
                   def androidExt = project.extensions.findByName('android')
                   if (androidExt != null) {
                       androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
@@ -91,19 +98,21 @@ jobs:
               }
           }
           EOF
-          gradle -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleDebug --stacktrace 2>&1 | tee build.log
+          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleRelease --stacktrace 2>&1 | tee build.log
 
       - name: Publicar log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-build-log
+          name: Bombi-build-log-protegida
           path: build.log
           if-no-files-found: warn
 
-      - name: Publicar APK
+      - name: Publicar APK protegido e mapa R8
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-Cat-Mobile-Beta-3.1.8
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: Bombi-Cat-Mobile-Beta-3.1.8-protegida
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
