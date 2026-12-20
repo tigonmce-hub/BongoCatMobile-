@@ -94,13 +94,26 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     // nesses casos o fluxo é ABS_MT + BTN_TOUCH, não REL_X/REL_Y.
                     // Não incluímos a tela física comum para evitar que toques do usuário
                     // movimentem o mascote enquanto o modo GG estiver ativo.
-                    val virtualName = listOf("uinput", "virtual", "gg mouse", "gamepad mapper", "key mapper")
-                        .any { name.contains(it, ignoreCase = true) }
-                    val hasAbsoluteTouch = (
+                    val lowerName = name.lowercase()
+                    val virtualName = listOf(
+                        "uinput", "virtual", "gg mouse", "gamepad mapper", "key mapper",
+                        "touch mapper", "mouse mapper", "android input"
+                    ).any { lowerName.contains(it) }
+                    // Do not confuse the tablet's built-in digitizer with the mapper.
+                    // GG versions may publish an absolute pointer under a generic device
+                    // name, so accept ABS/ABS_MT devices unless their name clearly identifies
+                    // the physical touchscreen. Unknown names are kept only when they look
+                    // like a virtual/mapped device; this avoids tracking ordinary finger taps.
+                    val physicalTouchscreen = listOf(
+                        "touchscreen", "touch screen", "goodix", "focaltech",
+                        "synaptics", "fts_ts", "sec_touch", "ilitek", "novatek"
+                    ).any { lowerName.contains(it) }
+                    val hasAbsoluteAxes = (
                         (block.contains("ABS_X") && block.contains("ABS_Y")) ||
                         (block.contains("ABS_MT_POSITION_X") && block.contains("ABS_MT_POSITION_Y"))
                     ) && (block.contains("BTN_TOUCH") || block.contains("BTN_TOOL_FINGER"))
-                    val mappedTouch = virtualName && hasAbsoluteTouch
+                    val mappedTouch = hasAbsoluteAxes && !physicalTouchscreen &&
+                        (virtualName || lowerName.isNotBlank())
                     if ((hasRelativeAxes && hasRelativeButton) || mappedTouch) path else null
                 }.distinct()
         } catch (e: Exception) {
