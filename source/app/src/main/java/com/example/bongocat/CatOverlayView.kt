@@ -91,6 +91,28 @@ class CatOverlayView(context: Context) : View(context) {
     fun setSkinScale(value:Float){skinScale=value.coerceIn(0.75f,1.30f);invalidate()}
     fun setSkinYOffset(value:Float){skinYOffset=value.coerceIn(-42f,42f);invalidate()}
 
+    private var accessoryOffsetX = 0f
+    private var accessoryOffsetY = 0f
+    private var accessorySize = 1f
+
+    fun setAccessoryPosition(x:Int,y:Int,size:Int) {
+        accessoryOffsetX = x.coerceIn(-120,120).toFloat()
+        accessoryOffsetY = y.coerceIn(-100,100).toFloat()
+        accessorySize = size.coerceIn(30,180) / 100f
+        invalidate()
+    }
+
+    private fun drawAccessory(canvas: Canvas) {
+        val bmp = textures["accessory"] ?: return
+        if (bmp.isRecycled) return
+        val targetWidth = 112f * accessorySize
+        val targetHeight = (targetWidth * bmp.height.toFloat() / bmp.width.toFloat()).coerceAtMost(115f * accessorySize)
+        val centerX = 306f + accessoryOffsetX
+        val top = 8f + accessoryOffsetY
+        canvas.drawBitmap(bmp, null, RectF(centerX-targetWidth/2f, top, centerX+targetWidth/2f, top+targetHeight),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    }
+
     fun setTexture(kind:String,uri:Uri?){
         // A galeria pode entregar fotos enormes. Decodificar no thread da janela
         // bloqueava o desenho e podia deixar o mascote aparentemente congelado.
@@ -831,6 +853,7 @@ class CatOverlayView(context: Context) : View(context) {
             val w=frame.width*scale; val h=frame.height*scale
             val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
             canvas.drawBitmap(frame,null,dst,spritePaint)
+            drawAccessory(canvas)
             // O próprio sprite do Usagi já inclui o teclado. Não adicionar periféricos.
             canvas.restore()
             return
@@ -862,12 +885,14 @@ class CatOverlayView(context: Context) : View(context) {
             drawContainedBitmapAlpha(canvas,bongoReactLeftDown,catBounds,if(leftDown)(255*progress).toInt() else 0)
             drawContainedBitmapAlpha(canvas,bongoReactRightUp,catBounds,if(rightDown)(255*(1f-progress)).toInt() else 255)
             drawContainedBitmapAlpha(canvas,bongoReactRightDown,catBounds,if(rightDown)(255*progress).toInt() else 0)
+            drawAccessory(canvas)
             canvas.restore()
             return
         }
         // Mver é uma personagem separada. Classic continua usando os sprites originais do Bombi.
         if(activeSkin=="mver") {
             drawMverCharacterScene(canvas)
+            drawAccessory(canvas)
             canvas.restore()
             return
         }
@@ -897,6 +922,7 @@ class CatOverlayView(context: Context) : View(context) {
             // O braço e o mouse originais permanecem na camada superior.
             drawMouseAndArm(canvas)
         }
+        if(activeSkin=="classic") drawAccessory(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
         if(activeSkin!="dekim_cat" && activeSkin!="bongoreact") {
             // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
