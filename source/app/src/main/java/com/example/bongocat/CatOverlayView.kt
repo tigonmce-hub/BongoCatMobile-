@@ -635,48 +635,71 @@ class CatOverlayView(context: Context) : View(context) {
         KeyEvent.KEYCODE_5
     )
     private fun drawMverCharacterScene(canvas: Canvas) {
-        val background = mverBitmap("morekeys/mousebg.png") ?: return
-        canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
-        drawBackgroundColor(canvas,preserveMverHead=true)
-        // A foto deve preencher o cenário inteiro, inclusive a área que antes
-        // ficava vazia ao redor/atrás da cabeça. Em seguida recompomos somente
-        // a silhueta original do Mver por cima da foto, sem deixar o fundo rosa
-        // do sprite-base formar uma placa/polígono atrás do personagem.
+        val scene = mverBitmap("morekeys/mousebg.png") ?: return
         val customBackground = textures["background"]
+
         if (customBackground != null && !customBackground.isRecycled) {
-            drawBackgroundTexture(canvas)
-            val headMask = Path().apply {
-                moveTo(0f,153f)
-                lineTo(171f,108f)
-                cubicTo(205f,82f,247f,62f,266f,53f)
-                cubicTo(279f,37f,288f,19f,297f,20f)
-                cubicTo(307f,21f,309f,45f,316f,54f)
-                cubicTo(365f,67f,410f,88f,442f,107f)
-                lineTo(475f,88f)
-                cubicTo(490f,94f,485f,145f,473f,172f)
-                lineTo(505f,240f)
+            // A foto é o FUNDO da cena inteira. Ela nunca é desenhada por cima
+            // do personagem: primeiro fazemos o cenário, depois recompomos
+            // apenas o gato e a mesa/periféricos do sprite original.
+            val target = RectF(0f, 0f, 612f, 354f)
+            val scale = maxOf(target.width() / customBackground.width, target.height() / customBackground.height)
+            val w = customBackground.width * scale
+            val h = customBackground.height * scale
+            val dst = RectF(target.centerX() - w / 2f, target.centerY() - h / 2f,
+                target.centerX() + w / 2f, target.centerY() + h / 2f)
+            canvas.drawBitmap(customBackground, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+
+            // Silhueta justa do gato. O recorte não inclui o halo/placa rosa
+            // que fazia parte do cenário antigo.
+            val catSilhouette = Path().apply {
+                moveTo(72f, 204f)
+                cubicTo(78f, 142f, 118f, 76f, 190f, 28f)
+                cubicTo(222f, 8f, 253f, 5f, 270f, 12f)
+                cubicTo(286f, -2f, 294f, -4f, 302f, 24f)
+                cubicTo(373f, 38f, 435f, 69f, 510f, 108f)
+                lineTo(548f, 91f)
+                cubicTo(561f, 95f, 558f, 151f, 554f, 190f)
+                lineTo(558f, 239f)
+                lineTo(72f, 239f)
                 close()
             }
             canvas.save()
-            canvas.clipPath(headMask)
-            canvas.drawBitmap(background, null, RectF(0f,0f,612f,354f), spritePaint)
+            canvas.clipPath(catSilhouette)
+            canvas.drawBitmap(scene, null, target, spritePaint)
+            canvas.restore()
+
+            // Recupera a mesa e os periféricos originais sem trazer de volta
+            // o retângulo/fundo antigo que ficava atrás do gato.
+            val deskArea = Path().apply {
+                moveTo(0f, 181f)
+                lineTo(612f, 232f)
+                lineTo(612f, 354f)
+                lineTo(0f, 354f)
+                close()
+            }
+            canvas.save()
+            canvas.clipPath(deskArea)
+            canvas.drawBitmap(scene, null, target, spritePaint)
             canvas.restore()
         } else {
-            drawBackgroundTexture(canvas,preserveMverHead=true)
+            canvas.drawBitmap(scene, null, RectF(0f, 0f, 612f, 354f), spritePaint)
+            drawBackgroundColor(canvas, preserveMverHead = true)
+            drawBackgroundTexture(canvas, preserveMverHead = true)
         }
-        // Texturas personalizadas são aplicadas dentro dos periféricos Mver,
-        // antes dos sprites de teclas/mãos, para preservar seus contornos.
-        val mverPad=Path().apply {
-            moveTo(7f,191f); lineTo(263f,193f); lineTo(260f,276f); lineTo(8f,242f); close()
+
+        // Texturas personalizadas ficam dentro dos periféricos, sob os sprites
+        // animados de teclas e mãos.
+        val mverPad = Path().apply {
+            moveTo(7f, 191f); lineTo(263f, 193f); lineTo(260f, 276f); lineTo(8f, 242f); close()
         }
-        drawTexture(canvas,"mousepad",mverPad)
-        val mverKeyboard=Path().apply {
-            moveTo(291f,222f); lineTo(469f,245f); lineTo(455f,319f); lineTo(286f,293f); close()
+        drawTexture(canvas, "mousepad", mverPad)
+        val mverKeyboard = Path().apply {
+            moveTo(291f, 222f); lineTo(469f, 245f); lineTo(455f, 319f); lineTo(286f, 293f); close()
         }
-        drawTexture(canvas,"keyboard",mverKeyboard)
+        drawTexture(canvas, "keyboard", mverKeyboard)
         drawMverFullSceneSprite(canvas, "morekeys/face/$selectedMverFace.png")
 
-        // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
         drawMouseAndArm(canvas)
 
         val activeKey = heldKeys.lastOrNull { it in mverKeyboardKeys }
