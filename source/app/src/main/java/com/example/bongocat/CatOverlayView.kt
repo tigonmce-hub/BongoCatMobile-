@@ -135,11 +135,11 @@ class CatOverlayView(context: Context) : View(context) {
         c.save();c.clipPath(shape);val bounds=RectF();shape.computeBounds(bounds,true)
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
-    private fun drawBackgroundTexture(c:Canvas,preserveClassicHead:Boolean=false) {
+    private fun drawBackgroundTexture(c:Canvas,preserveClassicHead:Boolean=false,preserveMverHead:Boolean=false) {
         val bmp=textures["background"]?:return
         if(bmp.isRecycled || bmp.width<=0 || bmp.height<=0) return
-        // Fundo ocupa a área superior; a mesa, os periféricos e a personagem
-        // continuam em camadas próprias por cima dele.
+        // Fundo ocupa somente a área de cenário. A silhueta do mascote e a mesa
+        // permanecem na frente; os sprites animados são desenhados depois.
         val target=RectF(0f,0f,612f,232f)
         val scale=maxOf(target.width()/bmp.width,target.height()/bmp.height)
         val w=bmp.width*scale
@@ -147,12 +147,27 @@ class CatOverlayView(context: Context) : View(context) {
         val dst=RectF(target.centerX()-w/2f,target.centerY()-h/2f,
             target.centerX()+w/2f,target.centerY()+h/2f)
         c.save()
-        if(preserveClassicHead) {
+        if(preserveClassicHead || preserveMverHead) {
             val clip=Path().apply { addRect(target,Path.Direction.CW) }
             val head=Path().apply {
-                moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
-                lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
-                lineTo(558f,245f); lineTo(70f,245f); close()
+                if(preserveMverHead) {
+                    // Silhueta real do Mver: contorno superior + linha inclinada da mesa.
+                    moveTo(0f,153f)
+                    lineTo(171f,108f)
+                    cubicTo(205f,82f,247f,62f,266f,53f)
+                    cubicTo(279f,37f,288f,19f,297f,20f)
+                    cubicTo(307f,21f,309f,45f,316f,54f)
+                    cubicTo(365f,67f,410f,88f,442f,107f)
+                    lineTo(475f,88f)
+                    cubicTo(490f,94f,485f,145f,473f,172f)
+                    lineTo(505f,240f)
+                    lineTo(612f,231f)
+                    close()
+                } else {
+                    moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
+                    lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
+                    lineTo(558f,245f); lineTo(70f,245f); close()
+                }
             }
             clip.op(head,Path.Op.DIFFERENCE)
             c.clipPath(clip)
@@ -492,7 +507,7 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
         // A foto substitui apenas a área de cenário. Preserve a silhueta da cabeça
         // que faz parte do sprite-base; rosto, braços, patas e periféricos vêm depois.
-        drawBackgroundTexture(canvas,preserveClassicHead=true)
+        drawBackgroundTexture(canvas,preserveMverHead=true)
         drawMverFullSceneSprite(canvas, "morekeys/face/$selectedMverFace.png")
 
         // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
