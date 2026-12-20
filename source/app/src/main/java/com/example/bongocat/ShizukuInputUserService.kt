@@ -156,6 +156,9 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 var otherCount = 0
                 var lastDevice = "ainda nenhum"
                 var lastStatusAt = System.nanoTime()
+                // Track held keys per event node; identical keys from two keyboards
+                // stay held until every device has emitted its matching UP.
+                val pressedKeysByDevice = mutableMapOf<String, MutableSet<Int>>()
                 BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
@@ -195,9 +198,18 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 val state = line.trim().substringAfterLast(" ")
                                 val keyCode = androidKeyCode(keyName)
                                 if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+                                    val deviceKeys = pressedKeysByDevice.getOrPut(eventDevice) { mutableSetOf() }
                                     when (state) {
-                                        "DOWN" -> notifyKey(keyCode, true)
-                                        "UP" -> notifyKey(keyCode, false)
+                                        "DOWN" -> {
+                                            val wasAlreadyDown = pressedKeysByDevice.values.any { keyCode in it }
+                                            if (deviceKeys.add(keyCode) && !wasAlreadyDown) notifyKey(keyCode, true)
+                                        }
+                                        "UP" -> {
+                                            if (deviceKeys.remove(keyCode) && pressedKeysByDevice.values.none { keyCode in it }) {
+                                                notifyKey(keyCode, false)
+                                            }
+                                            if (deviceKeys.isEmpty()) pressedKeysByDevice.remove(eventDevice)
+                                        }
                                     }
                                 }
                             }
@@ -257,6 +269,10 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                         }
                     }
                 }
+                // Release any key/button left down if getevent exits or reconnects.
+                pressedKeysByDevice.values.flatMap { it.toList() }.distinct().forEach { notifyKey(it, false) }
+                pressedKeysByDevice.clear()
+                notifyButton(false)
                 if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
