@@ -142,12 +142,12 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
                 child = Runtime.getRuntime().exec(command)
                 process = child
-                var frameDx = 0f
-                var frameDy = 0f
                 var pointerX = 0f
                 var pointerY = 0f
-                var lastAbsX: Long? = null
-                var lastAbsY: Long? = null
+                // Keep each device's frame and ABS baseline separate because getevent interleaves devices.
+                val frameDeltas = mutableMapOf<String, Pair<Float, Float>>()
+                val lastAbsXByDevice = mutableMapOf<String, Long>()
+                val lastAbsYByDevice = mutableMapOf<String, Long>()
                 var relXCount = 0
                 var relYCount = 0
                 var absXCount = 0
@@ -159,6 +159,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
+                        val eventDevice = Regex("/dev/input/event\\d+").find(line)?.value ?: lastDevice
                         Regex("/dev/input/event\\d+").find(line)?.value?.let { lastDevice = it }
                         when {
                             line.contains("Permission denied", ignoreCase = true) ||
@@ -204,35 +205,40 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 relXCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                frameDx += delta.toFloat()
+                                val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                frameDeltas[eventDevice] = (frame.first + delta.toFloat()) to frame.second
                             }
                             line.contains("EV_REL") && line.contains("REL_Y") -> {
                                 relYCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                frameDy += delta.toFloat()
+                                val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                frameDeltas[eventDevice] = frame.first to (frame.second + delta.toFloat())
                             }
                             line.contains("EV_ABS") && (line.contains("ABS_X") || line.contains("ABS_MT_POSITION_X")) -> {
                                 absXCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                lastAbsX?.let { frameDx += (value - it).toFloat() / 16f }
-                                lastAbsX = value
+                                lastAbsXByDevice.put(eventDevice, value)?.let { previous ->
+                                    val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                    frameDeltas[eventDevice] = (frame.first + (value - previous).toFloat() / 16f) to frame.second
+                                }
                             }
                             line.contains("EV_ABS") && (line.contains("ABS_Y") || line.contains("ABS_MT_POSITION_Y")) -> {
                                 absYCount++
                                 val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                lastAbsY?.let { frameDy += (value - it).toFloat() / 16f }
-                                lastAbsY = value
+                                lastAbsYByDevice.put(eventDevice, value)?.let { previous ->
+                                    val frame = frameDeltas[eventDevice] ?: (0f to 0f)
+                                    frameDeltas[eventDevice] = frame.first to (frame.second + (value - previous).toFloat() / 16f)
+                                }
                             }
                             line.contains("SYN_REPORT") -> {
-                                if (frameDx != 0f || frameDy != 0f) {
-                                    pointerX += frameDx
-                                    pointerY += frameDy
+                                val frame = frameDeltas.remove(eventDevice) ?: (0f to 0f)
+                                if (frame.first != 0f || frame.second != 0f) {
+                                    pointerX += frame.first
+                                    pointerY += frame.second
                                     notifyMove(pointerX, pointerY)
-                                    frameDx = 0f
-                                    frameDy = 0f
                                 }
                             }
                             else -> if (line.contains("EV_")) otherCount++
