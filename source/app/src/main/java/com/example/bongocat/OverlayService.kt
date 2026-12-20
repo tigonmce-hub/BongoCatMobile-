@@ -140,6 +140,10 @@ class OverlayService : Service() {
         override fun onServiceDisconnected(name: ComponentName?) {
             inputMonitor = null
             inputMonitorBound = false
+            synchronized(mouseMoveLock) {
+                mouseMoveDispatchPending = false
+                hasPendingMousePosition = false
+            }
             // Evita deixar a pata presa caso o monitor caia durante um clique.
             inputMonitorHandler.post { cat?.mouseUp(); cat?.resetMouseTracking() }
             inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
@@ -559,6 +563,12 @@ class OverlayService : Service() {
 
     private fun stopShizukuInputMonitor() {
         inputMonitorHandler.removeCallbacksAndMessages(null)
+        synchronized(mouseMoveLock) {
+            mouseMoveDispatchPending = false
+            hasPendingMousePosition = false
+        }
+        cat?.mouseUp()
+        cat?.resetMouseTracking()
         try { inputMonitor?.stop() } catch (_: Exception) {}
         try {
             if (inputMonitorBound) Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true)
