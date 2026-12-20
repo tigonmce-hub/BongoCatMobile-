@@ -91,6 +91,8 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                         ?.groupValues?.getOrNull(1).orEmpty()
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
                     val hasRelativeButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    // Alguns touchpads/mouses expõem os eixos REL sem declarar BTN_LEFT no bloco.
+                    // O movimento deve ser capturado mesmo quando o botão não aparece nas capabilities.
                     // Alguns mapeadores publicam o cursor como tela virtual via uinput:
                     // nesses casos o fluxo é ABS_MT + BTN_TOUCH, não REL_X/REL_Y.
                     // Não incluímos a tela física comum para evitar que toques do usuário
@@ -117,7 +119,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     val hasKeyboardKeys = Regex(
                         "\\bKEY_(?:[A-Z]|[0-9]|ENTER|SPACE|TAB|ESC|BACKSPACE|LEFTSHIFT|RIGHTSHIFT|LEFTCTRL|RIGHTCTRL|LEFTALT|RIGHTALT|CAPSLOCK|BACK|UP|DOWN|LEFT|RIGHT)\\b"
                     ).containsMatchIn(block)
-                    if ((hasRelativeAxes && hasRelativeButton) || mappedPointer || hasKeyboardKeys) path else null
+                    if (hasRelativeAxes || mappedPointer || hasKeyboardKeys) path else null
                 }.distinct()
         } catch (e: Exception) {
             notifyStatus("Não foi possível identificar o mouse/mapeador: ${e.javaClass.simpleName}: ${e.message}")
@@ -143,7 +145,10 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     Thread.sleep(1200)
                     continue
                 }
-                val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
+                val quotedPaths = mouseDevices.joinToString(" ") { "'${it.replace("'", "'\\''")}'" }
+                // Redireciona stderr para stdout: erros de permissão também precisam aparecer
+                // no diagnóstico, em vez de encerrarem a leitura silenciosamente.
+                val command = arrayOf("sh", "-c", "getevent -lt $quotedPaths 2>&1")
                 val monitoredProcess = Runtime.getRuntime().exec(command)
                 child = monitoredProcess
                 process = monitoredProcess
