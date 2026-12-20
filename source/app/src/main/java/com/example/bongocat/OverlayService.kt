@@ -227,7 +227,7 @@ class OverlayService : Service() {
             // Start foreground immediately; optional integrations must never prevent the overlay.
             notification()
             val saved=getSharedPreferences("bongo_custom",MODE_PRIVATE)
-            mouseMode=saved.getString("mouse_mode","safe")?:"safe"
+            mouseMode=(saved.getString("mouse_mode","safe") ?: "safe").takeIf { it in setOf("safe","complete","shizuku","gg") } ?: "safe"
             catSize=saved.getInt("cat_size",280).coerceIn(160,460)
             compact=saved.getBoolean("compact_mode",false)
             opacity=saved.getInt("window_opacity",100).coerceIn(20,100)
@@ -236,6 +236,8 @@ class OverlayService : Service() {
             fixed=saved.getBoolean("window_fixed",false)
             mouseSensitivity=saved.getInt("mouse_sensitivity",if(mouseMode=="complete")150 else 100).coerceIn(35,200)
             mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
+            soundEnabled=saved.getBoolean("sound_enabled",false)
+            soundVolume=saved.getInt("sound_volume",70).coerceIn(0,100)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
             KeyCaptureService.keyStateListener = { code, down ->
@@ -257,7 +259,7 @@ class OverlayService : Service() {
             } catch (e: Exception) {
                 android.util.Log.e("BombiOverlay", "Falha ao registrar eventos; janela continuará ativa", e)
             }
-            try { toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume) }
+            try { toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume.coerceAtLeast(1)) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
             try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
@@ -796,6 +798,7 @@ class OverlayService : Service() {
                 row.addView(button(name){
                     mouseMode=id
                     getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
+                    cat?.resetMouseTracking()
                     sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
                     when(id){
                         "safe" -> {
@@ -873,6 +876,24 @@ class OverlayService : Service() {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {}
         })
+        sectionHeader(settingsPanel,"ÁUDIO E RESPOSTAS")
+        settingsPanel.addView(button(if(soundEnabled) "Sons: ligados ✓" else "Sons: desligados") {
+            soundEnabled=!soundEnabled
+            prefs.edit().putBoolean("sound_enabled",soundEnabled).apply()
+            Toast.makeText(this,if(soundEnabled) "Sons ativados" else "Sons desativados",Toast.LENGTH_SHORT).show()
+        })
+        addSlider(settingsPanel,"Volume dos sons",100,soundVolume){ value ->
+            soundVolume=value
+            prefs.edit().putInt("sound_volume",soundVolume).apply()
+            try {
+                toneGenerator?.release()
+                toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume.coerceAtLeast(1))
+            } catch (e: Exception) {
+                toneGenerator=null
+                android.util.Log.w("BombiOverlay","Não foi possível atualizar o volume",e)
+            }
+        }
+
         sectionHeader(settingsPanel,"Transparência da janela")
         val alpha = SeekBar(this).apply {
             max = 100
