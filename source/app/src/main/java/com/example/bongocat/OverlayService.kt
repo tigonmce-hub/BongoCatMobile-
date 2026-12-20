@@ -551,12 +551,13 @@ class OverlayService : Service() {
         val shizukuReady = runCatching {
             Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
-        val mouseModeText = when (mouseMode) {
-            "safe" -> "Seguro: não captura movimento global contínuo do mouse."
-            else -> if (shizukuReady && inputMonitorBound && inputMonitor != null)
-                "Monitor Shizuku conectado. Conecte um mouse para testar movimento real."
-            else "Modo $mouseMode selecionado, mas o monitor Shizuku não está pronto."
-        }
+        val monitorReady = shizukuReady && inputMonitorBound && inputMonitor != null
+        val mouseModeText = if (monitorReady)
+            "Leitor Shizuku conectado. O diagnóstico abaixo mostra se teclado e mouse estão enviando eventos."
+        else "Leitor Shizuku ainda não conectado. Verifique o diagnóstico e o estado do Shizuku."
+        val inputDiagnostic = getSharedPreferences("bongo_custom", MODE_PRIVATE)
+            .getString("gg_input_diagnostic", "Aguardando o primeiro diagnóstico do leitor de dispositivos.")
+            ?.take(1000) ?: "Aguardando o primeiro diagnóstico do leitor de dispositivos."
         val dialog = Dialog(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -579,7 +580,9 @@ class OverlayService : Service() {
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         panel.addView(label("Mouse: $mouseModeText", 12f),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        panel.addView(label("Este painel verifica permissões e conexão. Ele não consegue confirmar um movimento físico sem um mouse conectado.", 11f),
+        panel.addView(label("Leitura dos dispositivos:\n$inputDiagnostic", 10.5f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        panel.addView(label("A confirmação real aparece nos contadores de movimento e de teclas acima. Se houver erro de acesso, ele também será mostrado aqui.", 11f),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         panel.addView(button("Abrir configurações de acessibilidade") {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
