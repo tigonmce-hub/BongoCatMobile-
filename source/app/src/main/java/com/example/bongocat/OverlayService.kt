@@ -791,8 +791,8 @@ class OverlayService : Service() {
         val prefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
         val storedSkin=prefs.getString("cat_skin","classic") ?: "classic"
         val selectedSkin=when(storedSkin) {
-            "classic","mver","usagi","bongoreact" -> storedSkin
-            "dekim_cat" -> "bongoreact"
+            "classic","mver","usagi" -> storedSkin
+            "bongoreact","dekim_cat" -> "classic"
             else -> "classic"
         }
         if(storedSkin!=selectedSkin) prefs.edit().putString("cat_skin",selectedSkin).apply()
@@ -803,8 +803,7 @@ class OverlayService : Service() {
         val skinOptions=listOf(
             Triple("Classic",R.drawable.bombi_character,"classic"),
             Triple("Mver",R.drawable.bombi_character,"mver"),
-            Triple("Usagi",R.drawable.skin_usagi_idle,"usagi"),
-            Triple("React",R.drawable.skin_bongoreact_base,"bongoreact")
+            Triple("Usagi",R.drawable.skin_usagi_idle,"usagi")
         )
         skinOptions.forEach { (name,imageRes,skinId) ->
             val card=LinearLayout(this).apply {
@@ -1007,7 +1006,7 @@ class OverlayService : Service() {
 
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
-        settingsPanel.addView(label("Compatibilidade das texturas: teclado e mousepad no Classic e Mver; teclado no React. Usagi e React mantêm alguns elementos da arte original; a textura do mouse não altera skins que não desenham um mouse separado.",11.5f))
+        settingsPanel.addView(label("Compatibilidade das texturas: teclado e mousepad no Classic e Mver. Usagi mantém elementos da arte original; a textura do mouse não altera skins que não desenham um mouse separado.",11.5f))
         settingsPanel.addView(label("Tamanho do gato"))
         settingsPanel.addView(button("Diminuir tamanho") { resize(-20) })
         settingsPanel.addView(button("Aumentar tamanho") { resize(20) })
@@ -1018,7 +1017,7 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(backgrounds)
         sectionHeader(settingsPanel,"FUNDO PERSONALIZADO")
-        settingsPanel.addView(label("Escolha uma imagem para o fundo do Classic, Mver, React e Usagi. A imagem é carregada em segundo plano para não travar a animação.",12f))
+        settingsPanel.addView(label("Escolha uma imagem para o fundo do Classic, Mver e Usagi. A imagem é carregada em segundo plano para não travar a animação.",12f))
         settingsPanel.addView(button("Escolher imagem atrás do gato") {
             try {
                 startActivity(Intent(this, MainActivity::class.java)
