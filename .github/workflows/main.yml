@@ -1,3 +1,4 @@
+# Build da versão beta protegida; R8 minifica e ofusca o código do app.
 name: Gerar APK Bombi Cat Mobile (Beta Protegida)
 
 on:
