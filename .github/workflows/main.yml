@@ -54,6 +54,24 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Normalizar PNG original sem alterar a imagem
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          p = Path("source/app/src/main/res/drawable-nodpi/skin_smoke_puff.png")
+          with Image.open(p) as im:
+              im.load()
+              rgba = im.convert("RGBA")
+              rgba.save(p, format="PNG", optimize=False, compress_level=9)
+          with Image.open(p) as check:
+              check.verify()
+          print(f"PNG validado e regravado sem perda: {p}")
+          PY
+
       - name: Compilar APK release com R8
         shell: bash
         run: |
