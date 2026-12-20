@@ -271,34 +271,68 @@ class CatOverlayView(context: Context) : View(context) {
 
     /** UP permanece visível até o evento real de pressionar. */
     private val heldKeys = linkedSetOf<Int>()
+    private val physicalHeldKeys = linkedSetOf<Int>()
+    private val syntheticHeldKeys = linkedSetOf<Int>()
+    private val keyTapGenerations = mutableMapOf<Int,Int>()
     private var ffMode = false
     private fun isFFKey(code:Int)=code==KeyEvent.KEYCODE_W || code==KeyEvent.KEYCODE_A || code==KeyEvent.KEYCODE_S || code==KeyEvent.KEYCODE_D || code==KeyEvent.KEYCODE_E || code==KeyEvent.KEYCODE_Q || code==KeyEvent.KEYCODE_SHIFT_LEFT || code==KeyEvent.KEYCODE_SHIFT_RIGHT
-    fun setFFMode(enabled:Boolean){ffMode=enabled;heldKeys.clear();pressedKey=-1;keyProgress=0f;postInvalidateOnAnimation()}
+
+    private fun animateKeyProgress(target:Float) {
+        keyAnimator?.cancel()
+        if(!isAttachedToWindow) {
+            keyProgress=target
+            postInvalidateOnAnimation()
+            return
+        }
+        keyAnimator=ValueAnimator.ofFloat(keyProgress,target).apply {
+            duration=72L
+            interpolator=AccelerateDecelerateInterpolator()
+            addUpdateListener { keyProgress=it.animatedValue as Float; postInvalidateOnAnimation() }
+            start()
+        }
+    }
+    private fun refreshHeldKeyPose() {
+        heldKeys.clear()
+        heldKeys.addAll(physicalHeldKeys)
+        heldKeys.addAll(syntheticHeldKeys)
+        pressedKey=heldKeys.lastOrNull() ?: -1
+        if(pressedKey==-1) {
+            rightReachX=394.5f; rightReachY=234f
+            animateKeyProgress(0f)
+        } else {
+            val target=keyCenter(pressedKey)
+            rightReachX=target.first; rightReachY=target.second-2f
+            animateKeyProgress(1f)
+        }
+    }
+    fun setFFMode(enabled:Boolean) {
+        ffMode=enabled
+        physicalHeldKeys.clear()
+        syntheticHeldKeys.clear()
+        keyTapGenerations.clear()
+        refreshHeldKeyPose()
+    }
     fun keyDown(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
-        if (!heldKeys.add(keyCode)) return
-        pressedKey=keyCode
-        val target=keyCenter(keyCode); rightReachX=target.first; rightReachY=target.second-2f
-        // A pata muda no mesmo frame do evento físico, sem animação atrasada de entrada.
-        keyAnimator?.cancel()
-        keyProgress=1f
-        postInvalidateOnAnimation()
+        if(physicalHeldKeys.add(keyCode)) refreshHeldKeyPose()
     }
     fun keyUp(keyCode:Int) {
         if(ffMode && !isFFKey(keyCode)) return
-        if (!heldKeys.remove(keyCode)) return
-        if(heldKeys.isEmpty()) {
-            pressedKey=-1; rightReachX=394.5f; rightReachY=234f
-            keyProgress=0f
-        } else {
-            pressedKey=heldKeys.last()
-            val target=keyCenter(pressedKey); rightReachX=target.first; rightReachY=target.second-2f
-            keyProgress=1f
-        }
-        keyAnimator?.cancel()
-        postInvalidateOnAnimation()
+        if(physicalHeldKeys.remove(keyCode)) refreshHeldKeyPose()
     }
-    fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
+    fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) {
+        if(ffMode && !isFFKey(keyCode)) return
+        val generation=(keyTapGenerations[keyCode]?:0)+1
+        keyTapGenerations[keyCode]=generation
+        syntheticHeldKeys.add(keyCode)
+        refreshHeldKeyPose()
+        postDelayed({
+            if(keyTapGenerations[keyCode]==generation) {
+                syntheticHeldKeys.remove(keyCode)
+                refreshHeldKeyPose()
+            }
+        },115L)
+    }
     fun mouseDown() {
         mousePressGeneration++
         mouseButtonHeld=true
