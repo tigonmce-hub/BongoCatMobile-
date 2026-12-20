@@ -15,6 +15,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
  * Global mouse motion is handled separately by the Shizuku UserService.
  */
 class KeyCaptureService : AccessibilityService() {
+    private val pressedKeyCodes = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
     private val inputModeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_INPUT_MODE_CHANGED) applyKeyFilterMode()
@@ -65,16 +66,41 @@ class KeyCaptureService : AccessibilityService() {
         }
     }
 
+    private fun releaseCapturedKeys() {
+        val keys = synchronized(pressedKeyCodes) {
+            val snapshot = pressedKeyCodes.toList()
+            pressedKeyCodes.clear()
+            snapshot
+        }
+        keys.forEach { code -> sendAccessibilityKeyState(code, false) }
+    }
+
+    private fun sendAccessibilityKeyState(code: Int, down: Boolean) {
+        sendBroadcast(Intent(ACTION_ACCESSIBILITY_KEY_STATE).setPackage(packageName)
+            .putExtra(EXTRA_KEY_CODE, code)
+            .putExtra(EXTRA_KEY_DOWN, down))
+    }
+
     override fun onInterrupt() {
-        android.util.Log.i("BombiInput", "Acessibilidade interrompida")
+        releaseCapturedKeys()
+        android.util.Log.i("BombiInput", "Acessibilidade interrompida; teclas liberadas")
     }
 
     override fun onDestroy() {
+        releaseCapturedKeys()
         try { unregisterReceiver(inputModeReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (pressedKeyCodes.add(event.keyCode)) sendAccessibilityKeyState(event.keyCode, true)
+            }
+            KeyEvent.ACTION_UP -> {
+                if (pressedKeyCodes.remove(event.keyCode)) sendAccessibilityKeyState(event.keyCode, false)
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             when(event.keyCode){
                 KeyEvent.KEYCODE_NUMPAD_DIVIDE -> sendBroadcast(Intent(ACTION_SHORTCUT_TOGGLE).setPackage(packageName))
@@ -92,6 +118,7 @@ class KeyCaptureService : AccessibilityService() {
     companion object {
         const val ACTION_KEY_TAP = "com.example.bongocat.KEY_TAP"
         const val ACTION_KEY_STATE = "com.example.bongocat.KEY_STATE"
+        const val ACTION_ACCESSIBILITY_KEY_STATE = "com.example.bongocat.ACCESSIBILITY_KEY_STATE"
         const val EXTRA_KEY_DOWN = "key_down"
         const val ACTION_MOUSE_BUTTON = "com.example.bongocat.MOUSE_BUTTON"
         const val EXTRA_MOUSE_DOWN = "mouse_down"
