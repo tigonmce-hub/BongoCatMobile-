@@ -402,14 +402,14 @@ class MainActivity : Activity() {
                     .put("privacy_version", PRIVACY_VERSION)
                     .put("app_version", appVersion)
                     .put("android_sdk", Build.VERSION.SDK_INT)
-                prefs.edit()
+                val saved = prefs.edit()
                     .putBoolean("legal_accepted", true)
                     .putString("legal_terms_version", TERMS_VERSION)
                     .putString("legal_privacy_version", PRIVACY_VERSION)
                     .putLong("legal_accepted_at", timestamp)
                     .putString("legal_acceptance_record", record.toString())
-                    .apply()
-                go(-1)
+                    .commit()
+                if (saved) go(-1) else Toast.makeText(this, "Não foi possível salvar seu aceite. Tente novamente.", Toast.LENGTH_LONG).show()
             }
         }
         accept.alpha = 0.45f
@@ -471,6 +471,11 @@ Quando a versão dos termos mudar, o app solicitará nova aceitação antes do l
 Para dúvidas e solicitações, utilize o canal oficial pelo qual recebeu o acesso beta."""
 
     private fun buildBetaLogin(root: LinearLayout) {
+        if (!hasCurrentLegalConsent()) {
+            screen = -2
+            render(animate = true)
+            return
+        }
         root.gravity = Gravity.CENTER_HORIZONTAL
         root.addView(chip("BOMBI  •  VERSÃO BETA ANTECIPADA", GlassUi.accent),
             LinearLayout.LayoutParams(WRAP, WRAP))
