@@ -53,7 +53,7 @@ class OverlayService : Service() {
     private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
     private var fixed = false
     private var selectedSkinForOptions = "classic"
-    private var mouseMode = "safe"
+    @Volatile private var mouseMode = "safe"
     private var settingsScroll: ScrollView? = null
     private var soundEnabled = false
     private var soundVolume = 70
@@ -137,6 +137,8 @@ class OverlayService : Service() {
         override fun onServiceDisconnected(name: ComponentName?) {
             inputMonitor = null
             inputMonitorBound = false
+            // Evita deixar a pata presa caso o monitor caia durante um clique.
+            inputMonitorHandler.post { cat?.mouseUp(); cat?.resetMouseTracking() }
             inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
@@ -147,6 +149,8 @@ class OverlayService : Service() {
         inputMonitor = null
         inputMonitorBound = false
         inputMonitorHandler.removeCallbacksAndMessages(null)
+        cat?.mouseUp()
+        cat?.resetMouseTracking()
         inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
     }
     private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
