@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -35,7 +36,7 @@ class MainActivity : Activity() {
     private data class RetainedState(val screen: Int, val betaToken: String?)
 
     private var pendingTextureKind = "keyboard"
-    private var screen = -1
+    private var screen = -2
     private var betaSessionToken: String? = null
     private var loginBusy = false
     @Volatile private var validatingSession = false
@@ -63,6 +64,8 @@ class MainActivity : Activity() {
         private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
         private const val BETA_PUBLISHABLE_KEY = "sb_publishable_zVhTNGtlk6n--7hRXQsSDg_Jha2_5rv"
         private const val STATE_SCREEN = "bombi_screen"
+        private const val TERMS_VERSION = "1.0"
+        private const val PRIVACY_VERSION = "1.0"
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
@@ -226,6 +229,7 @@ class MainActivity : Activity() {
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content = c
         when (screen) {
+            -2 -> buildLegalGate(c)
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
@@ -330,6 +334,141 @@ class MainActivity : Activity() {
             connection.disconnect()
         }
     }
+
+
+    private fun hasCurrentLegalConsent(): Boolean =
+        prefs.getBoolean("legal_accepted", false) &&
+            prefs.getString("legal_terms_version", null) == TERMS_VERSION &&
+            prefs.getString("legal_privacy_version", null) == PRIVACY_VERSION
+
+    private fun showLegalDocument(title: String, body: String) {
+        val message = TextView(this).apply {
+            text = body
+            textSize = 14f
+            setTextColor(GlassUi.ink)
+            typeface = GlassUi.font(400)
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setLineSpacing(dp(5).toFloat(), 1f)
+        }
+        val scroller = ScrollView(this).apply { addView(message) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(scroller)
+            .setPositiveButton("Fechar", null)
+            .show()
+    }
+
+    private fun buildLegalGate(root: LinearLayout) {
+        root.gravity = Gravity.CENTER_HORIZONTAL
+        root.addView(chip("BOMBI • ANTES DE CONTINUAR", GlassUi.accent))
+        root.addView(heading("Privacidade e transparência",
+            "Leia os documentos antes de entrar na Beta. O login só será liberado depois do aceite.", 30f),
+            lp(MATCH, WRAP, top = 18))
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi independente", 164, "BOMBI CAT MOBILE"),
+            lp(MATCH, WRAP, top = 18, bottom = 16))
+        val documents = card(padding = 18)
+        documents.addView(txt("DOCUMENTOS", 11.5f, GlassUi.accent, 700, 0.08f))
+        documents.addView(listRow("📄", "Política de Privacidade", "Dados utilizados, armazenamento e permissões") {
+            showLegalDocument("Política de Privacidade • v$PRIVACY_VERSION", PRIVACY_NOTICE)
+        })
+        documents.addView(divider(54))
+        documents.addView(listRow("⚖️", "Termos de Uso", "Regras da beta, permissões, conteúdo e créditos") {
+            showLegalDocument("Termos de Uso • v$TERMS_VERSION", TERMS_NOTICE)
+        })
+        root.addView(documents, lp(MATCH, WRAP, top = 8))
+        val panel = card(padding = 18)
+        panel.addView(txt("SEU ACEITE", 11.5f, GlassUi.accent, 700, 0.08f))
+        val check = CheckBox(this).apply {
+            text = "Li e aceito os Termos de Uso e a Política de Privacidade do Bombi Cat Mobile."
+            textSize = 14f
+            setTextColor(GlassUi.ink)
+            typeface = GlassUi.font(500)
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+            buttonTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
+        }
+        panel.addView(check, lp(MATCH, WRAP, top = 8))
+        val accept = btn("Aceitar e continuar →", Look.PRIMARY) {
+            if (!check.isChecked) {
+                Toast.makeText(this, "Marque a caixa para continuar.", Toast.LENGTH_SHORT).show()
+            } else {
+                val appVersion = try {
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "desconhecida"
+                } catch (_: Exception) { "desconhecida" }
+                val timestamp = System.currentTimeMillis()
+                val record = JSONObject()
+                    .put("accepted", true)
+                    .put("accepted_at_epoch_ms", timestamp)
+                    .put("terms_version", TERMS_VERSION)
+                    .put("privacy_version", PRIVACY_VERSION)
+                    .put("app_version", appVersion)
+                    .put("android_sdk", Build.VERSION.SDK_INT)
+                prefs.edit()
+                    .putBoolean("legal_accepted", true)
+                    .putString("legal_terms_version", TERMS_VERSION)
+                    .putString("legal_privacy_version", PRIVACY_VERSION)
+                    .putLong("legal_accepted_at", timestamp)
+                    .putString("legal_acceptance_record", record.toString())
+                    .apply()
+                go(-1)
+            }
+        }
+        accept.alpha = 0.45f
+        check.setOnCheckedChangeListener { _, checked -> accept.alpha = if (checked) 1f else 0.45f }
+        panel.addView(accept, lp(MATCH, WRAP, top = 10))
+        panel.addView(txt("O registro do aceite fica salvo localmente neste aparelho. Não é enviado ao servidor nesta versão e pode ser apagado ao limpar os dados do app.",
+            11.5f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 10))
+        root.addView(panel, lp(MATCH, WRAP, top = 16))
+    }
+
+    private val PRIVACY_NOTICE = """POLÍTICA DE PRIVACIDADE — BOMBI CAT MOBILE (BETA)
+Versão 1.0 — 20/12/2026
+
+1. DADOS TRATADOS
+Login: usuário e senha são enviados por HTTPS à função de autenticação do projeto no Supabase. O backend verifica a conta e documenta o armazenamento da senha em hash bcrypt. O token de sessão fica apenas em memória no app.
+Preferências: configurações, posição/tamanho da janela e URIs das imagens escolhidas são guardadas no armazenamento privado do Android.
+Teclado: se ativado, o serviço de acessibilidade recebe eventos de teclas para animar o personagem e atalhos. O código atual não envia o texto digitado ou eventos de teclado ao servidor; as teclas continuam chegando ao app em primeiro plano.
+Mouse: o monitoramento global é opcional e usa Shizuku para identificar e observar dispositivos de entrada. Movimentos e cliques são usados localmente para a animação.
+Diagnóstico: um trecho de falha fatal pode ser salvo localmente. O código atual não envia esse diagnóstico automaticamente ao servidor.
+Aceite: data/hora, versões dos documentos, versão do app e versão do Android são guardadas localmente. Não são enviadas ao servidor nesta versão.
+
+2. FINALIDADES E COMPARTILHAMENTO
+Os dados são usados para autenticar a beta, manter preferências, exibir imagens, animar o mascote e diagnosticar falhas localmente. As solicitações de login passam pela infraestrutura Supabase. Não foi identificado no código atual SDK de publicidade ou analytics que envie eventos de uso.
+
+3. RETENÇÃO E CONTROLE
+Os dados locais permanecem até serem alterados, apagados ou removidos ao limpar os dados/desinstalar o app. Você pode revogar permissões de acessibilidade, sobreposição e Shizuku nas Configurações do Android. A retenção de contas e sessões no servidor depende da configuração do backend.
+
+4. SEGURANÇA E DIREITOS
+O login usa HTTPS, mas nenhum sistema é totalmente livre de riscos. Use senha exclusiva e não compartilhe suas credenciais. Para solicitações sobre a conta beta, use o canal oficial pelo qual recebeu o acesso. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
+
+5. ATUALIZAÇÕES
+Mudanças nesta política podem exigir novo aceite antes do login."""
+
+    private val TERMS_NOTICE = """TERMOS DE USO — BOMBI CAT MOBILE (BETA)
+Versão 1.0 — 20/12/2026
+
+1. PROJETO INDEPENDENTE
+Bombi Cat Mobile é um aplicativo independente de mascote/overlay para Android. Não é produto oficial, afiliado, patrocinado ou endossado por Bongo Cat Mver, seus autores ou outros projetos de terceiros.
+
+2. ACESSO BETA
+O acesso é privado e depende de credenciais fornecidas pelo responsável. A versão beta pode conter falhas, mudanças, indisponibilidades e perda de configurações. Contas podem ser suspensas ou encerradas durante os testes.
+
+3. USO PERMITIDO
+Use o app de forma lícita, respeite direitos de terceiros e não tente acessar contas/sistemas sem autorização. Não redistribua versões modificadas como oficiais. Não use imagens, sons, marcas ou materiais sem licença ou autorização adequada.
+
+4. PERMISSÕES
+A janela exige permissão de sobreposição. A animação de teclado usa serviço de acessibilidade para observar eventos. O acompanhamento global do mouse é opcional e depende do Shizuku. Revogue permissões nas Configurações do Android quando desejar.
+
+5. CONTEÚDO E PROPRIEDADE INTELECTUAL
+Você é responsável por possuir direitos ou permissões sobre imagens que selecionar. Alguns recursos gráficos podem ser de terceiros; preserve os créditos e licenças descritos em THIRD_PARTY_ASSETS.md. Uma licença de componente não concede direitos sobre marcas ou materiais não abrangidos por ela. O uso de ferramentas de programação ou IA não substitui a verificação de autoria, licenças e permissões.
+
+6. DISPONIBILIDADE
+O app é fornecido em caráter beta, como está, sem garantia de funcionamento ininterrupto ou ausência de erros. Nada nestes termos exclui direitos obrigatórios do consumidor ou responsabilidades que não possam ser afastadas por lei.
+
+7. ATUALIZAÇÕES
+Quando a versão dos termos mudar, o app solicitará nova aceitação antes do login.
+
+8. CONTATO
+Para dúvidas e solicitações, utilize o canal oficial pelo qual recebeu o acesso beta."""
 
     private fun buildBetaLogin(root: LinearLayout) {
         root.gravity = Gravity.CENTER_HORIZONTAL
@@ -833,7 +972,8 @@ class MainActivity : Activity() {
         // Recupera a sessão somente do estado não configuracional em memória.
         val retained = lastNonConfigurationInstance as? RetainedState
         betaSessionToken = retained?.betaToken
-        screen = retained?.screen ?: -1
+        screen = retained?.screen ?: if (hasCurrentLegalConsent()) -1 else -2
+        if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
         skipResumeRefresh = true
         render(animate = true)
@@ -865,7 +1005,8 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
-            screen == -1 -> super.onBackPressed()
+            screen == -2 -> super.onBackPressed()
+            screen == -1 -> go(-2)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
