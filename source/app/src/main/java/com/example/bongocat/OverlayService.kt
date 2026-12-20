@@ -96,7 +96,7 @@ class OverlayService : Service() {
 
     private val inputMonitorArgs by lazy {
         Shizuku.UserServiceArgs(ComponentName(packageName, ShizukuInputUserService::class.java.name))
-            .tag("bombi-input-reader").version(1).daemon(false).processNameSuffix("bombi_input")
+            .tag("bombi-input-reader").version(2).daemon(false).processNameSuffix("bombi_input")
     }
     private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
         override fun onMouseMove(x: Float, y: Float) {
