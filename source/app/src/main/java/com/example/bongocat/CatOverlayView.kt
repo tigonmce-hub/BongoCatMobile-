@@ -186,9 +186,9 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawBackgroundTexture(c:Canvas,preserveClassicHead:Boolean=false,preserveMverHead:Boolean=false) {
         val bmp=textures["background"]?:return
         if(bmp.isRecycled || bmp.width<=0 || bmp.height<=0) return
-        // Fundo ocupa somente a área de cenário. A silhueta do mascote e a mesa
-        // permanecem na frente; os sprites animados são desenhados depois.
-        val target=RectF(0f,0f,612f,232f)
+        // A foto ocupa a cena inteira (612x354), não apenas a faixa superior.
+        // Cada skin desenha depois seu personagem/mesa/periféricos em primeiro plano.
+        val target=RectF(0f,0f,612f,354f)
         val scale=maxOf(target.width()/bmp.width,target.height()/bmp.height)
         val w=bmp.width*scale
         val h=bmp.height*scale
