@@ -5,6 +5,8 @@ import android.graphics.*
 import android.net.Uri
 import android.view.KeyEvent
 import android.view.View
+import android.os.Handler
+import android.os.Looper
 import android.animation.ValueAnimator
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
@@ -43,6 +45,8 @@ class CatOverlayView(context: Context) : View(context) {
     private var skinYOffset=0f
     private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
+    private val textureGenerations=mutableMapOf<String,Int>()
+    private val textureMainHandler=Handler(Looper.getMainLooper())
     private var rgbAnimator:ValueAnimator?=null
     private var pressedKey = -1
     private var keyProgress = 0f
@@ -93,36 +97,67 @@ class CatOverlayView(context: Context) : View(context) {
     fun setSkinYOffset(value:Float){skinYOffset=value.coerceIn(-42f,42f);invalidate()}
 
     fun setTexture(kind:String,uri:Uri?){
-        textures.remove(kind)?.recycle()
-        if(uri!=null) try {
-            val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-            context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opts)}
-            val sample=if(opts.outWidth>1600||opts.outHeight>1600) 2 else 1
-            val bmpOpts=BitmapFactory.Options().apply{inSampleSize=sample}
-            context.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bmpOpts)}?.let{textures[kind]=it}
-        } catch(_:Exception){}
-        invalidate()
+        // A galeria pode entregar fotos enormes. Decodificar no thread da janela
+        // bloqueava o desenho e podia deixar o mascote aparentemente congelado.
+        val generation=(textureGenerations[kind]?:0)+1
+        textureGenerations[kind]=generation
+        textures.remove(kind)?.let { old -> if(!old.isRecycled) old.recycle() }
+        if(uri==null){ invalidate(); return }
+        Thread({
+            val decoded=try {
+                val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+                if(bounds.outWidth<=0 || bounds.outHeight<=0) null else {
+                    var sample=1
+                    val largest=maxOf(bounds.outWidth,bounds.outHeight)
+                    while(largest/sample>2048) sample*=2
+                    val options=BitmapFactory.Options().apply{
+                        inSampleSize=sample
+                        inPreferredConfig=Bitmap.Config.ARGB_8888
+                    }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it,null,options)
+                    }
+                }
+            } catch(_:Exception){ null }
+            textureMainHandler.post {
+                if(textureGenerations[kind]!=generation) {
+                    decoded?.takeUnless{it.isRecycled}?.recycle()
+                } else {
+                    if(decoded!=null && !decoded.isRecycled) textures[kind]=decoded
+                    invalidate()
+                }
+            }
+        },"BombiTextureDecode").start()
     }
     private fun drawTexture(c:Canvas,kind:String,shape:Path){
         val bmp=textures[kind]?:return
         c.save();c.clipPath(shape);val bounds=RectF();shape.computeBounds(bounds,true)
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
-    private fun drawClassicBackgroundTexture(c:Canvas) {
-        val bmp = textures["background"] ?: return
-        // A imagem ocupa somente a área atrás da cabeça; a mesa, o mouse e o teclado
-        // continuam sendo desenhados por cima pela cena original.
-        val target = RectF(0f, 0f, 612f, 232f)
-        val scale = maxOf(target.width() / bmp.width, target.height() / bmp.height)
-        val w = bmp.width * scale
-        val h = bmp.height * scale
-        val dst = RectF(
-            target.centerX() - w / 2f, target.centerY() - h / 2f,
-            target.centerX() + w / 2f, target.centerY() + h / 2f
-        )
+    private fun drawBackgroundTexture(c:Canvas,preserveClassicHead:Boolean=false) {
+        val bmp=textures["background"]?:return
+        if(bmp.isRecycled || bmp.width<=0 || bmp.height<=0) return
+        // Fundo ocupa a área superior; a mesa, os periféricos e a personagem
+        // continuam em camadas próprias por cima dele.
+        val target=RectF(0f,0f,612f,232f)
+        val scale=maxOf(target.width()/bmp.width,target.height()/bmp.height)
+        val w=bmp.width*scale
+        val h=bmp.height*scale
+        val dst=RectF(target.centerX()-w/2f,target.centerY()-h/2f,
+            target.centerX()+w/2f,target.centerY()+h/2f)
         c.save()
-        c.clipRect(target)
-        c.drawBitmap(bmp, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        if(preserveClassicHead) {
+            val clip=Path().apply { addRect(target,Path.Direction.CW) }
+            val head=Path().apply {
+                moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
+                lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
+                lineTo(558f,245f); lineTo(70f,245f); close()
+            }
+            clip.op(head,Path.Op.DIFFERENCE)
+            c.clipPath(clip)
+        } else c.clipRect(target)
+        c.drawBitmap(bmp,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         c.restore()
     }
     private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
@@ -455,6 +490,9 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawMverCharacterScene(canvas: Canvas) {
         val background = mverBitmap("morekeys/mousebg.png") ?: return
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
+        // A foto personalizada substitui o fundo da Mver; rosto, braços e periféricos
+        // são redesenhados depois, portanto a imagem não os cobre.
+        drawBackgroundTexture(canvas)
         drawMverFullSceneSprite(canvas, "morekeys/face/$selectedMverFace.png")
 
         // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
@@ -647,6 +685,7 @@ class CatOverlayView(context: Context) : View(context) {
             val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
             val rightDown=heldKeys.isNotEmpty() && !leftDown
             val progress=keyProgress.coerceIn(0f,1f)
+            drawBackgroundTexture(canvas)
             drawContainedBitmap(canvas,bongoReactBase,catBounds)
             drawCenteredClassicKeyboard(canvas)
             // UP e DOWN de cada lado são estados exclusivos, com crossfade curto (72–86 ms).
@@ -667,6 +706,9 @@ class CatOverlayView(context: Context) : View(context) {
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="classic") {
+            drawBackgroundTexture(canvas,preserveClassicHead=true)
+            // A máscara mantém a cabeça original visível enquanto a foto ocupa
+            // somente o espaço de fundo ao redor dela.
             // UP original fica visível em repouso. O PNG DOWN só entra ao pressionar
             // uma tecla; ambos são sprites transparentes de tela inteira do pacote original.
             val fullScene=RectF(0f,0f,612f,354f)
