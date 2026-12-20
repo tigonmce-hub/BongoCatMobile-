@@ -269,10 +269,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                         }
                     }
                 }
-                // Release any key/button left down if getevent exits or reconnects.
-                pressedKeysByDevice.values.flatMap { it.toList() }.distinct().forEach { notifyKey(it, false) }
-                pressedKeysByDevice.clear()
-                notifyButton(false)
                 if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -280,6 +276,10 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 Log.w("BombiInputUser", "Falha no diagnóstico getevent", e)
                 notifyStatus("FALHA NO MONITOR: ${e.javaClass.simpleName}: ${e.message}\n\nDISPOSITIVOS:\n$devices")
             } finally {
+                // Also release on exceptions, permission loss, or process termination.
+                pressedKeysByDevice.values.flatMap { it.toList() }.distinct().forEach { notifyKey(it, false) }
+                pressedKeysByDevice.clear()
+                notifyButton(false)
                 try { child?.destroy() } catch (_: Exception) {}
                 if (process === child) process = null
             }
