@@ -242,9 +242,6 @@ class OverlayService : Service() {
             fixed=saved.getBoolean("window_fixed",false)
             mouseSensitivity=saved.getInt("mouse_sensitivity",if(mouseMode=="complete")150 else 100).coerceIn(35,200)
             mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
-            soundEnabled=saved.getBoolean("sound_enabled",false)
-            soundVolume=saved.getInt("sound_volume",70).coerceIn(0,100)
-            rgbEnabled=saved.getBoolean("rgb_enabled",false)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
             KeyCaptureService.keyStateListener = { code, down ->
@@ -270,8 +267,6 @@ class OverlayService : Service() {
             } catch (e: Exception) {
                 android.util.Log.e("BombiOverlay", "Falha ao registrar eventos; janela continuará ativa", e)
             }
-            try { toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume.coerceAtLeast(1)) }
-            catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
             try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Shizuku indisponível",e) }
             try {
