@@ -929,13 +929,9 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             return
         }
+        // O OverlayService abre o Shizuku e solicita a autorização quando recebe
+        // CONFIGURE_SHIZUKU. Abrir o app também aqui iniciava duas Activities em sequência.
         startBombiService("com.example.bongocat.CONFIGURE_SHIZUKU")
-        val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-        if (launch != null) {
-            try { startActivity(launch) } catch (e: Exception) {
-                Toast.makeText(this, "Não foi possível abrir Shizuku: ${e.message}", Toast.LENGTH_LONG).show()
-            }
-        } else Toast.makeText(this, "Instale o Shizuku, inicie o serviço dele e toque novamente para autorizar o Bombi.", Toast.LENGTH_LONG).show()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
