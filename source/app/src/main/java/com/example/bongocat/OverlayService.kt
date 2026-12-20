@@ -442,11 +442,11 @@ class OverlayService : Service() {
         dialog.window?.let { window ->
             window.setBackgroundDrawableResource(android.R.color.transparent)
             window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            window.setLayout(dp(350), dp(440))
+            window.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
             window.setGravity(Gravity.CENTER)
         }
         dialog.show()
-        dialog.window?.setLayout(dp(350), dp(440))
+        dialog.window?.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
     }
 
     private fun showInputTestDialog() {
