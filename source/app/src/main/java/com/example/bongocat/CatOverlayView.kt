@@ -147,33 +147,43 @@ class CatOverlayView(context: Context) : View(context) {
         val dst=RectF(target.centerX()-w/2f,target.centerY()-h/2f,
             target.centerX()+w/2f,target.centerY()+h/2f)
         c.save()
-        if(preserveClassicHead || preserveMverHead) {
+        if(preserveMverHead) {
+            // Mver: a foto só pode substituir o CÉU. O limite inferior acompanha
+            // a linha inclinada da mesa; assim teclado, mousepad e mesa nunca
+            // recebem a textura. Depois removemos a silhueta branca do gato.
+            val sky=Path().apply {
+                moveTo(0f,0f); lineTo(612f,0f); lineTo(612f,232f)
+                lineTo(0f,153f); close()
+            }
+            val head=Path().apply {
+                moveTo(0f,153f)
+                lineTo(171f,108f)
+                cubicTo(205f,82f,247f,62f,266f,53f)
+                cubicTo(279f,37f,288f,19f,297f,20f)
+                cubicTo(307f,21f,309f,45f,316f,54f)
+                cubicTo(365f,67f,410f,88f,442f,107f)
+                lineTo(475f,88f)
+                cubicTo(490f,94f,485f,145f,473f,172f)
+                lineTo(505f,240f)
+                close()
+            }
+            sky.op(head,Path.Op.DIFFERENCE)
+            c.save()
+            c.clipPath(sky)
+        } else if(preserveClassicHead) {
             val clip=Path().apply { addRect(target,Path.Direction.CW) }
             val head=Path().apply {
-                if(preserveMverHead) {
-                    // Silhueta real do Mver: contorno superior + linha inclinada da mesa.
-                    moveTo(0f,153f)
-                    lineTo(171f,108f)
-                    cubicTo(205f,82f,247f,62f,266f,53f)
-                    cubicTo(279f,37f,288f,19f,297f,20f)
-                    cubicTo(307f,21f,309f,45f,316f,54f)
-                    cubicTo(365f,67f,410f,88f,442f,107f)
-                    lineTo(475f,88f)
-                    cubicTo(490f,94f,485f,145f,473f,172f)
-                    lineTo(505f,240f)
-                    // Fecha diretamente na extremidade esquerda da linha da mesa.
-                    // Não estender a máscara até o canto direito: isso invadia a área
-                    // do cenário e fazia a foto cobrir partes do personagem.
-                    close()
-                } else {
-                    moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
-                    lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
-                    lineTo(558f,245f); lineTo(70f,245f); close()
-                }
+                moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
+                lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
+                lineTo(558f,245f); lineTo(70f,245f); close()
             }
             clip.op(head,Path.Op.DIFFERENCE)
+            c.save()
             c.clipPath(clip)
-        } else c.clipRect(target)
+        } else {
+            c.save()
+            c.clipRect(target)
+        }
         c.drawBitmap(bmp,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         c.restore()
     }
