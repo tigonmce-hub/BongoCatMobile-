@@ -206,7 +206,9 @@ class OverlayService : Service() {
                 }
                 MainActivity.ACTION_TEXTURE_CHANGED -> {
                     val kind=intent.getStringExtra(MainActivity.EXTRA_TEXTURE_KIND) ?: return
-                    val uri=intent.data
+                    val uri=intent.getStringExtra(MainActivity.EXTRA_TEXTURE_URI)?.let {
+                        runCatching { android.net.Uri.parse(it) }.getOrNull()
+                    } ?: intent.data
                     cat?.setTexture(kind,uri)
                 }
             }
