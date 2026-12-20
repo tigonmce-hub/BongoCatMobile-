@@ -82,8 +82,7 @@ class CatOverlayView(context: Context) : View(context) {
         val requested=skin.lowercase()
         // Mantém apenas as skins disponíveis no seletor; opções removidas migram para Classic.
         activeSkin=when(requested) {
-            "classic","mver","usagi","bongoreact" -> requested
-            "dekim_cat" -> "bongoreact"
+            "classic","mver","usagi" -> requested
             else -> "classic"
         }
         invalidate()
@@ -534,12 +533,6 @@ class CatOverlayView(context: Context) : View(context) {
         return source
     }
 
-    // Skin BongoCat React: base e quatro estados independentes das patas.
-    private val bongoReactBase:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_base,true) }
-    private val bongoReactLeftUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_up,true) }
-    private val bongoReactLeftDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_left_down,true) }
-    private val bongoReactRightUp:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_up,true) }
-    private val bongoReactRightDown:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_bongoreact_right_down,true) }
     // Três personagens 2D completos, cada um com poses idle/left/right.
     private val usagiIdle:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_usagi_idle,true) }
     private val usagiLeft:Bitmap by lazy { decodeCharacterSprite(R.drawable.skin_usagi_left,true) }
@@ -858,37 +851,7 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.restore()
             return
         }
-        if(activeSkin=="bongoreact") {
-            canvas.drawColor(backgroundStyleColor() ?: Color.WHITE)
-            drawBackgroundColor(canvas)
-            val leftSideKeys=setOf(
-                KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
-                KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
-                KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_V,KeyEvent.KEYCODE_B,
-                KeyEvent.KEYCODE_1,KeyEvent.KEYCODE_2,KeyEvent.KEYCODE_3,KeyEvent.KEYCODE_4,KeyEvent.KEYCODE_5,
-                KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_CAPS_LOCK,KeyEvent.KEYCODE_SHIFT_LEFT,KeyEvent.KEYCODE_CTRL_LEFT
-            )
-            // React usa o teclado PNG recortado da cena Classic; não gera um teclado vetorial novo.
-            val catBounds=RectF(64f,12f,548f,246f)
-            val leftDown=heldKeys.isNotEmpty() && pressedKey in leftSideKeys
-            val rightDown=heldKeys.isNotEmpty() && !leftDown
-            val progress=keyProgress.coerceIn(0f,1f)
-            drawBackgroundTexture(canvas)
-            drawContainedBitmap(canvas,bongoReactBase,catBounds)
-            drawCenteredClassicKeyboard(canvas)
-            val reactKeyboardTexture=Path().apply {
-                moveTo(158f,232f); lineTo(548f,286f); lineTo(507f,351f); lineTo(158f,295f); close()
-            }
-            drawTexture(canvas,"keyboard",reactKeyboardTexture)
-            // UP e DOWN de cada lado são estados exclusivos, com crossfade curto (72–86 ms).
-            drawContainedBitmapAlpha(canvas,bongoReactLeftUp,catBounds,if(leftDown)(255*(1f-progress)).toInt() else 255)
-            drawContainedBitmapAlpha(canvas,bongoReactLeftDown,catBounds,if(leftDown)(255*progress).toInt() else 0)
-            drawContainedBitmapAlpha(canvas,bongoReactRightUp,catBounds,if(rightDown)(255*(1f-progress)).toInt() else 255)
-            drawContainedBitmapAlpha(canvas,bongoReactRightDown,catBounds,if(rightDown)(255*progress).toInt() else 0)
-            drawAccessory(canvas)
-            canvas.restore()
-            return
-        }
+
         // Mver é uma personagem separada. Classic continua usando os sprites originais do Bombi.
         if(activeSkin=="mver") {
             drawMverCharacterScene(canvas)
@@ -924,7 +887,7 @@ class CatOverlayView(context: Context) : View(context) {
         }
         if(activeSkin=="classic") drawAccessory(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
-        if(activeSkin!="dekim_cat" && activeSkin!="bongoreact") {
+        if(activeSkin!="dekim_cat") {
             // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
             val padPath=Path().apply{moveTo(0f,187f);lineTo(272f,187f);lineTo(272f,318f);lineTo(0f,332f);close()}
             canvas.save()
