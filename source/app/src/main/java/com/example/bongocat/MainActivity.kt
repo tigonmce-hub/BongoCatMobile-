@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private var screen = -2
     private var betaSessionToken: String? = null
     private var loginBusy = false
+    private var aiBusy = false
+    private val aiHistory = mutableListOf<JSONObject>()
     @Volatile private var validatingSession = false
     private var loginStatus: TextView? = null
     private var animating = false
@@ -234,6 +236,7 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
+            7 -> buildAiAssistant(c)
             else -> buildHome(c)
         }
         val contentWidth = min(resources.displayMetrics.widthPixels, dp(560))
@@ -876,11 +879,105 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             GlassUi.pressable(this, scale = 0.98f, onClick = onClick)
         }
 
+    // ───────────────────────── Bombi AI ─────────────────────────
+
+    private fun buildAiAssistant(root: LinearLayout) {
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(backButton { go(6) }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(chip("ASSISTENTE", GlassUi.accent))
+        root.addView(top, lp(MATCH, WRAP))
+        root.addView(heading("Bombi AI 🤖", "Seu assistente para personalizar e entender o Bombi."), lp(MATCH, WRAP, top = 18))
+        val intro = card()
+        intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
+        intro.addView(txt("Tirar dúvidas sobre teclado, mouse, skins, acessórios PNG e configurações do aplicativo.", 14.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 8))
+        root.addView(intro, lp(MATCH, WRAP, top = 18))
+        val chat = card()
+        chat.addView(txt("CONVERSA", 11.5f, GlassUi.accent, 700, 0.08f))
+        val transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (aiHistory.isEmpty()) {
+            transcript.addView(txt("🐾 Oi! Sou o Bombi AI. Pode perguntar como usar ou personalizar o aplicativo.", 14.5f, GlassUi.ink, 500, 0f, 4), lp(MATCH, WRAP, top = 12))
+        } else {
+            aiHistory.forEach { item ->
+                val role = item.optString("role")
+                val label = if (role == "user") "Você" else "Bombi AI"
+                transcript.addView(txt("$label: ${item.optString("content")}", 14f,
+                    if (role == "user") GlassUi.accent else GlassUi.ink, 500, 0f, 4), lp(MATCH, WRAP, top = 12))
+            }
+        }
+        chat.addView(transcript, lp(MATCH, WRAP, top = 4, bottom = 14))
+        val input = EditText(this).apply {
+            hint = "Pergunte algo sobre o Bombi..."
+            textSize = 15f
+            setTextColor(GlassUi.ink)
+            setHintTextColor(GlassUi.muted)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GlassUi.glass(context, 18f, strong = true)
+            minHeight = dp(52)
+            maxLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        chat.addView(input, lp(MATCH, WRAP, top = 6))
+        val send = btn("Enviar mensagem  ➜", Look.PRIMARY) {
+            val message = input.text.toString().trim()
+            if (message.isNotEmpty() && !aiBusy) {
+                input.setText("")
+                sendAiMessage(message) { reply ->
+                    aiHistory.add(JSONObject().put("role", "user").put("content", message))
+                    aiHistory.add(JSONObject().put("role", "assistant").put("content", reply))
+                    go(7)
+                }
+            }
+        }
+        chat.addView(send, lp(MATCH, WRAP, top = 10))
+        root.addView(chat, lp(MATCH, WRAP, top = 16))
+        root.addView(txt("A IA precisa de conexão com a internet. Não envie senhas ou informações pessoais.", 12f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 12))
+    }
+
+    private fun sendAiMessage(message: String, onReply: (String) -> Unit) {
+        if (betaSessionToken.isNullOrBlank()) {
+            Toast.makeText(this, "Entre na sua conta beta para usar o Bombi AI.", Toast.LENGTH_LONG).show()
+            return
+        }
+        aiBusy = true
+        Thread {
+            var reply = ""
+            try {
+                val connection = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-ai").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 45000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("apikey", BETA_PUBLISHABLE_KEY)
+                    setRequestProperty("Authorization", "Bearer $betaSessionToken")
+                }
+                val history = org.json.JSONArray()
+                aiHistory.takeLast(10).forEach { history.put(it) }
+                val payload = JSONObject().put("message", message).put("history", history)
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                val response = stream.bufferedReader().use { it.readText() }
+                val result = JSONObject(response)
+                if (connection.responseCode in 200..299) reply = result.optString("reply", "Não consegui montar uma resposta.")
+                else reply = result.optString("error", "Não foi possível conectar ao Bombi AI.")
+                connection.disconnect()
+            } catch (_: Exception) {
+                reply = "Não consegui conectar agora. Confira sua internet e tente novamente."
+            }
+            runOnUiThread {
+                aiBusy = false
+                onReply(reply)
+            }
+        }.start()
+    }
+
     private fun buildHome(root: LinearLayout) {
         root.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent), LinearLayout.LayoutParams(WRAP, WRAP))
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
+        root.addView(listRow("🤖", "Bombi AI", "Converse com o assistente inteligente") { go(7) }, lp(MATCH, WRAP, top = 12))
 
         val controls = card()
         controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 700, 0.08f))
