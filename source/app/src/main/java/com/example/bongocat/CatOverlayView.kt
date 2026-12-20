@@ -36,18 +36,14 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseStyle=0
     private var hatStyle=0
     private var glassesStyle=0
-    private var smokeEnabled=false
     private var backgroundStyle=0
-    private var rgbEnabled=false
     private var activeSkin="classic"
     private var selectedMverFace=0
     private var skinScale=1f
     private var skinYOffset=0f
-    private var rgbPhase=0f
     private val textures=mutableMapOf<String,Bitmap>()
     private val textureGenerations=mutableMapOf<String,Int>()
     private val textureMainHandler=Handler(Looper.getMainLooper())
-    private var rgbAnimator:ValueAnimator?=null
     private var pressedKey = -1
     private var keyProgress = 0f
     private var mouseProgress = 0f
@@ -79,15 +75,8 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.35f,1.35f)}
     fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
     fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
-    fun setSmokeEnabled(enabled:Boolean){smokeEnabled=enabled;invalidate()}
     fun resetMouseTracking(){lastMouseX=Float.NaN;lastMouseY=Float.NaN}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
-    fun setRgbEnabled(enabled:Boolean){
-        if(rgbEnabled==enabled) return
-        rgbEnabled=enabled
-        if(enabled && isAttachedToWindow) startRgbAnimator() else if(!enabled) stopRgbAnimator()
-        invalidate()
-    }
     fun setMverFace(face:Int){selectedMverFace=face.coerceIn(0,3);invalidate()}
     fun setSkin(skin:String){
         val requested=skin.lowercase()
@@ -174,9 +163,16 @@ class CatOverlayView(context: Context) : View(context) {
                 lineTo(263f,232f); lineTo(0f,185f); close()
             }
             val head=Path().apply {
-                moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
-                lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
-                lineTo(558f,245f); lineTo(70f,245f); close()
+                moveTo(72f,207f)
+                cubicTo(78f,143f,132f,67f,211f,27f)
+                cubicTo(244f,9f,270f,4f,286f,12f)
+                cubicTo(298f,17f,302f,34f,311f,43f)
+                cubicTo(378f,54f,449f,83f,503f,119f)
+                cubicTo(526f,105f,546f,113f,554f,143f)
+                lineTo(559f,232f)
+                lineTo(559f,246f)
+                lineTo(72f,246f)
+                close()
             }
             clip.op(head,Path.Op.DIFFERENCE)
             c.clipPath(clip)
@@ -241,30 +237,11 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawBitmap(bmp,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         c.restore()
     }
-    private fun rgbColor(offset:Float=0f)=Color.HSVToColor(floatArrayOf((rgbPhase+offset)%360f,0.88f,1f))
-    private fun startRgbAnimator(){
-        if(!rgbEnabled || rgbAnimator!=null || !ValueAnimator.areAnimatorsEnabled()) return
-        rgbAnimator=ValueAnimator.ofFloat(0f,360f).apply {
-            duration=5200L
-            repeatCount=ValueAnimator.INFINITE
-            addUpdateListener {
-                rgbPhase=it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
-    }
-    private fun stopRgbAnimator(){
-        rgbAnimator?.cancel()
-        rgbAnimator=null
-    }
     override fun onAttachedToWindow(){
         super.onAttachedToWindow()
         sceneSprite; pawUpSprite; pawKeyboardDownSprite; mouseSprite
-        startRgbAnimator()
     }
     override fun onDetachedFromWindow(){
-        stopRgbAnimator()
         keyAnimator?.cancel();mouseAnimator?.cancel();mouseTurnAnimator?.cancel()
         super.onDetachedFromWindow()
     }
@@ -274,8 +251,6 @@ class CatOverlayView(context: Context) : View(context) {
     private val physicalHeldKeys = linkedSetOf<Int>()
     private val syntheticHeldKeys = linkedSetOf<Int>()
     private val keyTapGenerations = mutableMapOf<Int,Int>()
-    private var ffMode = false
-    private fun isFFKey(code:Int)=code==KeyEvent.KEYCODE_W || code==KeyEvent.KEYCODE_A || code==KeyEvent.KEYCODE_S || code==KeyEvent.KEYCODE_D || code==KeyEvent.KEYCODE_E || code==KeyEvent.KEYCODE_Q || code==KeyEvent.KEYCODE_SHIFT_LEFT || code==KeyEvent.KEYCODE_SHIFT_RIGHT
 
     private fun animateKeyProgress(target:Float) {
         keyAnimator?.cancel()
@@ -305,23 +280,13 @@ class CatOverlayView(context: Context) : View(context) {
             animateKeyProgress(1f)
         }
     }
-    fun setFFMode(enabled:Boolean) {
-        ffMode=enabled
-        physicalHeldKeys.clear()
-        syntheticHeldKeys.clear()
-        keyTapGenerations.clear()
-        refreshHeldKeyPose()
-    }
     fun keyDown(keyCode:Int) {
-        if(ffMode && !isFFKey(keyCode)) return
         if(physicalHeldKeys.add(keyCode)) refreshHeldKeyPose()
     }
     fun keyUp(keyCode:Int) {
-        if(ffMode && !isFFKey(keyCode)) return
         if(physicalHeldKeys.remove(keyCode)) refreshHeldKeyPose()
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) {
-        if(ffMode && !isFFKey(keyCode)) return
         val generation=(keyTapGenerations[keyCode]?:0)+1
         keyTapGenerations[keyCode]=generation
         syntheticHeldKeys.add(keyCode)
@@ -949,7 +914,6 @@ class CatOverlayView(context: Context) : View(context) {
             // O braço e o mouse originais permanecem na camada superior.
             drawMouseAndArm(canvas)
         }
-        drawSmokeEffect(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
         if(activeSkin!="dekim_cat" && activeSkin!="bongoreact") {
             // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
@@ -963,13 +927,6 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.save()
             canvas.clipPath(keyboardPath)
             if(keyboardColor!=Color.WHITE) canvas.drawRect(230f,210f,610f,355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=keyboardColor;alpha=70})
-            if(rgbEnabled){
-                val rgb=Paint(Paint.ANTI_ALIAS_FLAG).apply{
-                    shader=LinearGradient(245f,230f,590f,315f,intArrayOf(Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA),null,Shader.TileMode.CLAMP)
-                    alpha=105
-                }
-                canvas.drawRect(230f,210f,610f,355f,rgb)
-            }
             canvas.restore()
     
         }
