@@ -754,6 +754,7 @@ class OverlayService : Service() {
         settingsPanel.addView(button("Centralizar janela") {
             params.x=(resources.displayMetrics.widthPixels-dp(220))/2
             params.y=(resources.displayMetrics.heightPixels-dp(180))/3
+            prefs.edit().putInt("window_x",params.x).putInt("window_y",params.y).apply()
             updateWindow()
         })
         addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value ->
@@ -1013,6 +1014,7 @@ class OverlayService : Service() {
 
     private fun resize(delta: Int) {
         catSize = (catSize + delta).coerceIn(160, 460)
+        getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("cat_size",catSize).apply()
         catParams.width = (catSize*stretchX).toInt()
         catParams.height = (catSize * .579f*stretchY).toInt()
         updateWindow()
