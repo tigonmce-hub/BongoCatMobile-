@@ -48,7 +48,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         return try {
             child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
             val output = StringBuilder()
-            BufferedReader(InputStreamReader(monitoredProcess.inputStream)).use { reader ->
+            BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
                     if (output.length < 12000) output.append(line).append('\n')
