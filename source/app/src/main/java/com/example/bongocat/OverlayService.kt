@@ -867,7 +867,7 @@ class OverlayService : Service() {
             Toast.makeText(this,"Imagem de fundo removida",Toast.LENGTH_SHORT).show()
         })
         sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques, cliques longos e eventos de foco/hover são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques e cliques longos são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
