@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     companion object {
         const val ACTION_TEXTURE_CHANGED = "com.example.bongocat.TEXTURE_CHANGED"
         const val EXTRA_TEXTURE_KIND = "texture_kind"
+        const val EXTRA_TEXTURE_URI = "texture_uri"
         const val EXTRA_PICK_TEXTURE_KIND = "pick_texture_kind"
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
@@ -794,7 +795,11 @@ class MainActivity : Activity() {
                 return
             }
             prefs.edit().putString("texture_$pendingTextureKind", uri.toString()).apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).setData(uri).putExtra(EXTRA_TEXTURE_KIND, pendingTextureKind))
+            // Não use Intent.data aqui: o receiver do serviço filtra apenas a ação,
+            // e uma URI em data exige que o IntentFilter declare também o esquema.
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName)
+                .putExtra(EXTRA_TEXTURE_KIND, pendingTextureKind)
+                .putExtra(EXTRA_TEXTURE_URI, uri.toString()))
             Toast.makeText(this, "Imagem aplicada: $pendingTextureKind", Toast.LENGTH_SHORT).show()
         }
     }
