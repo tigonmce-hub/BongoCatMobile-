@@ -57,6 +57,16 @@ class OverlayService : Service() {
     private var inputMonitor: IInputMonitor? = null
     private var inputMonitorBound = false
     private val inputMonitorHandler = Handler(Looper.getMainLooper())
+    // Evita deixar o estado de bind preso quando o Shizuku não entrega o callback.
+    private val inputMonitorBindTimeout = Runnable {
+        if (inputMonitorBound && inputMonitor == null) {
+            android.util.Log.w("BombiMouse", "Tempo esgotado aguardando conexão com o UserService; liberando bind para nova tentativa")
+            try { Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true) }
+            catch (e: Exception) { android.util.Log.w("BombiMouse", "Falha ao liberar bind expirado", e) }
+            inputMonitorBound = false
+            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
+        }
+    }
 
     // Coalesce high-frequency mouse packets before dispatching them to the UI thread.
     // Posting every kernel event individually can flood the main queue and freeze
@@ -124,6 +134,7 @@ class OverlayService : Service() {
     }
     private val inputMonitorConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            inputMonitorHandler.removeCallbacks(inputMonitorBindTimeout)
             inputMonitor = IInputMonitor.Stub.asInterface(service)
             inputMonitorBound = true
             try { inputMonitor?.start(inputMonitorCallback) }
@@ -135,6 +146,7 @@ class OverlayService : Service() {
             }
         }
         override fun onServiceDisconnected(name: ComponentName?) {
+            inputMonitorHandler.removeCallbacks(inputMonitorBindTimeout)
             inputMonitor = null
             inputMonitorBound = false
             synchronized(mouseMoveLock) {
@@ -690,8 +702,11 @@ class OverlayService : Service() {
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
             inputMonitorBound = true
             Shizuku.bindUserService(inputMonitorArgs, inputMonitorConnection)
-            android.util.Log.i("BombiMouse", "Solicitada conexão com UserService")
+            inputMonitorHandler.removeCallbacks(inputMonitorBindTimeout)
+            inputMonitorHandler.postDelayed(inputMonitorBindTimeout, 8000)
+            android.util.Log.i("BombiMouse", "Solicitada conexão com UserService; aguardando callback por até 8 segundos")
         } catch (e: Exception) {
+            inputMonitorHandler.removeCallbacks(inputMonitorBindTimeout)
             inputMonitorBound = false
             inputMonitor = null
             android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
@@ -701,6 +716,7 @@ class OverlayService : Service() {
 
     private fun stopShizukuInputMonitor() {
         inputMonitorHandler.removeCallbacksAndMessages(null)
+        inputMonitorHandler.removeCallbacks(inputMonitorBindTimeout)
         synchronized(mouseMoveLock) {
             mouseMoveDispatchPending = false
             hasPendingMousePosition = false
