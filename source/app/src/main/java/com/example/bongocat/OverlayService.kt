@@ -948,7 +948,8 @@ class OverlayService : Service() {
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(70, 150, 104, 150))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
-                    opacity = value.coerceAtLeast(20)
+                    opacity = value.coerceIn(20,100)
+                    if (seekBar?.progress != opacity) seekBar?.progress=opacity
                     prefs.edit().putInt("window_opacity",opacity).apply()
                     container.alpha = opacity / 100f
                     cat?.alpha = opacity / 100f
@@ -1092,11 +1093,16 @@ class OverlayService : Service() {
     private fun syncCatWindow() {
         val view = root ?: return
         view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        catParams.x = params.x
-        catParams.y = params.y + if (compact) 0 else view.measuredHeight
-        catParams.width = (catSize*stretchX).toInt()
-        catParams.height = (catSize * .579f*stretchY).toInt()
-        try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (_: Exception) {}
+        val screenWidth=resources.displayMetrics.widthPixels
+        val screenHeight=resources.displayMetrics.heightPixels
+        catParams.width=(catSize*stretchX).toInt().coerceAtMost((screenWidth-dp(16)).coerceAtLeast(dp(120)))
+        catParams.height=(catSize*.579f*stretchY).toInt().coerceAtLeast(dp(80))
+        catParams.x=params.x.coerceIn(0,(screenWidth-catParams.width).coerceAtLeast(0))
+        val desiredY=params.y+(if(compact) 0 else view.measuredHeight)
+        catParams.y=desiredY.coerceIn(0,(screenHeight-catParams.height-dp(16)).coerceAtLeast(0))
+        try { cat?.let { wm.updateViewLayout(it, catParams) } } catch (e: Exception) {
+            android.util.Log.w("BombiOverlay","Não foi possível reposicionar o personagem",e)
+        }
     }
 
     private fun resize(delta: Int) {
