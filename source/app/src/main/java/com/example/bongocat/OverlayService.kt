@@ -213,6 +213,16 @@ class OverlayService : Service() {
             }
             // Start foreground immediately; optional integrations must never prevent the overlay.
             notification()
+            val saved=getSharedPreferences("bongo_custom",MODE_PRIVATE)
+            mouseMode=saved.getString("mouse_mode","safe")?:"safe"
+            catSize=saved.getInt("cat_size",280).coerceIn(160,460)
+            compact=saved.getBoolean("compact_mode",false)
+            opacity=saved.getInt("window_opacity",100).coerceIn(20,100)
+            stretchX=saved.getFloat("stretch_x",1f).coerceIn(0.5f,1.5f)
+            stretchY=saved.getFloat("stretch_y",1f).coerceIn(0.5f,1.5f)
+            fixed=saved.getBoolean("window_fixed",false)
+            mouseSensitivity=saved.getInt("mouse_sensitivity",if(mouseMode=="complete")150 else 100).coerceIn(35,200)
+            mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
             KeyCaptureService.keyStateListener = { code, down ->
@@ -234,7 +244,6 @@ class OverlayService : Service() {
             } catch (e: Exception) {
                 android.util.Log.e("BombiOverlay", "Falha ao registrar eventos; janela continuará ativa", e)
             }
-            mouseMode=getSharedPreferences("bongo_custom",MODE_PRIVATE).getString("mouse_mode","safe")?:"safe"
             try { toneGenerator=ToneGenerator(AudioManager.STREAM_MUSIC,soundVolume) }
             catch (e: Exception) { android.util.Log.w("BombiOverlay","Áudio indisponível",e) }
             try { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
@@ -725,19 +734,43 @@ class OverlayService : Service() {
         })
 
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
-        settingsPanel.addView(button("Fixar / liberar movimento da janela") { fixed=!fixed; Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show() })
+        settingsPanel.addView(button("Fixar / liberar movimento da janela") {
+            fixed=!fixed
+            prefs.edit().putBoolean("window_fixed",fixed).apply()
+            Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show()
+        })
         val maxX=(resources.displayMetrics.widthPixels-dp(140)).coerceAtLeast(0)
         val maxY=(resources.displayMetrics.heightPixels-dp(180)).coerceAtLeast(0)
-        addSlider(settingsPanel,"Posição horizontal da janela",maxX,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_x",55).coerceIn(0,maxX)){ value -> params.x=value; updateWindow() }
-        addSlider(settingsPanel,"Posição vertical da janela",maxY,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_y",160).coerceIn(0,maxY)){ value -> params.y=value; updateWindow() }
+        addSlider(settingsPanel,"Posição horizontal da janela",maxX,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_x",55).coerceIn(0,maxX)){ value ->
+            params.x=value
+            prefs.edit().putInt("window_x",value).apply()
+            updateWindow()
+        }
+        addSlider(settingsPanel,"Posição vertical da janela",maxY,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_y",160).coerceIn(0,maxY)){ value ->
+            params.y=value
+            prefs.edit().putInt("window_y",value).apply()
+            updateWindow()
+        }
         settingsPanel.addView(button("Centralizar janela") {
             params.x=(resources.displayMetrics.widthPixels-dp(220))/2
             params.y=(resources.displayMetrics.heightPixels-dp(180))/3
             updateWindow()
         })
-        addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value -> catSize=160+value; updateWindow() }
-        addSlider(settingsPanel,"Esticar na horizontal",100,(stretchX*100f-50f).toInt()){ value -> stretchX=(50+value)/100f; updateWindow() }
-        addSlider(settingsPanel,"Esticar na vertical",100,(stretchY*100f-50f).toInt()){ value -> stretchY=(50+value)/100f; updateWindow() }
+        addSlider(settingsPanel,"Tamanho do gato",300,catSize-160){ value ->
+            catSize=160+value
+            prefs.edit().putInt("cat_size",catSize).apply()
+            updateWindow()
+        }
+        addSlider(settingsPanel,"Esticar na horizontal",100,((stretchX-0.5f)*100f).toInt().coerceIn(0,100)){ value ->
+            stretchX=(50+value)/100f
+            prefs.edit().putFloat("stretch_x",stretchX).apply()
+            updateWindow()
+        }
+        addSlider(settingsPanel,"Esticar na vertical",100,((stretchY-0.5f)*100f).toInt().coerceIn(0,100)){ value ->
+            stretchY=(50+value)/100f
+            prefs.edit().putFloat("stretch_y",stretchY).apply()
+            updateWindow()
+        }
         sectionHeader(settingsPanel,"MOUSE E TECLADO")
         val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         listOf(
@@ -751,8 +784,20 @@ class OverlayService : Service() {
                     getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
                     sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
                     when(id){
-                        "safe" -> { mouseSensitivity=100; cat?.setMouseSensitivity(1f); startShizukuInputMonitor(); Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show() }
-                        "complete" -> { mouseSensitivity=150; cat?.setMouseSensitivity(1.5f); startShizukuInputMonitor(); Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show() }
+                        "safe" -> {
+                            mouseSensitivity=100
+                            prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
+                            cat?.setMouseSensitivity(1f)
+                            startShizukuInputMonitor()
+                            Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
+                        }
+                        "complete" -> {
+                            mouseSensitivity=150
+                            prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
+                            cat?.setMouseSensitivity(1.5f)
+                            startShizukuInputMonitor()
+                            Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show()
+                        }
                         "shizuku" -> openShizuku()
                         "gg" -> {
                             Toast.makeText(this,"Compatibilidade GG ativada: leitura Shizuku sem filtrar o teclado",Toast.LENGTH_LONG).show()
@@ -766,8 +811,16 @@ class OverlayService : Service() {
         settingsPanel.addView(modes)
         settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
         settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
-        addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value -> mouseSensitivity=35+value; cat?.setMouseSensitivity(mouseSensitivity/100f) }
-        addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value -> mouseSpeed=35+value; cat?.setMouseSpeed(mouseSpeed/100f) }
+        addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
+            mouseSensitivity=35+value
+            prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
+            cat?.setMouseSensitivity(mouseSensitivity/100f)
+        }
+        addSlider(settingsPanel,"Velocidade do mouse",100,mouseSpeed-35){ value ->
+            mouseSpeed=35+value
+            prefs.edit().putInt("mouse_speed",mouseSpeed).apply()
+            cat?.setMouseSpeed(mouseSpeed/100f)
+        }
         sectionHeader(settingsPanel,"ATALHOS DE TECLADO FÍSICO")
 
 
@@ -783,8 +836,8 @@ class OverlayService : Service() {
             backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(backgrounds)
-        sectionHeader(settingsPanel,"FUNDO PERSONALIZADO DO CLASSIC")
-        settingsPanel.addView(label("Escolha uma imagem para aparecer atrás do gato Classic, sem cobrir o teclado, o mouse ou a mesa.",12f))
+        sectionHeader(settingsPanel,"FUNDO PERSONALIZADO")
+        settingsPanel.addView(label("Escolha uma imagem para o fundo do Classic, Mver e React. A imagem é carregada em segundo plano para não travar a animação.",12f))
         settingsPanel.addView(button("Escolher imagem atrás do gato") {
             try {
                 startActivity(Intent(this, MainActivity::class.java)
@@ -816,7 +869,9 @@ class OverlayService : Service() {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
                     opacity = value.coerceAtLeast(20)
+                    prefs.edit().putInt("window_opacity",opacity).apply()
                     container.alpha = opacity / 100f
+                    cat?.alpha = opacity / 100f
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -825,6 +880,7 @@ class OverlayService : Service() {
         settingsPanel.addView(alpha)
 
         cat = CatOverlayView(this).apply {
+            alpha=opacity/100f
             setKeyboardColor(keyboardColor)
             setMouseColor(mouseColor)
             setMousepadColor(mousepadColor)
@@ -849,6 +905,8 @@ class OverlayService : Service() {
             }
         }
         container.addView(bar)
+        container.alpha=opacity/100f
+        controls?.visibility=if(compact) View.GONE else View.VISIBLE
         val settingsScrollView=ScrollView(this).apply{
             isFillViewport=false
             addView(settingsPanel)
@@ -927,6 +985,7 @@ class OverlayService : Service() {
 
     private fun toggleCompact() {
         compact = !compact
+        getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putBoolean("compact_mode",compact).apply()
         controls?.visibility = if (compact) View.GONE else View.VISIBLE
         settingsScroll?.visibility = View.GONE
         updateWindow()
