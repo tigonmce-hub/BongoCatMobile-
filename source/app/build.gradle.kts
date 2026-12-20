@@ -11,11 +11,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     defaultConfig {
-        applicationId = "com.example.bongocat"
+        applicationId = "com.example.bongocat.beta"
         minSdk = 26
         targetSdk = 34
-        versionCode = 31
-        versionName = "3.1.6"
+        versionCode = 32
+        versionName = "3.1.6-beta"
     }
 }
 
