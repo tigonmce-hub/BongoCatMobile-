@@ -644,6 +644,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                                 loginStatus = null
                                 screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
                                 render(animate = true)
+                                loadBombiProfile { profile -> aiProfile = profile; if (screen == 6) refresh() }
                             } else {
                                 loginStatus?.text = result.optString("error", "Não foi possível validar o acesso.")
                                 loginStatus?.setTextColor(GlassUi.warning)
@@ -1381,13 +1382,19 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         homeTop.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent))
         homeTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val profileIcon = iconTile("👤", 46)
-        profileIcon.contentDescription = "Abrir perfil"
+        val profileIcon = ImageView(this).apply {
+            contentDescription = "Abrir perfil"
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(2), GlassUi.accent) }
+            clipToOutline = true
+            setImageResource(android.R.drawable.sym_def_app_icon)
+        }
+        loadAvatarInto(profileIcon, aiProfile.optString("avatar_url").takeIf { it.isNotBlank() })
         GlassUi.pressable(profileIcon) {
             go(8)
             loadBombiProfile { profile -> aiProfile = profile; if (screen == 8) refresh() }
         }
-        homeTop.addView(profileIcon)
+        homeTop.addView(profileIcon, LinearLayout.LayoutParams(dp(46), dp(46)))
         root.addView(homeTop, lp(MATCH, WRAP))
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
