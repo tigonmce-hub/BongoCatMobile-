@@ -309,6 +309,12 @@ class CatOverlayView(context: Context) : View(context) {
     fun keyUp(keyCode:Int) {
         if(physicalHeldKeys.remove(keyCode)) refreshHeldKeyPose()
     }
+    fun releasePhysicalKeys() {
+        if(physicalHeldKeys.isNotEmpty()) {
+            physicalHeldKeys.clear()
+            refreshHeldKeyPose()
+        }
+    }
     fun keyDownFromAccessibility(keyCode:Int) {
         if(accessibilityHeldKeys.add(keyCode)) refreshHeldKeyPose()
     }
