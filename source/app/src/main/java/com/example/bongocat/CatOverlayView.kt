@@ -139,7 +139,7 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun drawBackgroundColor(c:Canvas,preserveClassicHead:Boolean=false,preserveMverHead:Boolean=false) {
         val color=backgroundStyleColor() ?: return
-        val target=RectF(0f,0f,612f,232f)
+        val target=RectF(0f,0f,612f,354f)
         c.save()
         if(preserveMverHead) {
             val sky=Path().apply {
@@ -451,7 +451,8 @@ class CatOverlayView(context: Context) : View(context) {
         if(backgroundStyle!=0)c.drawRoundRect(RectF(4f,4f,636f,356f),26f,26f,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
-    private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
+    // Remove o fundo externo conectado às bordas para permitir que a foto fique atrás da cena inteira, sem cobrir o gato ou a mesa.
+    private val sceneSprite:Bitmap by lazy { decodeCharacterSprite(R.drawable.bombi_scene,true) }
 
     private fun createSmokeFallback():Bitmap {
         val bitmap=Bitmap.createBitmap(72,86,Bitmap.Config.ARGB_8888)
@@ -870,12 +871,13 @@ class CatOverlayView(context: Context) : View(context) {
             canvas.restore()
             return
         }
-        // A imagem de fundo é exclusiva do Classic e fica atrás da cabeça.
-        // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
-        canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
+        // Classic: a foto é desenhada como camada de fundo de toda a cena.
+        // A cena original tem o fundo externo removido por flood-fill nas bordas;
+        // assim o gato, a mesa e os periféricos permanecem intactos por cima da foto.
         if(activeSkin=="classic") {
-            drawBackgroundColor(canvas,preserveClassicHead=true)
-            drawBackgroundTexture(canvas,preserveClassicHead=true)
+            drawBackgroundColor(canvas)
+            drawBackgroundTexture(canvas)
+            canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
             val classicKeyboardTexture=Path().apply {
                 moveTo(246f,221f); lineTo(599f,285f); lineTo(559f,350f); lineTo(245f,286f); close()
             }
