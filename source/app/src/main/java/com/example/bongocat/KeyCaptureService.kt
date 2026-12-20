@@ -100,25 +100,13 @@ class KeyCaptureService : AccessibilityService() {
                 KeyEvent.KEYCODE_NUMPAD_ADD -> sendBroadcast(Intent(ACTION_SHORTCUT_BIGGER).setPackage(packageName))
             }
         }
-        // Só transmite o primeiro DOWN e o UP real; repetições de tecla não
-        // devem enfileirar broadcasts nem atrasar o desenho da pata.
-        if((event.action==KeyEvent.ACTION_DOWN && event.repeatCount==0) || event.action==KeyEvent.ACTION_UP) {
-            val down = event.action == KeyEvent.ACTION_DOWN
-            if(down) pressedKeyCodes.add(event.keyCode) else pressedKeyCodes.remove(event.keyCode)
-            // Caminho direto dentro do processo: evita fila/latência de BroadcastReceiver
-            // para cada tecla. O broadcast fica apenas como fallback se o overlay ainda não iniciou.
-            val listener = keyStateListener
-            if (listener != null) listener.invoke(event.keyCode, down)
-            else sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
-                .putExtra(EXTRA_KEY_CODE,event.keyCode)
-                .putExtra(EXTRA_KEY_DOWN,down))
-        }
-        // Never consume the physical key; the foreground app receives it normally.
+        // A animação das teclas é alimentada pelo monitor Shizuku, que observa
+        // o teclado físico e o dispositivo virtual criado pelo GG Mouse Pro.
+        // Este serviço trata apenas os atalhos e nunca consome a tecla.
         return false
     }
 
     companion object {
-        @Volatile var keyStateListener: ((Int, Boolean) -> Unit)? = null
         const val ACTION_KEY_TAP = "com.example.bongocat.KEY_TAP"
         const val ACTION_KEY_STATE = "com.example.bongocat.KEY_STATE"
         const val EXTRA_KEY_DOWN = "key_down"
