@@ -198,7 +198,11 @@ class OverlayService : Service() {
                 )
                 KeyCaptureService.ACTION_MOUSE_CLICK -> { cat?.mouseClick(); playTone(ToneGenerator.TONE_PROP_ACK) }
                 KeyCaptureService.ACTION_SHORTCUT_TOGGLE -> cat?.visibility = if(cat?.visibility==View.VISIBLE) View.GONE else View.VISIBLE
-                KeyCaptureService.ACTION_SHORTCUT_FIXED -> { fixed=!fixed; Toast.makeText(this@OverlayService,if(fixed)"Bombi fixado" else "Bombi livre",Toast.LENGTH_SHORT).show() }
+                KeyCaptureService.ACTION_SHORTCUT_FIXED -> {
+                    fixed=!fixed
+                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putBoolean("window_fixed",fixed).apply()
+                    Toast.makeText(this@OverlayService,if(fixed)"Bombi fixado" else "Bombi livre",Toast.LENGTH_SHORT).show()
+                }
                 KeyCaptureService.ACTION_SHORTCUT_SMALLER -> resize(-20)
                 KeyCaptureService.ACTION_SHORTCUT_BIGGER -> resize(20)
                 MainActivity.ACTION_SKIN_CHANGED -> {
