@@ -57,8 +57,8 @@ class MainActivity : Activity() {
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
         private const val PICK_TEXTURE = 401
-        private const val REQUEST_START_NOTIFICATIONS = 100
         private const val REQUEST_TUTORIAL_NOTIFICATIONS = 101
+        @Volatile private var crashHandlerInstalled = false
         private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
         private const val BETA_PUBLISHABLE_KEY = "sb_publishable_zVhTNGtlk6n--7hRXQsSDg_Jha2_5rv"
         private const val STATE_SCREEN = "bombi_screen"
@@ -803,13 +803,26 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Abrir a tela principal não deve desligar o mascote em segundo plano.
         // O usuário controla explicitamente o serviço pelo botão "Desligar Bombi".
-        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                val trace = java.io.StringWriter().also { error.printStackTrace(java.io.PrintWriter(it)) }.toString()
-                prefs.edit().putString("last_fatal_crash", trace.take(6000)).commit()
-            } catch (_: Exception) {}
-            previousHandler?.uncaughtException(thread, error)
+        // O handler é global ao processo: instalá-lo a cada recriação da Activity
+        // encadeava handlers e retinha Activities antigas na memória.
+        if (!crashHandlerInstalled) {
+            synchronized(MainActivity::class.java) {
+                if (!crashHandlerInstalled) {
+                    val appContext = applicationContext
+                    val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+                    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                        try {
+                            val trace = java.io.StringWriter().also {
+                                error.printStackTrace(java.io.PrintWriter(it))
+                            }.toString()
+                            appContext.getSharedPreferences("bongo_custom", MODE_PRIVATE)
+                                .edit().putString("last_fatal_crash", trace.take(6000)).commit()
+                        } catch (_: Exception) {}
+                        previousHandler?.uncaughtException(thread, error)
+                    }
+                    crashHandlerInstalled = true
+                }
+            }
         }
         // Uma recriação de Activity (rotação/tema) não é uma nova abertura do app.
         // Recupera a sessão somente do estado não configuracional em memória.
@@ -924,14 +937,6 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
             REQUEST_TUTORIAL_NOTIFICATIONS -> refresh()
-            REQUEST_START_NOTIFICATIONS -> {
-                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                    startBombiService()
-                } else {
-                    Toast.makeText(this, "Ative as notificações para iniciar o Bombi com o aviso de serviço ativo.", Toast.LENGTH_LONG).show()
-                    refresh()
-                }
-            }
         }
     }
 }
