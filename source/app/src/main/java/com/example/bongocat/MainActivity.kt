@@ -30,6 +30,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class MainActivity : Activity() {
+    // Mantém a sessão apenas em memória durante recriações de configuração
+    // (por exemplo, rotação); não grava o token em SharedPreferences.
+    private data class RetainedState(val screen: Int, val betaToken: String?)
+
     private var pendingTextureKind = "keyboard"
     private var screen = -1
     private var betaSessionToken: String? = null
@@ -799,9 +803,11 @@ class MainActivity : Activity() {
             } catch (_: Exception) {}
             previousHandler?.uncaughtException(thread, error)
         }
-        // A Beta exige autenticação em cada abertura do processo; a sessão fica somente em memória.
-        betaSessionToken = null
-        screen = -1
+        // Uma recriação de Activity (rotação/tema) não é uma nova abertura do app.
+        // Recupera a sessão somente do estado não configuracional em memória.
+        val retained = lastCustomNonConfigurationInstance as? RetainedState
+        betaSessionToken = retained?.betaToken
+        screen = retained?.screen ?: -1
         setupWindow()
         skipResumeRefresh = true
         render(animate = true)
@@ -819,6 +825,10 @@ class MainActivity : Activity() {
         } else if (lastError != null) {
             Toast.makeText(this, "Última falha da janela: $lastError", Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onRetainCustomNonConfigurationInstance(): Any {
+        return RetainedState(screen, betaSessionToken)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
