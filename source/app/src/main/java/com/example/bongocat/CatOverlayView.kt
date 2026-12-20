@@ -78,7 +78,7 @@ class CatOverlayView(context: Context) : View(context) {
     fun setMouseSensitivity(value:Float){mouseSensitivity=value.coerceIn(0.35f,2.5f)}
     fun setMouseSpeed(value:Float){mouseSpeed=value.coerceIn(0.35f,1.35f)}
     fun setHatStyle(style:Int){hatStyle=style.coerceIn(0,3);invalidate()}
-    fun setGlassesStyle(style:Int){glassesStyle=0;invalidate()}
+    fun setGlassesStyle(style:Int){glassesStyle=style.coerceIn(0,3);invalidate()}
     fun setSmokeEnabled(enabled:Boolean){smokeEnabled=enabled;invalidate()}
     fun resetMouseTracking(){lastMouseX=Float.NaN;lastMouseY=Float.NaN}
     fun setBackgroundStyle(style:Int){backgroundStyle=style.coerceIn(0,4);invalidate()}
@@ -136,6 +136,52 @@ class CatOverlayView(context: Context) : View(context) {
         c.save();c.clipPath(shape);val bounds=RectF();shape.computeBounds(bounds,true)
         c.drawBitmap(bmp,null,bounds,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));c.restore()
     }
+    private fun backgroundStyleColor():Int? = when(backgroundStyle) {
+        1 -> Color.rgb(255,226,234)
+        2 -> Color.rgb(220,235,255)
+        3 -> Color.rgb(220,247,235)
+        4 -> Color.rgb(31,27,43)
+        else -> null
+    }
+    private fun drawBackgroundColor(c:Canvas,preserveClassicHead:Boolean=false,preserveMverHead:Boolean=false) {
+        val color=backgroundStyleColor() ?: return
+        val target=RectF(0f,0f,612f,232f)
+        c.save()
+        if(preserveMverHead) {
+            val sky=Path().apply {
+                moveTo(0f,0f); lineTo(612f,0f); lineTo(612f,232f)
+                lineTo(0f,153f); close()
+            }
+            val head=Path().apply {
+                moveTo(0f,153f); lineTo(171f,108f)
+                cubicTo(205f,82f,247f,62f,266f,53f)
+                cubicTo(279f,37f,288f,19f,297f,20f)
+                cubicTo(307f,21f,309f,45f,316f,54f)
+                cubicTo(365f,67f,410f,88f,442f,107f)
+                lineTo(475f,88f); cubicTo(490f,94f,485f,145f,473f,172f)
+                lineTo(505f,232f); close()
+            }
+            sky.op(head,Path.Op.DIFFERENCE)
+            c.clipPath(sky)
+        } else if(preserveClassicHead) {
+            val clip=Path().apply {
+                moveTo(0f,0f); lineTo(612f,0f); lineTo(612f,232f)
+                lineTo(263f,232f); lineTo(0f,185f); close()
+            }
+            val head=Path().apply {
+                moveTo(70f,205f); lineTo(92f,95f); lineTo(190f,12f); lineTo(285f,0f)
+                lineTo(405f,35f); lineTo(510f,105f); lineTo(558f,230f)
+                lineTo(558f,245f); lineTo(70f,245f); close()
+            }
+            clip.op(head,Path.Op.DIFFERENCE)
+            c.clipPath(clip)
+        } else {
+            c.clipRect(target)
+        }
+        c.drawRect(target,colorPaint(color))
+        c.restore()
+    }
+    private fun colorPaint(color:Int)=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color}
     private fun drawBackgroundTexture(c:Canvas,preserveClassicHead:Boolean=false,preserveMverHead:Boolean=false) {
         val bmp=textures["background"]?:return
         if(bmp.isRecycled || bmp.width<=0 || bmp.height<=0) return
@@ -528,6 +574,7 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawMverCharacterScene(canvas: Canvas) {
         val background = mverBitmap("morekeys/mousebg.png") ?: return
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
+        drawBackgroundColor(canvas,preserveMverHead=true)
         // A foto substitui apenas a área de cenário. Preserve a silhueta da cabeça
         // que faz parte do sprite-base; rosto, braços, patas e periféricos vêm depois.
         drawBackgroundTexture(canvas,preserveMverHead=true)
@@ -733,7 +780,8 @@ class CatOverlayView(context: Context) : View(context) {
             return
         }
         if(activeSkin=="bongoreact") {
-            canvas.drawColor(if(backgroundStyle==1) Color.rgb(255,226,234) else Color.WHITE)
+            canvas.drawColor(backgroundStyleColor() ?: Color.WHITE)
+            drawBackgroundColor(canvas)
             val leftSideKeys=setOf(
                 KeyEvent.KEYCODE_Q,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_E,KeyEvent.KEYCODE_R,KeyEvent.KEYCODE_T,
                 KeyEvent.KEYCODE_A,KeyEvent.KEYCODE_S,KeyEvent.KEYCODE_D,KeyEvent.KEYCODE_F,KeyEvent.KEYCODE_G,
@@ -771,6 +819,7 @@ class CatOverlayView(context: Context) : View(context) {
         // Classic e pacotes originais continuam usando a cena e os periféricos configuráveis.
         canvas.drawBitmap(sceneSprite,null,RectF(0f,0f,612f,354f),spritePaint)
         if(activeSkin=="classic") {
+            drawBackgroundColor(canvas,preserveClassicHead=true)
             drawBackgroundTexture(canvas,preserveClassicHead=true)
             val classicKeyboardTexture=Path().apply {
                 moveTo(246f,221f); lineTo(599f,285f); lineTo(559f,350f); lineTo(245f,286f); close()
