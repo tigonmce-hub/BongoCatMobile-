@@ -418,7 +418,7 @@ class MainActivity : Activity() {
                 val result = betaRequest(JSONObject().put("action", "validate").put("token", token))
                 result.optInt("_http_status", 500) in 200..299 && result.optBoolean("valid", false)
             } catch (_: Exception) {
-                true // Falha temporária de rede não encerra uma sessão já validada.
+                false // Sem validação do servidor, o acesso fica bloqueado (fail closed).
             }
             if (!valid) runOnUiThread {
                 betaSessionToken = null
