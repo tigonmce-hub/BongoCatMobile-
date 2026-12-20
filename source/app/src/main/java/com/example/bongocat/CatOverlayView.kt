@@ -53,6 +53,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var mouseProgress = 0f
     // Estado real do botão: não depende de movimento nem do timeout de clique sintético.
     private var mouseButtonHeld = false
+    private var mousePressGeneration = 0
     private var mouseLean = 0f
     private var mouseTurn = 0f
     private var mouseOffsetX = 0f
@@ -224,6 +225,7 @@ class CatOverlayView(context: Context) : View(context) {
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) { keyDown(keyCode); postDelayed({ keyUp(keyCode) },115L) }
     fun mouseDown() {
+        mousePressGeneration++
         mouseButtonHeld=true
         mouseAnimator?.cancel()
         mouseAnimator=ValueAnimator.ofFloat(mouseProgress,1f).apply {
@@ -233,6 +235,7 @@ class CatOverlayView(context: Context) : View(context) {
         }
     }
     fun mouseUp() {
+        mousePressGeneration++
         mouseButtonHeld=false
         mouseAnimator?.cancel()
         mouseAnimator=ValueAnimator.ofFloat(mouseProgress,0f).apply {
@@ -244,7 +247,13 @@ class CatOverlayView(context: Context) : View(context) {
     fun mouseClick() {
         if(mouseButtonHeld) return
         mouseDown()
-        postDelayed({ if(!mouseButtonHeld) mouseUp() },105L)
+        val clickGeneration=mousePressGeneration
+        // Solta o clique sintético apenas se nenhum evento físico mais recente
+        // tiver assumido o botão. A condição antiga nunca era verdadeira porque
+        // mouseDown() já havia marcado mouseButtonHeld=true.
+        postDelayed({
+            if(mousePressGeneration==clickGeneration) mouseUp()
+        },105L)
     }
     /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
