@@ -108,9 +108,16 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     val hasAbsoluteAxes = (
                         (block.contains("ABS_X") && block.contains("ABS_Y")) ||
                         (block.contains("ABS_MT_POSITION_X") && block.contains("ABS_MT_POSITION_Y"))
-                    ) && (block.contains("BTN_TOUCH") || block.contains("BTN_TOOL_FINGER"))
-                    val mappedTouch = hasAbsoluteAxes && !physicalTouchscreen
-                    if ((hasRelativeAxes && hasRelativeButton) || mappedTouch) path else null
+                    )
+                    val hasPointerButton = listOf("BTN_TOUCH", "BTN_TOOL_FINGER", "BTN_LEFT", "BTN_MOUSE")
+                        .any { block.contains(it) }
+                    val mappedPointer = hasAbsoluteAxes && hasPointerButton && !physicalTouchscreen
+                    // GG Mouse Pro pode criar um dispositivo uinput separado para o teclado.
+                    // Exigimos teclas alfanuméricas ou de navegação para identificá-lo.
+                    val hasKeyboardKeys = Regex(
+                        "\\bKEY_(?:[A-Z]|[0-9]|ENTER|SPACE|TAB|ESC|BACKSPACE|LEFTSHIFT|RIGHTSHIFT|LEFTCTRL|RIGHTCTRL|LEFTALT|RIGHTALT|CAPSLOCK|BACK|UP|DOWN|LEFT|RIGHT)\\b"
+                    ).containsMatchIn(block)
+                    if ((hasRelativeAxes && hasRelativeButton) || mappedPointer || hasKeyboardKeys) path else null
                 }.distinct()
         } catch (e: Exception) {
             notifyStatus("Não foi possível identificar o mouse/mapeador: ${e.javaClass.simpleName}: ${e.message}")
