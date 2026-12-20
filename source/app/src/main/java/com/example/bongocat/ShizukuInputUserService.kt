@@ -64,7 +64,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: "dispositivo"
                     val name = Regex("name:\\s*\"([^\"]+)\"").find(block)?.groupValues?.getOrNull(1)
                         ?: block.lineSequence().firstOrNull()?.take(100) ?: "sem nome"
-                    val axes = listOf("REL_X", "REL_Y", "ABS_X", "ABS_Y", "ABS_MT_POSITION_X", "ABS_MT_POSITION_Y", "BTN_LEFT", "BTN_MOUSE")
+                    val axes = listOf("REL_X", "REL_Y", "ABS_X", "ABS_Y", "ABS_MT_POSITION_X", "ABS_MT_POSITION_Y", "BTN_LEFT", "BTN_MOUSE", "BTN_TOUCH", "BTN_TOOL_FINGER")
                         .filter { block.contains(it) }
                     "$path — $name" + if (axes.isEmpty()) " [sem eixos de mouse óbvios]" else " [${axes.joinToString(", ")}]"
                 }
@@ -86,12 +86,25 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             raw.split(Regex("(?=add device\\s+\\d+:)"))
                 .mapNotNull { block ->
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
+                    val name = Regex("name:\\s*\"([^\"]+)\"").find(block)
+                        ?.groupValues?.getOrNull(1).orEmpty()
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) path else null
+                    val hasRelativeButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    // Alguns mapeadores publicam o cursor como tela virtual via uinput:
+                    // nesses casos o fluxo é ABS_MT + BTN_TOUCH, não REL_X/REL_Y.
+                    // Não incluímos a tela física comum para evitar que toques do usuário
+                    // movimentem o mascote enquanto o modo GG estiver ativo.
+                    val virtualName = listOf("uinput", "virtual", "gg mouse", "gamepad mapper", "key mapper")
+                        .any { name.contains(it, ignoreCase = true) }
+                    val hasAbsoluteTouch = (
+                        (block.contains("ABS_X") && block.contains("ABS_Y")) ||
+                        (block.contains("ABS_MT_POSITION_X") && block.contains("ABS_MT_POSITION_Y"))
+                    ) && (block.contains("BTN_TOUCH") || block.contains("BTN_TOOL_FINGER"))
+                    val mappedTouch = virtualName && hasAbsoluteTouch
+                    if ((hasRelativeAxes && hasRelativeButton) || mappedTouch) path else null
                 }.distinct()
         } catch (e: Exception) {
-            notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
+            notifyStatus("Não foi possível identificar o mouse/mapeador: ${e.javaClass.simpleName}: ${e.message}")
             emptyList()
         } finally {
             try { child?.destroy() } catch (_: Exception) {}
@@ -141,9 +154,23 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 otherCount++
                                 notifyButton(true)
                             }
-                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("UP") -> {
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT") ||
+                                line.contains("BTN_TOUCH") || line.contains("BTN_TOOL_FINGER")) && line.contains("DOWN") -> {
+                                otherCount++
+                                notifyButton(true)
+                            }
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT") ||
+                                line.contains("BTN_TOUCH") || line.contains("BTN_TOOL_FINGER")) && line.contains("UP") -> {
                                 otherCount++
                                 notifyButton(false)
+                            }
+                            line.contains("ABS_MT_TRACKING_ID") && line.trim().endsWith("ffffffff", ignoreCase = true) -> {
+                                otherCount++
+                                notifyButton(false)
+                            }
+                            line.contains("ABS_MT_TRACKING_ID") && !line.trim().endsWith("ffffffff", ignoreCase = true) -> {
+                                otherCount++
+                                notifyButton(true)
                             }
                             line.contains("EV_KEY") -> {
                                 keyCount++
