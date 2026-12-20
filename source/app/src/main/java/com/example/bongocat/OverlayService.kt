@@ -791,7 +791,7 @@ class OverlayService : Service() {
             cat?.setSmokeEnabled(smokeOn)
             Toast.makeText(this,if(smokeOn) "Efeito Smoke ativado" else "Efeito Smoke desativado",Toast.LENGTH_SHORT).show()
         })
-        settingsPanel.addView(button(if(rgbEnabled) "RGB do teclado: ligado ✓" else "RGB do teclado: desligado") {
+        settingsPanel.addView(button(if(rgbEnabled) "RGB do teclado (Classic): ligado ✓" else "RGB do teclado (Classic): desligado") {
             rgbEnabled=!rgbEnabled
             prefs.edit().putBoolean("rgb_enabled",rgbEnabled).apply()
             cat?.setRgbEnabled(rgbEnabled)
@@ -902,7 +902,7 @@ class OverlayService : Service() {
         settingsPanel.addView(button("Aumentar tamanho") { resize(20) })
         sectionHeader(settingsPanel,"FUNDOS")
         val backgrounds=LinearLayout(this)
-        listOf("Transparente" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
+        listOf("Original" to 0,"Rosa" to 1,"Azul" to 2,"Menta" to 3,"Noturno" to 4).forEach{(name,value)->
             backgrounds.addView(button(name){getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putInt("background_style",value).apply();cat?.setBackgroundStyle(value)},LinearLayout.LayoutParams(0,-2,1f))
         }
         settingsPanel.addView(backgrounds)
