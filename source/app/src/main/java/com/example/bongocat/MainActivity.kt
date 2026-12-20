@@ -1159,6 +1159,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         profilePreview.addView(avatar, lp(dp(92), dp(92), bottom = 10))
         profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() }, lp(MATCH, WRAP, bottom = 10))
         profilePreview.addView(txt("${aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover"))}", 18f, GlassUi.ink, 700))
+        profilePreview.addView(txt("@${aiProfile.optString("username", "seu_usuario")}", 12f, GlassUi.accent, 600), lp(MATCH, WRAP, top = 3))
+        profilePreview.addView(txt("${aiProfile.optInt("posts_count", 0)} publicações  •  ${aiProfile.optInt("friends_count", 0)} amigos", 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
         profilePreview.addView(txt(aiProfile.optString("bio", prefs.getString("profile_bio", "Sua bio aparece aqui.")), 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
         root.addView(profilePreview, lp(MATCH, WRAP, top = 14))
         val profileCard = card()
