@@ -1071,6 +1071,7 @@ class OverlayService : Service() {
             val currentSkin=prefs.getString("cat_skin", "classic") ?: "classic"
             setSkin(currentSkin)
             setMverFace(prefs.getInt("mver_face",0))
+            setAccessoryPosition(prefs.getInt("accessory_x",0), prefs.getInt("accessory_y",0), prefs.getInt("accessory_size",100))
             setSkinScale(prefs.getFloat("skin_scale_$currentSkin",1f))
             setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
             listOf("keyboard","mouse","mousepad","background","accessory").forEach { kind ->
