@@ -420,10 +420,6 @@ class CatOverlayView(context: Context) : View(context) {
         val center=keyboardPoint(u+w/2f,v+h/2f)
         val legend=Paint(keyLegend).apply{ textSize=if(label.length>3)5.6f else 8f; color=if(active)Color.WHITE else Color.rgb(65,65,70) }
         c.drawText(label,center.x,center.y+2.1f,legend)
-        if(rgbEnabled){
-            val glow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor((u*250f+v*90f)%360f);style=Paint.Style.STROKE;strokeWidth=0.65f}
-            c.drawLine(a.x+1f,a.y+1f,b.x-1f,b.y+1f,glow)
-        }
     }
     private fun drawKeyboard(c:Canvas){
         val body=Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=LinearGradient(235f,212f,380f,354f,Color.rgb(248,248,249),Color.rgb(190,190,194),Shader.TileMode.CLAMP)}
@@ -441,9 +437,6 @@ class CatOverlayView(context: Context) : View(context) {
             listOf(KeyCap("CTRL",KeyEvent.KEYCODE_CTRL_LEFT,1.25f),KeyCap("WIN",KeyEvent.KEYCODE_META_LEFT,1.15f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_LEFT,1.15f),KeyCap("SPACE",KeyEvent.KEYCODE_SPACE,5.1f),KeyCap("ALT",KeyEvent.KEYCODE_ALT_RIGHT,1.15f),KeyCap("←",KeyEvent.KEYCODE_DPAD_LEFT,0.9f),KeyCap("↓",KeyEvent.KEYCODE_DPAD_DOWN,0.9f),KeyCap("→",KeyEvent.KEYCODE_DPAD_RIGHT,0.9f))
         )
         // Faixa de luz interna, visível entre as teclas e na borda frontal.
-        if(rgbEnabled){
-            for(i in 0..20){val u=i/20f;val a=keyboardPoint(u,0.02f);val b=keyboardPoint(u,0.98f);val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(u*300f);strokeWidth=1.2f};c.drawLine(a.x,a.y,b.x,b.y,p)}
-        }
         rows.forEachIndexed{rowIndex,row->
             val total=row.sumOf{it.units.toDouble()}.toFloat();var cursor=0f
             val v=rowIndex*0.195f+0.035f;val h=0.17f
@@ -452,7 +445,6 @@ class CatOverlayView(context: Context) : View(context) {
         // Indicadores laterais, parafuso e cabo USB-C do teclado.
         c.drawCircle(342f,224f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
         c.drawCircle(613f,292f,2.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(180,185,198)})
-        if(rgbEnabled){val strip=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rgbColor(170f);strokeWidth=3f;strokeCap=Paint.Cap.ROUND};c.drawLine(270f,352f,622f,302f,strip)}
     }
     private fun drawBackground(c:Canvas) {
         val color=when(backgroundStyle){1->Color.rgb(255,231,237);2->Color.rgb(225,239,255);3->Color.rgb(231,248,235);4->Color.rgb(37,31,48);else->Color.TRANSPARENT}
@@ -460,13 +452,7 @@ class CatOverlayView(context: Context) : View(context) {
     }
     private fun drawFaceAccessories(c:Canvas) { /* acessórios temporariamente removidos */ }
     private val sceneSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_scene) }
-    private val smokeSprite:Bitmap by lazy(LazyThreadSafetyMode.NONE) {
-        // Alguns aparelhos/ROMs podem falhar ao decodificar um drawable; nunca deixe isso derrubar o overlay.
-        runCatching { BitmapFactory.decodeResource(resources,R.drawable.skin_smoke_puff) }
-            .getOrNull()
-            ?.takeUnless { it.isRecycled }
-            ?: createSmokeFallback()
-    }
+
     private fun createSmokeFallback():Bitmap {
         val bitmap=Bitmap.createBitmap(72,86,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(bitmap)
@@ -561,11 +547,6 @@ class CatOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(bitmap,null,dst,paint)
     }
 
-    private fun drawSmokeEffect(canvas:Canvas) {
-        if(!smokeEnabled || activeSkin!="classic") return
-        val smokePaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=175}
-        runCatching { canvas.drawBitmap(smokeSprite,null,RectF(300f,66f,390f,174f),smokePaint) }
-    }
 
     // Sprites originais do Bongo Cat: overlays transparentes em tela inteira.
     private val pawUpSprite:Bitmap by lazy { BitmapFactory.decodeResource(resources,R.drawable.bombi_paw_up) }
