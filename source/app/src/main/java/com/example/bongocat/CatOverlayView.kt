@@ -490,9 +490,9 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawMverCharacterScene(canvas: Canvas) {
         val background = mverBitmap("morekeys/mousebg.png") ?: return
         canvas.drawBitmap(background, null, RectF(0f, 0f, 612f, 354f), spritePaint)
-        // A foto personalizada substitui o fundo da Mver; rosto, braços e periféricos
-        // são redesenhados depois, portanto a imagem não os cobre.
-        drawBackgroundTexture(canvas)
+        // A foto substitui apenas a área de cenário. Preserve a silhueta da cabeça
+        // que faz parte do sprite-base; rosto, braços, patas e periféricos vêm depois.
+        drawBackgroundTexture(canvas,preserveClassicHead=true)
         drawMverFullSceneSprite(canvas, "morekeys/face/$selectedMverFace.png")
 
         // O periférico e o braço são sempre desenhados; o clique só troca a pose do mouse.
