@@ -36,12 +36,14 @@ import android.util.Base64
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
     // (por exemplo, rotação); não grava o token em SharedPreferences.
-    private data class RetainedState(val screen: Int, val betaToken: String?)
+    private data class RetainedState(val screen: Int, val betaToken: String?, val betaRole: String)
 
     private var pendingTextureKind = "keyboard"
     private val PICK_ACCESSORY = 402
     private var screen = -2
     private var betaSessionToken: String? = null
+    private var betaRole: String = "beta"
+    private var creatorCatalog = org.json.JSONArray()
     private var loginBusy = false
     private var aiBusy = false
     private val aiHistory = mutableListOf<JSONObject>()
@@ -309,6 +311,7 @@ class MainActivity : Activity() {
             7 -> buildAiAssistant(c)
             8 -> buildProfile(c)
             9 -> buildDailyRoulette(c)
+            10 -> buildCreatorPanel(c)
             else -> buildHome(c)
         }
         val contentWidth = min(resources.displayMetrics.widthPixels, dp(560))
@@ -640,6 +643,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             loginBusy = false
                             if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
                                 betaSessionToken = token
+                                betaRole = result.optString("role", "beta")
                                 password.text?.clear()
                                 loginStatus = null
                                 screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
@@ -681,6 +685,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 validatingSession = false
                 if (!valid && !isFinishing && !isDestroyed) {
                     betaSessionToken = null
+                    betaRole = "beta"
                     stopService(Intent(this, OverlayService::class.java))
                     loginBusy = false
                     screen = -1
@@ -1219,8 +1224,110 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
         })
         root.addView(png, lp(MATCH, WRAP, top = 14))
+
+        if (betaRole == "creator_admin") {
+            val admin = card()
+            admin.addView(chip("ACESSO ESPECIAL", GlassUi.accent))
+            admin.addView(txt("Bombi Creator Studio", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 10))
+            admin.addView(txt("Gerencie molduras, fontes e acessórios do catálogo oficial.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
+            admin.addView(btn("Abrir painel de criação  →", Look.PRIMARY) { go(10) }, lp(MATCH, WRAP, top = 14))
+            root.addView(admin, lp(MATCH, WRAP, top = 16))
+        }
     }
 
+    private fun creatorRequest(payload: JSONObject, done: (JSONObject) -> Unit) {
+        val token = betaSessionToken ?: return
+        Thread {
+            val result = try { betaRequest(payload.put("token", token)) }
+            catch (_: Exception) { JSONObject().put("error", "Sem conexão com o servidor.") }
+            runOnUiThread { if (!isFinishing && !isDestroyed) done(result) }
+        }.start()
+    }
+
+    private fun buildCreatorPanel(root: LinearLayout) {
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(backButton { go(8) })
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(chip("CREATOR ADMIN", GlassUi.accent))
+        root.addView(top, lp(MATCH, WRAP))
+        root.addView(heading("Bombi Creator Studio", "Crie e organize os itens oficiais do Bombi Cat."), lp(MATCH, WRAP, top = 18))
+        root.addView(txt("Gerencie molduras, fontes e acessórios. Defina nome, descrição, arquivo, ordem e publicação.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
+        root.addView(btn("＋ Criar nova moldura", Look.PRIMARY) { showCatalogEditor("frame", null) }, lp(MATCH, WRAP, top = 18))
+        root.addView(btn("＋ Criar nova fonte", Look.GLASS) { showCatalogEditor("font", null) }, lp(MATCH, WRAP, top = 8))
+        root.addView(btn("＋ Cadastrar acessório", Look.GLASS) { showCatalogEditor("accessory", null) }, lp(MATCH, WRAP, top = 8))
+        val listing = card()
+        listing.addView(txt("CATÁLOGO OFICIAL", 11.5f, GlassUi.accent, 700, 0.08f))
+        val status = txt("Carregando itens...", 13f, GlassUi.muted)
+        listing.addView(status, lp(MATCH, WRAP, top = 10))
+        root.addView(listing, lp(MATCH, WRAP, top = 18))
+        creatorRequest(JSONObject().put("action", "catalog-list")) { result ->
+            val items = result.optJSONArray("items")
+            if (items == null) { status.text = result.optString("error", "Não foi possível carregar o catálogo."); return@creatorRequest }
+            creatorCatalog = items
+            listing.removeView(status)
+            if (items.length() == 0) listing.addView(txt("Nenhum item cadastrado ainda. Use os botões acima para criar o primeiro.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 10))
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optString("id"); val kind = item.optString("kind"); val title = item.optString("title")
+                val published = item.optBoolean("is_published")
+                listing.addView(divider(0), lp(MATCH, 1, top = 10, bottom = 10))
+                val symbol = if (kind == "frame") "🖼️" else if (kind == "font") "🔤" else "👑"
+                listing.addView(txt(symbol + "  " + title, 15f, GlassUi.ink, 700))
+                val state = if (published) "PUBLICADO" else "RASCUNHO"
+                listing.addView(txt(kind.uppercase() + " • " + state + " • ordem " + item.optInt("sort_order"), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(btn("Editar", Look.GLASS) { showCatalogEditor(kind, item) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(5) })
+                actions.addView(btn("Excluir", Look.GLASS) {
+                    android.app.AlertDialog.Builder(this@MainActivity).setTitle("Excluir item?").setMessage("O item " + title + " será removido do catálogo.")
+                        .setNegativeButton("Cancelar", null).setPositiveButton("Excluir") { _, _ ->
+                            creatorRequest(JSONObject().put("action", "catalog-delete").put("id", id)) { response ->
+                                Toast.makeText(this@MainActivity, if (response.optBoolean("ok")) "Item excluído." else response.optString("error", "Falha ao excluir."), Toast.LENGTH_SHORT).show()
+                                render(animate = false)
+                            }
+                        }.show()
+                }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(5) })
+                listing.addView(actions, lp(MATCH, WRAP, top = 8))
+            }
+        }
+    }
+
+    private fun showCatalogEditor(kind: String, existing: JSONObject?) {
+        if (betaRole != "creator_admin") { Toast.makeText(this, "Acesso restrito ao Creator Admin.", Toast.LENGTH_SHORT).show(); return }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
+        fun field(hintText: String, initial: String = "", multi: Boolean = false): EditText {
+            val input = EditText(this).apply {
+                hint = hintText; setText(initial); textSize = 14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted)
+                background = GlassUi.glass(context, 14f, strong = true); setPadding(dp(12), dp(10), dp(12), dp(10))
+                if (multi) { minLines = 2; maxLines = 3 } else setSingleLine(true)
+            }
+            panel.addView(input, lp(MATCH, WRAP, top = 7)); return input
+        }
+        val slug = field("Identificador único (ex.: moldura_neon)", existing?.optString("slug") ?: "")
+        val title = field("Nome que aparecerá no app", existing?.optString("title") ?: "")
+        val description = field("Descrição", existing?.optString("description") ?: "", true)
+        val asset = field("URI do arquivo/asset (opcional)", existing?.optString("asset_uri") ?: "")
+        val order = field("Ordem de exibição", (existing?.optInt("sort_order") ?: 0).toString())
+        val published = CheckBox(this).apply { text = "Publicar item"; setTextColor(GlassUi.ink); isChecked = existing?.optBoolean("is_published") ?: false }
+        panel.addView(published, lp(MATCH, WRAP, top = 8))
+        val typeLabel = when (kind) { "frame" -> "MOLDURA"; "font" -> "FONTE"; else -> "ACESSÓRIO" }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle(if (existing == null) "Criar " + typeLabel else "Editar " + typeLabel)
+            .setView(panel).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val slugValue = slug.text.toString().trim().lowercase(); val titleValue = title.text.toString().trim()
+                if (!slugValue.matches(Regex("[a-z0-9_-]{3,48}")) || titleValue.isBlank()) { Toast.makeText(this, "Preencha um identificador válido e um nome.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                val payload = JSONObject().put("action", "catalog-save").put("kind", kind).put("slug", slugValue).put("title", titleValue)
+                    .put("description", description.text.toString()).put("asset_uri", asset.text.toString())
+                    .put("sort_order", order.text.toString().toIntOrNull() ?: 0).put("is_published", published.isChecked)
+                creatorRequest(payload) { response ->
+                    val ok = response.optJSONObject("item") != null
+                    Toast.makeText(this, if (ok) "Item salvo no catálogo." else response.optString("error", "Não foi possível salvar."), Toast.LENGTH_LONG).show()
+                    if (ok) { dialog.dismiss(); render(animate = false) }
+                }
+            }
+        }
+        dialog.show()
+    }
     private fun buildSocialSection(root: LinearLayout) {
         val panel = card()
         panel.addView(txt("COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -1551,6 +1658,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         // Recupera a sessão somente do estado não configuracional em memória.
         val retained = lastNonConfigurationInstance as? RetainedState
         betaSessionToken = retained?.betaToken
+        betaRole = retained?.betaRole ?: "beta"
         screen = retained?.screen ?: if (hasCurrentLegalConsent()) -1 else -2
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
@@ -1573,7 +1681,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     override fun onRetainNonConfigurationInstance(): Any? {
-        return RetainedState(screen, betaSessionToken)
+        return RetainedState(screen, betaSessionToken, betaRole)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
