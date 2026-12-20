@@ -58,7 +58,7 @@ class OverlayService : Service() {
     private var inputMonitorBound = false
     private val inputMonitorHandler = Handler(Looper.getMainLooper())
     // Evita deixar o estado de bind preso quando o Shizuku não entrega o callback.
-    private val inputMonitorBindTimeout = Runnable {
+    private val inputMonitorBindTimeout: Runnable = Runnable {
         if (inputMonitorBound && inputMonitor == null) {
             android.util.Log.w("BombiMouse", "Tempo esgotado aguardando conexão com o UserService; liberando bind para nova tentativa")
             try { Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true) }
@@ -132,7 +132,7 @@ class OverlayService : Service() {
                 .putString("gg_input_diagnostic", status).apply()
         }
     }
-    private val inputMonitorConnection = object : ServiceConnection {
+    private val inputMonitorConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             inputMonitorHandler.removeCallbacks(inputMonitorBindTimeout)
             inputMonitor = IInputMonitor.Stub.asInterface(service)
