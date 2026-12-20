@@ -923,7 +923,6 @@ class MainActivity : Activity() {
     }
 
     private fun configureShizuku() {
-        prefs.edit().putString("mouse_mode", "shizuku").apply()
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this, "Primeiro permita que o Bombi apareça sobre outros apps. Depois toque novamente.", Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
