@@ -270,6 +270,7 @@ class CatOverlayView(context: Context) : View(context) {
     /** UP permanece visível até o evento real de pressionar. */
     private val heldKeys = linkedSetOf<Int>()
     private val physicalHeldKeys = linkedSetOf<Int>()
+    private val accessibilityHeldKeys = linkedSetOf<Int>()
     private val syntheticHeldKeys = linkedSetOf<Int>()
     private val keyTapGenerations = mutableMapOf<Int,Int>()
 
@@ -290,6 +291,7 @@ class CatOverlayView(context: Context) : View(context) {
     private fun refreshHeldKeyPose() {
         heldKeys.clear()
         heldKeys.addAll(physicalHeldKeys)
+        heldKeys.addAll(accessibilityHeldKeys)
         heldKeys.addAll(syntheticHeldKeys)
         pressedKey=heldKeys.lastOrNull() ?: -1
         if(pressedKey==-1) {
@@ -306,6 +308,18 @@ class CatOverlayView(context: Context) : View(context) {
     }
     fun keyUp(keyCode:Int) {
         if(physicalHeldKeys.remove(keyCode)) refreshHeldKeyPose()
+    }
+    fun releasePhysicalKeys() {
+        if(physicalHeldKeys.isNotEmpty()) {
+            physicalHeldKeys.clear()
+            refreshHeldKeyPose()
+        }
+    }
+    fun keyDownFromAccessibility(keyCode:Int) {
+        if(accessibilityHeldKeys.add(keyCode)) refreshHeldKeyPose()
+    }
+    fun keyUpFromAccessibility(keyCode:Int) {
+        if(accessibilityHeldKeys.remove(keyCode)) refreshHeldKeyPose()
     }
     fun keyTap(keyCode:Int = KeyEvent.KEYCODE_A) {
         val generation=(keyTapGenerations[keyCode]?:0)+1
