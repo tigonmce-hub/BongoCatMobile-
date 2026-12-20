@@ -142,7 +142,7 @@ class OverlayService : Service() {
                 hasPendingMousePosition = false
             }
             // Evita deixar a pata presa caso o monitor caia durante um clique.
-            inputMonitorHandler.post { cat?.mouseUp(); cat?.resetMouseTracking() }
+            inputMonitorHandler.post { cat?.mouseUp(); cat?.releasePhysicalKeys(); cat?.resetMouseTracking() }
             inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
         }
     }
@@ -529,7 +529,7 @@ class OverlayService : Service() {
             window.setGravity(Gravity.CENTER)
         }
         cat?.resetMouseTracking()
-        dialog.setOnDismissListener { cat?.mouseUp(); cat?.resetMouseTracking() }
+        dialog.setOnDismissListener { cat?.mouseUp(); cat?.releasePhysicalKeys(); cat?.resetMouseTracking() }
         dialog.show()
         dialog.window?.setLayout(dp(340).coerceAtMost(resources.displayMetrics.widthPixels - dp(24)), WindowManager.LayoutParams.WRAP_CONTENT)
     }
@@ -706,6 +706,7 @@ class OverlayService : Service() {
             hasPendingMousePosition = false
         }
         cat?.mouseUp()
+        cat?.releasePhysicalKeys()
         cat?.resetMouseTracking()
         try { inputMonitor?.stop() } catch (_: Exception) {}
         try {
