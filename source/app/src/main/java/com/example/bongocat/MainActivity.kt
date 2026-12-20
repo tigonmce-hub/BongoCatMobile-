@@ -1694,6 +1694,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         when {
             screen == -2 -> super.onBackPressed()
             screen == -1 -> go(-2)
+            screen == 10 -> go(8)
             screen == 8 || screen == 9 || screen == 7 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
