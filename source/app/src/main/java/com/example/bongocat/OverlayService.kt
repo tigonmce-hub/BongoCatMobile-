@@ -208,7 +208,12 @@ class OverlayService : Service() {
                     val uri=intent.getStringExtra(MainActivity.EXTRA_TEXTURE_URI)?.let {
                         runCatching { android.net.Uri.parse(it) }.getOrNull()
                     } ?: intent.data
-                    cat?.setTexture(kind,uri)
+                    if (kind == "accessory" && uri == null) {
+                        val saved = getSharedPreferences("bongo_custom", MODE_PRIVATE)
+                        cat?.setAccessoryPosition(saved.getInt("accessory_x",0), saved.getInt("accessory_y",0), saved.getInt("accessory_size",100))
+                    } else {
+                        cat?.setTexture(kind,uri)
+                    }
                 }
             }
         }
