@@ -607,6 +607,7 @@ class OverlayService : Service() {
     }
 
     private fun buildOverlay() {
+        val overlayWidth=dp(560).coerceAtMost((resources.displayMetrics.widthPixels-dp(16)).coerceAtLeast(dp(240)))
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(8, 8, 8, 8)
@@ -804,7 +805,7 @@ class OverlayService : Service() {
             prefs.edit().putBoolean("window_fixed",fixed).apply()
             Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show()
         })
-        val maxX=(resources.displayMetrics.widthPixels-dp(140)).coerceAtLeast(0)
+        val maxX=(resources.displayMetrics.widthPixels-overlayWidth).coerceAtLeast(0)
         val maxY=(resources.displayMetrics.heightPixels-dp(180)).coerceAtLeast(0)
         addSlider(settingsPanel,"Posição horizontal da janela",maxX,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_x",55).coerceIn(0,maxX)){ value ->
             params.x=value
@@ -1000,7 +1001,7 @@ class OverlayService : Service() {
             overScrollMode=View.OVER_SCROLL_NEVER
             addView(bar,android.view.ViewGroup.LayoutParams(-2,-2))
         }
-        container.addView(barScroller,LinearLayout.LayoutParams(-1,-2))
+        container.addView(barScroller,LinearLayout.LayoutParams(overlayWidth,-2))
         container.alpha=opacity/100f
         controls?.visibility=View.VISIBLE
         val panelWidth=dp(340).coerceAtMost((resources.displayMetrics.widthPixels-dp(24)).coerceAtLeast(dp(240)))
@@ -1028,7 +1029,7 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             val positionPrefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
-            x=positionPrefs.getInt("window_x",55); y=positionPrefs.getInt("window_y",160)
+            x=positionPrefs.getInt("window_x",55).coerceIn(0,(resources.displayMetrics.widthPixels-overlayWidth).coerceAtLeast(0)); y=positionPrefs.getInt("window_y",160)
         }
         catParams = WindowManager.LayoutParams(
             catSize, (catSize * .579f).toInt(), type,
@@ -1056,7 +1057,7 @@ class OverlayService : Service() {
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx=(e.rawX-x0).toInt(); val dy=(e.rawY-y0).toInt()
-                        val maxX=(resources.displayMetrics.widthPixels-dp(100)).coerceAtLeast(0)
+                        val maxX=(resources.displayMetrics.widthPixels-(root?.measuredWidth ?: dp(100))).coerceAtLeast(0)
                         val maxY=(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(0)
                         params.x=(startX+dx).coerceIn(0,maxX)
                         params.y=(startY+dy).coerceIn(0,maxY)
