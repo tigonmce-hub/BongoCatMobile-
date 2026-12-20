@@ -308,8 +308,6 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
-            7 -> buildAiAssistant(c)
-            8 -> buildProfile(c)
             9 -> buildDailyRoulette(c)
             10 -> buildCreatorPanel(c)
             else -> buildHome(c)
@@ -332,32 +330,7 @@ class MainActivity : Activity() {
         val sv = buildPage()
         scroll = sv
         rootFrame.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
-        if (screen == 6) {
-            val aiBubble = TextView(this).apply {
-                text = "✦"
-                textSize = 27f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                contentDescription = "Abrir Bombi AI"
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    colors = intArrayOf(Color.rgb(105, 87, 255), Color.rgb(45, 155, 255))
-                    gradientType = GradientDrawable.LINEAR_GRADIENT
-                    cornerRadius = dp(32).toFloat()
-                    setStroke(dp(2), Color.argb(150, 255, 255, 255))
-                }
-                elevation = dp(12).toFloat()
-                GlassUi.asButton(this)
-                GlassUi.pressable(this) {
-                    loadBombiProfile { profile -> aiProfile = profile; if (screen == 7) refresh() }
-                    go(7)
-                }
-            }
-            rootFrame.addView(aiBubble, FrameLayout.LayoutParams(dp(62), dp(62), Gravity.BOTTOM or Gravity.END).apply {
-                rightMargin = dp(22)
-                bottomMargin = dp(26) + insetBottom
-            })
-        }
+
         applyInsets()
         if (animate) {
             val c = content ?: return
@@ -648,7 +621,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                                 loginStatus = null
                                 screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
                                 render(animate = true)
-                                loadBombiProfile { profile -> aiProfile = profile; if (screen == 6) refresh() }
                             } else {
                                 loginStatus?.text = result.optString("error", "Não foi possível validar o acesso.")
                                 loginStatus?.setTextColor(GlassUi.warning)
@@ -1632,25 +1604,11 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         homeTop.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent))
         homeTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val profileIcon = ImageView(this).apply {
-            contentDescription = "Abrir perfil"
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(2), GlassUi.accent) }
-            clipToOutline = true
-            setImageResource(android.R.drawable.sym_def_app_icon)
-        }
-        loadAvatarInto(profileIcon, aiProfile.optString("avatar_url").takeIf { it.isNotBlank() })
-        GlassUi.pressable(profileIcon) {
-            go(8)
-            loadBombiProfile { profile -> aiProfile = profile; if (screen == 8) refresh() }
-        }
-        homeTop.addView(profileIcon, LinearLayout.LayoutParams(dp(46), dp(46)))
         root.addView(homeTop, lp(MATCH, WRAP))
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
         root.addView(listRow("◉", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
-            loadBombiProfile { profile -> aiProfile = profile; if (screen == 9) refresh() }
             go(9)
         }, lp(MATCH, WRAP, top = 8))
 
