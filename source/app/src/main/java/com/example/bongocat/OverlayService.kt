@@ -880,7 +880,7 @@ class OverlayService : Service() {
         settingsPanel.addView(alpha)
 
         cat = CatOverlayView(this).apply {
-            alpha=opacity/100f
+            this.alpha=opacity/100f
             setKeyboardColor(keyboardColor)
             setMouseColor(mouseColor)
             setMousepadColor(mousepadColor)
