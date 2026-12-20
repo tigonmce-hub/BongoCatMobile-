@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private var screen = -1
     private var betaSessionToken: String? = null
     private var loginBusy = false
+    @Volatile private var validatingSession = false
     private var loginStatus: TextView? = null
     private var animating = false
     private var skipResumeRefresh = false
@@ -56,6 +57,8 @@ class MainActivity : Activity() {
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
         private const val PICK_TEXTURE = 401
+        private const val REQUEST_START_NOTIFICATIONS = 100
+        private const val REQUEST_TUTORIAL_NOTIFICATIONS = 101
         private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
         private const val BETA_PUBLISHABLE_KEY = "sb_publishable_zVhTNGtlk6n--7hRXQsSDg_Jha2_5rv"
         private const val STATE_SCREEN = "bombi_screen"
@@ -417,6 +420,8 @@ class MainActivity : Activity() {
 
     private fun validateBetaSession() {
         val token = betaSessionToken ?: return
+        if (validatingSession) return
+        validatingSession = true
         Thread {
             val valid = try {
                 val result = betaRequest(JSONObject().put("action", "validate").put("token", token))
@@ -424,13 +429,16 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 false // Sem validação do servidor, o acesso fica bloqueado (fail closed).
             }
-            if (!valid) runOnUiThread {
-                betaSessionToken = null
-                stopService(Intent(this, OverlayService::class.java))
-                loginBusy = false
-                screen = -1
-                render(animate = true)
-                Toast.makeText(this, "Acesso Beta encerrado ou conta bloqueada.", Toast.LENGTH_LONG).show()
+            runOnUiThread {
+                validatingSession = false
+                if (!valid && !isFinishing && !isDestroyed) {
+                    betaSessionToken = null
+                    stopService(Intent(this, OverlayService::class.java))
+                    loginBusy = false
+                    screen = -1
+                    render(animate = true)
+                    Toast.makeText(this, "Acesso Beta encerrado ou conta bloqueada.", Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }
@@ -642,7 +650,7 @@ class MainActivity : Activity() {
                     if (granted) "Notificações liberadas ✓" else "Ativar notificações",
                     if (granted) Look.SUCCESS else Look.PRIMARY) {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_TUTORIAL_NOTIFICATIONS)
                     } else Toast.makeText(this, "Notificações já liberadas ou não exigidas.", Toast.LENGTH_SHORT).show()
                 }
                 nextButton(root, "Próxima etapa  →", 3, if (granted) Look.PRIMARY else Look.GLASS)
@@ -779,7 +787,12 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == PICK_TEXTURE && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) {
+                Toast.makeText(this, "O Android não liberou acesso permanente a essa imagem. Escolha outra imagem da galeria.", Toast.LENGTH_LONG).show()
+                return
+            }
             prefs.edit().putString("texture_$pendingTextureKind", uri.toString()).apply()
             sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).setData(uri).putExtra(EXTRA_TEXTURE_KIND, pendingTextureKind))
             Toast.makeText(this, "Imagem aplicada: $pendingTextureKind", Toast.LENGTH_SHORT).show()
@@ -882,7 +895,7 @@ class MainActivity : Activity() {
             return
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_START_NOTIFICATIONS)
             return
         }
         startBombiService()
@@ -915,6 +928,16 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 100) { if (screen in 1..5) refresh() else startBombiService() }
+        when (requestCode) {
+            REQUEST_TUTORIAL_NOTIFICATIONS -> refresh()
+            REQUEST_START_NOTIFICATIONS -> {
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                    startBombiService()
+                } else {
+                    Toast.makeText(this, "Ative as notificações para iniciar o Bombi com o aviso de serviço ativo.", Toast.LENGTH_LONG).show()
+                    refresh()
+                }
+            }
+        }
     }
 }
