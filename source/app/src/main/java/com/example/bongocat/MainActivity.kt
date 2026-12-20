@@ -1202,16 +1202,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
         looks.addView(divider(54))
         looks.addView(listRow("▰", "Escolher imagem do mousepad", "Personalize a área do apoio do mouse") { chooseTexture("mousepad") })
-        looks.addView(divider(54))
-        looks.addView(listRow("👑", "Escolher acessório PNG", "Aplicar uma coroa ou detalhe transparente sobre o Bombi") { chooseAccessory() })
-        looks.addView(divider(54))
-        looks.addView(listRow("↕️", "Ajustar acessório", "Mudar posição e tamanho do PNG") { adjustAccessory() })
-        looks.addView(divider(54))
-        looks.addView(listRow("✕", "Remover acessório", "Voltar a exibir o Bombi sem PNG") {
-            prefs.edit().remove("texture_accessory").apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
-            Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
-        })
         root.addView(looks, lp(MATCH, WRAP))
 
         root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
