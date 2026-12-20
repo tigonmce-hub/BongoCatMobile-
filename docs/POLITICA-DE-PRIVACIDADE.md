@@ -41,7 +41,7 @@ O login utiliza HTTPS e o backend emite tokens de sessão. Nenhum sistema é tot
 Se a legislação exigir autorização de responsável para o uso do aplicativo ou tratamento de dados, obtenha essa autorização antes de continuar. O acesso beta não deve ser usado para coletar dados de outras pessoas.
 
 ## 7. Seus direitos e contato
-Você pode solicitar informações, correção ou exclusão de dados relacionados à conta beta pelo canal oficial de distribuição pelo qual recebeu o acesso. Dados locais podem ser removidos limpando os dados do aplicativo nas configurações do Android.
+Para solicitar informações, correção ou exclusão de dados relacionados à conta beta, ou esclarecer dúvidas sobre esta política, entre em contato pelo e-mail **suporte.bombicat@gmail.com**. Dados locais podem ser removidos limpando os dados do aplicativo nas configurações do Android.
 
 ## 8. Atualizações
 Esta política pode mudar quando recursos ou serviços forem alterados. Se a versão mudar, o aplicativo solicitará novo aceite antes do login.
