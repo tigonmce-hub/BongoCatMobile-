@@ -449,6 +449,146 @@ class OverlayService : Service() {
         dialog.window?.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
     }
 
+    private fun isKeyboardAccessibilityEnabled(): Boolean {
+        val enabled = android.provider.Settings.Secure.getString(
+            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val expected = ComponentName(this, KeyCaptureService::class.java).flattenToString()
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun showFingerTestDialog() {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GlassUi.glass(this@OverlayService, 26f, strong = true)
+        }
+        panel.addView(TextView(this).apply {
+            text = "TESTE COM O DEDO"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            letterSpacing = 0.04f
+            setTextColor(GlassUi.accent)
+            typeface = GlassUi.font(800)
+        })
+        panel.addView(label("Este teste é independente do mouse físico. Deslize o dedo na área abaixo para movimentar o braço do Bombi.", 12f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        var pointerX = 0.5f
+        var pointerY = 0.5f
+        val pad = object : View(this) {
+            private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(245, 235, 250) }
+            private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(204, 185, 220); strokeWidth = dp(1).toFloat() }
+            private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GlassUi.accent }
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), dp(18).toFloat(), dp(18).toFloat(), fill)
+                for (i in 1..3) {
+                    val x = width * i / 4f
+                    val y = height * i / 4f
+                    canvas.drawLine(x, dp(10).toFloat(), x, height - dp(10).toFloat(), grid)
+                    canvas.drawLine(dp(10).toFloat(), y, width - dp(10).toFloat(), y, grid)
+                }
+                canvas.drawCircle(pointerX * width, pointerY * height, dp(9).toFloat(), dot)
+            }
+        }.apply {
+            isClickable = true
+            setOnTouchListener { view, event ->
+                val w = view.width.coerceAtLeast(1)
+                val h = view.height.coerceAtLeast(1)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        pointerX = (event.x / w).coerceIn(0f, 1f)
+                        pointerY = (event.y / h).coerceIn(0f, 1f)
+                        cat?.resetMouseTracking()
+                        cat?.mouseDown()
+                        cat?.globalMouseMove(event.x, event.y)
+                        view.invalidate()
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        pointerX = (event.x / w).coerceIn(0f, 1f)
+                        pointerY = (event.y / h).coerceIn(0f, 1f)
+                        cat?.globalMouseMove(event.x, event.y)
+                        view.invalidate()
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        cat?.mouseUp()
+                        cat?.resetMouseTracking()
+                        view.performClick()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        panel.addView(pad, LinearLayout.LayoutParams(-1, dp(210)).apply { topMargin = dp(10) })
+        panel.addView(button("Testar clique") { cat?.mouseClick() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+        panel.addView(label("O ponto roxo mostra onde seu dedo está dentro da área de teste. Ele não é o cursor do Android.", 11f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        panel.addView(button("Fechar teste") { dialog.dismiss() },
+            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        dialog.setContentView(panel)
+        dialog.window?.let { window ->
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window.setGravity(Gravity.CENTER)
+        }
+        cat?.resetMouseTracking()
+        dialog.setOnDismissListener { cat?.mouseUp(); cat?.resetMouseTracking() }
+        dialog.show()
+        dialog.window?.setLayout(dp(340).coerceAtMost(resources.displayMetrics.widthPixels - dp(24)), WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun showInputStatusDialog() {
+        val keyboardReady = isKeyboardAccessibilityEnabled()
+        val shizukuReady = runCatching {
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        val mouseModeText = when (mouseMode) {
+            "safe" -> "Seguro: não captura movimento global contínuo do mouse."
+            else -> if (shizukuReady && inputMonitorBound && inputMonitor != null)
+                "Monitor Shizuku conectado. Conecte um mouse para testar movimento real."
+            else "Modo $mouseMode selecionado, mas o monitor Shizuku não está pronto."
+        }
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = GlassUi.glass(this@OverlayService, 26f, strong = true)
+        }
+        panel.addView(TextView(this).apply {
+            text = "ESTADO DOS DISPOSITIVOS"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(GlassUi.accent)
+            typeface = GlassUi.font(800)
+        })
+        panel.addView(label((if (keyboardReady) "✓" else "•") + " Teclado: " +
+            if (keyboardReady) "serviço de acessibilidade ativado. A captura será confirmada ao pressionar uma tecla física."
+            else "serviço de acessibilidade desativado. Ative-o para observar teclas físicas.", 12f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        panel.addView(label((if (shizukuReady) "✓" else "•") + " Shizuku: " +
+            if (shizukuReady) "autorizado." else "não conectado ou sem autorização.", 12f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        panel.addView(label("Mouse: $mouseModeText", 12f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        panel.addView(label("Este painel verifica permissões e conexão. Ele não consegue confirmar um movimento físico sem um mouse conectado.", 11f),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        panel.addView(button("Abrir configurações de acessibilidade") {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(10) })
+        panel.addView(button("Fechar") { dialog.dismiss() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dialog.show()
+        dialog.window?.setLayout(dp(340).coerceAtMost(resources.displayMetrics.widthPixels - dp(24)), WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
     private fun showInputTestDialog() {
         val dialog=Dialog(this)
         val panel=LinearLayout(this).apply {
@@ -775,7 +915,7 @@ class OverlayService : Service() {
             prefs.edit().putFloat("skin_y_$selectedSkinForOptions",offset).apply()
             cat?.setSkinYOffset(offset)
         }
-        settingsPanel.addView(button("⌨️  Testar teclado e mouse (interativo)") { showInputTestDialog() })
+        settingsPanel.addView(button("⌨️  Testar teclado na tela (simulação)") { showInputTestDialog() })
         sectionHeader(settingsPanel,"MODO DE JOGO")
         ffMode=prefs.getBoolean("ff_mode",false)
         settingsPanel.addView(button(if(ffMode) "Modo Free Fire: ligado ✓" else "Modo Free Fire: desligado") {
@@ -881,6 +1021,8 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(modes)
         settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
+        settingsPanel.addView(button("👆  Teste com dedo (sem mouse físico)") { showFingerTestDialog() })
+        settingsPanel.addView(button("📋  Ver estado do teclado e mouse físicos") { showInputStatusDialog() })
         settingsPanel.addView(label("Completo, Shizuku e GG Mouse Pro usam o monitor de ponteiro do Shizuku; é necessário iniciar e autorizar o Shizuku. O teclado continua sendo observado pelo serviço de acessibilidade sem consumir os comandos do jogo.",12f))
         mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
