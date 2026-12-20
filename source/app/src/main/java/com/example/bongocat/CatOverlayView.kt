@@ -168,7 +168,6 @@ class CatOverlayView(context: Context) : View(context) {
                 close()
             }
             sky.op(head,Path.Op.DIFFERENCE)
-            c.save()
             c.clipPath(sky)
         } else if(preserveClassicHead) {
             val clip=Path().apply { addRect(target,Path.Direction.CW) }
@@ -178,10 +177,8 @@ class CatOverlayView(context: Context) : View(context) {
                 lineTo(558f,245f); lineTo(70f,245f); close()
             }
             clip.op(head,Path.Op.DIFFERENCE)
-            c.save()
             c.clipPath(clip)
         } else {
-            c.save()
             c.clipRect(target)
         }
         c.drawBitmap(bmp,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
