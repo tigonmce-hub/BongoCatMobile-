@@ -909,6 +909,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
         looks.addView(divider(54))
         looks.addView(listRow("▰", "Escolher imagem do mousepad", "Personalize a área do apoio do mouse") { chooseTexture("mousepad") })
+        looks.addView(divider(54))
+        looks.addView(listRow("👑", "Adicionar acessório PNG", "Adicione uma coroa ou outro detalhe sobre o Bombi") {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Acessório PNG")
+                .setMessage("Nesta etapa, a opção está sendo apresentada. Na próxima implementação, você poderá escolher um PNG transparente e posicioná-lo sobre o Bombi, sem cobrir o personagem nem o fundo.")
+                .setPositiveButton("Entendi", null)
+                .show()
+        })
         root.addView(looks, lp(MATCH, WRAP))
 
         root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
