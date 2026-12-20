@@ -1352,6 +1352,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val panel = card()
         panel.addView(txt("COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
         panel.addView(txt("Perfil fechado: publicações visíveis somente para você e amigos aceitos. Não há mensagens privadas nem busca pública de pessoas.", 12.5f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 6))
+        panel.addView(txt("DESCOBRIR PESSOAS", 11f, GlassUi.accent, 700), lp(MATCH, WRAP, top = 14))
         val username = EditText(this).apply { hint="Nome de usuário da pessoa"; setSingleLine(true); textSize=14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted); background=GlassUi.glass(context,14f,strong=true); setPadding(dp(12),dp(10),dp(12),dp(10)) }
         panel.addView(username,lp(MATCH,WRAP,top=12))
         panel.addView(btn("Enviar solicitação de amizade",Look.GLASS){
