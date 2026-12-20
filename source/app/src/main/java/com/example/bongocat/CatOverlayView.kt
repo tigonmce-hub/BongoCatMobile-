@@ -550,7 +550,9 @@ class CatOverlayView(context: Context) : View(context) {
 
     private fun drawMouseAndArm(canvas:Canvas) {
         val x=157.5f+mouseOffsetX
-        val y=266f+mouseOffsetY
+        // O clique também precisa aparecer visualmente: a pata desce levemente
+        // enquanto o botão está pressionado e retorna na animação de soltura.
+        val y=266f+mouseOffsetY+mouseProgress*5f
         val shoulder=PointF(211f,159f)
         val dist=kotlin.math.hypot((shoulder.x-x).toDouble(),(shoulder.y-y).toDouble()).toFloat()
         val centreLeft=PointF(211f-0.7237f*dist/2f,159f+0.69f*dist/2f)
