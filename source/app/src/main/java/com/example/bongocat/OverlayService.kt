@@ -806,7 +806,7 @@ class OverlayService : Service() {
             Toast.makeText(this,if(fixed)"Janela fixada" else "Janela livre",Toast.LENGTH_SHORT).show()
         })
         val maxX=(resources.displayMetrics.widthPixels-overlayWidth).coerceAtLeast(0)
-        val maxY=(resources.displayMetrics.heightPixels-dp(180)).coerceAtLeast(0)
+        val maxY=(resources.displayMetrics.heightPixels-dp(470)).coerceAtLeast(0)
         addSlider(settingsPanel,"Posição horizontal da janela",maxX,getSharedPreferences("bongo_custom",MODE_PRIVATE).getInt("window_x",55).coerceIn(0,maxX)){ value ->
             params.x=value
             prefs.edit().putInt("window_x",value).apply()
@@ -1029,7 +1029,7 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             val positionPrefs=getSharedPreferences("bongo_custom",MODE_PRIVATE)
-            x=positionPrefs.getInt("window_x",55).coerceIn(0,(resources.displayMetrics.widthPixels-overlayWidth).coerceAtLeast(0)); y=positionPrefs.getInt("window_y",160)
+            x=positionPrefs.getInt("window_x",55).coerceIn(0,(resources.displayMetrics.widthPixels-overlayWidth).coerceAtLeast(0)); y=positionPrefs.getInt("window_y",160).coerceIn(0,(resources.displayMetrics.heightPixels-dp(470)).coerceAtLeast(0))
         }
         catParams = WindowManager.LayoutParams(
             catSize, (catSize * .579f).toInt(), type,
@@ -1058,7 +1058,7 @@ class OverlayService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         val dx=(e.rawX-x0).toInt(); val dy=(e.rawY-y0).toInt()
                         val maxX=(resources.displayMetrics.widthPixels-(root?.measuredWidth ?: dp(100))).coerceAtLeast(0)
-                        val maxY=(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(0)
+                        val maxY=(resources.displayMetrics.heightPixels-(root?.measuredHeight ?: dp(470))).coerceAtLeast(0)
                         params.x=(startX+dx).coerceIn(0,maxX)
                         params.y=(startY+dy).coerceIn(0,maxY)
                         try { root?.let { wm.updateViewLayout(it,params) } } catch (_: Exception) {}
