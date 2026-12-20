@@ -349,8 +349,8 @@ class OverlayService : Service() {
     }
 
 
-    private fun addSlider(panel:LinearLayout,title:String,maxValue:Int,initial:Int,onChange:(Int)->Unit){
-        val heading=label("$title: $initial",12f).apply{
+    private fun addSlider(panel:LinearLayout,title:String,maxValue:Int,initial:Int,onChange:(Int)->Unit):SeekBar{
+        val heading=label("$title: " + initial.coerceIn(0,maxValue),12f).apply{
             typeface=GlassUi.font(600)
         }
         panel.addView(heading,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)})
@@ -372,6 +372,7 @@ class OverlayService : Service() {
         panel.addView(bar,LinearLayout.LayoutParams(-1,-2).apply{
             leftMargin=dp(6);rightMargin=dp(6);bottomMargin=dp(5)
         })
+        return bar
     }
 
 
@@ -639,6 +640,8 @@ class OverlayService : Service() {
         if(storedSkin!=selectedSkin) prefs.edit().putString("cat_skin",selectedSkin).apply()
         selectedSkinForOptions=selectedSkin
         val skinCards=mutableListOf<LinearLayout>()
+        var skinScaleSlider:SeekBar?=null
+        var skinYOffsetSlider:SeekBar?=null
         val skinOptions=listOf(
             Triple("Classic",R.drawable.bombi_character,"classic"),
             Triple("Mver",R.drawable.bombi_character,"mver"),
@@ -658,8 +661,14 @@ class OverlayService : Service() {
                     cat?.setSkin(skinId)
                     cat?.setMverFace(prefs.getInt("mver_face",0))
                     faceSection.visibility=if(skinId=="mver") View.VISIBLE else View.GONE
-                    cat?.setSkinScale(prefs.getFloat("skin_scale_$skinId",1f))
-                    cat?.setSkinYOffset(prefs.getFloat("skin_y_$skinId",0f))
+                    val selectedScale=prefs.getFloat("skin_scale_$skinId",1f)
+                    val selectedYOffset=prefs.getFloat("skin_y_$skinId",0f)
+                    cat?.setSkinScale(selectedScale)
+                    cat?.setSkinYOffset(selectedYOffset)
+                    // Atualiza os controles para a skin selecionada; antes, o valor
+                    // visual continuava mostrando a skin anterior e gravava um salto.
+                    skinScaleSlider?.progress=((selectedScale-0.75f)*100f).toInt().coerceIn(0,55)
+                    skinYOffsetSlider?.progress=(selectedYOffset+42f).toInt().coerceIn(0,84)
                     skinCards.forEach { item ->
                         val active=item.tag==skinId
                         item.background=GlassUi.selectable(this@OverlayService,14f,active)
@@ -728,12 +737,12 @@ class OverlayService : Service() {
         faceSection.addView(faceRow,LinearLayout.LayoutParams(-1,-2))
         settingsPanel.addView(faceSection,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         sectionHeader(settingsPanel,"AJUSTES DO PERSONAGEM SELECIONADO")
-        addSlider(settingsPanel,"Tamanho da skin",55,((prefs.getFloat("skin_scale_$selectedSkin",1f)-0.75f)*100f).toInt().coerceIn(0,55)){ value ->
+        skinScaleSlider=addSlider(settingsPanel,"Tamanho da skin",55,((prefs.getFloat("skin_scale_$selectedSkin",1f)-0.75f)*100f).toInt().coerceIn(0,55)){ value ->
             val scale=0.75f+value/100f
             prefs.edit().putFloat("skin_scale_$selectedSkinForOptions",scale).apply()
             cat?.setSkinScale(scale)
         }
-        addSlider(settingsPanel,"Posição vertical da skin",84,(prefs.getFloat("skin_y_$selectedSkin",0f)+42f).toInt().coerceIn(0,84)){ value ->
+        skinYOffsetSlider=addSlider(settingsPanel,"Posição vertical da skin",84,(prefs.getFloat("skin_y_$selectedSkin",0f)+42f).toInt().coerceIn(0,84)){ value ->
             val offset=value-42f
             prefs.edit().putFloat("skin_y_$selectedSkinForOptions",offset).apply()
             cat?.setSkinYOffset(offset)
