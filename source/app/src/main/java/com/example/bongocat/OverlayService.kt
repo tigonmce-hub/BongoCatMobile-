@@ -989,7 +989,7 @@ class OverlayService : Service() {
         val barScroller=HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled=false
             overScrollMode=View.OVER_SCROLL_NEVER
-            addView(bar,HorizontalScrollView.LayoutParams(-2,-2))
+            addView(bar,android.view.ViewGroup.LayoutParams(-2,-2))
         }
         container.addView(barScroller,LinearLayout.LayoutParams(-1,-2))
         container.alpha=opacity/100f
