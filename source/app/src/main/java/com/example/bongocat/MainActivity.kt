@@ -750,6 +750,8 @@ class MainActivity : Activity() {
         looks.addView(listRow("⌨️", "Escolher imagem do teclado", "Escolha uma foto da galeria") { chooseTexture("keyboard") })
         looks.addView(divider(54))
         looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
+        looks.addView(divider(54))
+        looks.addView(listRow("▰", "Escolher imagem do mousepad", "Personalize a área do apoio do mouse") { chooseTexture("mousepad") })
         root.addView(looks, lp(MATCH, WRAP))
 
         root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
