@@ -872,7 +872,7 @@ class OverlayService : Service() {
 
         settingsPanel.addView(label("Numpad ÷: mostrar/ocultar • ×: fixar • −: diminuir • +: aumentar",12f))
 
-        settingsPanel.addView(label("Fotos personalizadas: escolha imagens na tela inicial do aplicativo."))
+        settingsPanel.addView(label("Compatibilidade das texturas: teclado e mousepad no Classic e Mver; teclado no React. Usagi e React mantêm alguns elementos da arte original; a textura do mouse não altera skins que não desenham um mouse separado.",11.5f))
         settingsPanel.addView(label("Tamanho do gato"))
         settingsPanel.addView(button("Diminuir tamanho") { resize(-20) })
         settingsPanel.addView(button("Aumentar tamanho") { resize(20) })
@@ -883,7 +883,7 @@ class OverlayService : Service() {
         }
         settingsPanel.addView(backgrounds)
         sectionHeader(settingsPanel,"FUNDO PERSONALIZADO")
-        settingsPanel.addView(label("Escolha uma imagem para o fundo do Classic, Mver e React. A imagem é carregada em segundo plano para não travar a animação.",12f))
+        settingsPanel.addView(label("Escolha uma imagem para o fundo do Classic, Mver, React e Usagi. A imagem é carregada em segundo plano para não travar a animação.",12f))
         settingsPanel.addView(button("Escolher imagem atrás do gato") {
             try {
                 startActivity(Intent(this, MainActivity::class.java)
