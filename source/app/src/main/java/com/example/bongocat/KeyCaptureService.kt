@@ -15,7 +15,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
  * Global mouse motion is handled separately by the Shizuku UserService.
  */
 class KeyCaptureService : AccessibilityService() {
-    private val pressedKeyCodes = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
     private val inputModeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_INPUT_MODE_CHANGED) applyKeyFilterMode()
@@ -66,27 +65,11 @@ class KeyCaptureService : AccessibilityService() {
         }
     }
 
-    private fun releaseCapturedKeys() {
-        val keys= synchronized(pressedKeyCodes) {
-            val snapshot=pressedKeyCodes.toList()
-            pressedKeyCodes.clear()
-            snapshot
-        }
-        keys.forEach { code ->
-            val listener=keyStateListener
-            if(listener!=null) listener.invoke(code,false)
-            else sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
-                .putExtra(EXTRA_KEY_CODE,code).putExtra(EXTRA_KEY_DOWN,false))
-        }
-    }
-
     override fun onInterrupt() {
-        releaseCapturedKeys()
-        android.util.Log.i("BombiInput", "Acessibilidade interrompida; teclas liberadas")
+        android.util.Log.i("BombiInput", "Acessibilidade interrompida")
     }
 
     override fun onDestroy() {
-        releaseCapturedKeys()
         try { unregisterReceiver(inputModeReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
