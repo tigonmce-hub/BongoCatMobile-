@@ -107,7 +107,10 @@ class OverlayService : Service() {
             enqueueMouseMove(x, y)
         }
         override fun onMouseButton(down: Boolean) {
-            inputMonitorHandler.post { if (down) cat?.mouseDown() else cat?.mouseUp() }
+            inputMonitorHandler.post {
+                if (down) { cat?.mouseDown(); playTone(ToneGenerator.TONE_PROP_ACK) }
+                else cat?.mouseUp()
+            }
         }
         override fun onKeyEvent(keyCode: Int, down: Boolean) {
             // AccessibilityService is the keyboard source in GG mode; Shizuku is
@@ -182,9 +185,9 @@ class OverlayService : Service() {
                 KeyCaptureService.ACTION_KEY_STATE -> {
                     val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
-                    if(down) cat?.keyDown(code) else cat?.keyUp(code)
+                    if(down) { cat?.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) } else cat?.keyUp(code)
                 }
-                KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) cat?.mouseDown() else cat?.mouseUp()
+                KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) { cat?.mouseDown(); playTone(ToneGenerator.TONE_PROP_ACK) } else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_X, 0f),
                     intent.getFloatExtra(KeyCaptureService.EXTRA_MOUSE_Y, 0f)
@@ -243,9 +246,13 @@ class OverlayService : Service() {
             KeyCaptureService.keyStateListener = { code, down ->
                 val target = cat
                 if (Looper.myLooper() == Looper.getMainLooper()) {
-                    if (down) target?.keyDown(code) else target?.keyUp(code)
+                    if (down) { target?.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                    else target?.keyUp(code)
                 } else {
-                    target?.let { view -> view.post { if (down) view.keyDown(code) else view.keyUp(code) } }
+                    target?.let { view -> view.post {
+                        if (down) { view.keyDown(code); playTone(ToneGenerator.TONE_PROP_BEEP) }
+                        else view.keyUp(code)
+                    } }
                 }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
@@ -797,6 +804,7 @@ class OverlayService : Service() {
             updateWindow()
         }
         sectionHeader(settingsPanel,"MOUSE E TECLADO")
+        var mouseSensitivitySlider:SeekBar?=null
         val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         listOf(
             listOf("Seguro" to "safe","Completo" to "complete"),
@@ -814,6 +822,7 @@ class OverlayService : Service() {
                             mouseSensitivity=100
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1f)
+                            mouseSensitivitySlider?.progress=mouseSensitivity-35
                             startShizukuInputMonitor()
                             Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
                         }
@@ -821,6 +830,7 @@ class OverlayService : Service() {
                             mouseSensitivity=150
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1.5f)
+                            mouseSensitivitySlider?.progress=mouseSensitivity-35
                             startShizukuInputMonitor()
                             Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show()
                         }
@@ -837,7 +847,7 @@ class OverlayService : Service() {
         settingsPanel.addView(modes)
         settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
         settingsPanel.addView(label("GG Mouse Pro: o Bombi deixa de disputar o filtro de teclas do Android e observa mouse/teclado pelo Shizuku, sem consumir os comandos do jogo. É necessário iniciar e autorizar o Shizuku. O modo Shizuku também lê o teclado físico.",12f))
-        addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
+        mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
             cat?.setMouseSensitivity(mouseSensitivity/100f)
