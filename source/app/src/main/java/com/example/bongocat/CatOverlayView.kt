@@ -356,15 +356,13 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
-        val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        // Resposta imediata ao movimento: sem espera/polling artificial.
+        // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
+        // Preserve the full travel range used by the original sprite-based scene.
+        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
+        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        // Atualização direta por pacote de movimento: evita cancelar/reiniciar
-        // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
-        mouseOffsetX=targetX
-        mouseOffsetY=targetY
-        mouseTurn=targetTurn
+        mouseTurn=(mouseOffsetX/60f*18f).coerceIn(-18f,18f)
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -407,7 +405,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawOval(body,fill)
         val mp=Path().apply{addOval(body,Path.Direction.CW)}
         drawTexture(c,"mouse",mp)
-        c.drawOval(body,outline)
+        // Sem contorno preto em volta do mouse desenhado na cena.
         c.drawLine(136f,208f,136f,234f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
         c.drawRoundRect(RectF(130f,218f,142f,234f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
         c.restore()
@@ -776,9 +774,6 @@ class CatOverlayView(context: Context) : View(context) {
         // efetivamente desenhado, mantendo a silhueta oval e seu contorno.
         val mouseTexturePath=Path().apply { addOval(mouseRect,Path.Direction.CW) }
         drawTexture(canvas,"mouse",mouseTexturePath)
-        canvas.drawOval(mouseRect,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color=Color.argb(95,0,0,0); style=Paint.Style.STROKE; strokeWidth=1.5f
-        })
         canvas.restore()
 
         // Não desenhar um segundo recorte de pata aqui: o braço clássico já
@@ -810,6 +805,7 @@ class CatOverlayView(context: Context) : View(context) {
         val w=(right-left)*skinScale; val h=(bottom-top)*skinScale
         return RectF(cx-w/2f,cy-h/2f+skinYOffset,cx+w/2f,cy+h/2f+skinYOffset)
     }
+
 
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)

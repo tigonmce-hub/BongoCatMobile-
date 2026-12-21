@@ -32,6 +32,12 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import android.util.Base64
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.spec.GCMParameterSpec
+import java.security.KeyStore
 
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
@@ -234,70 +240,6 @@ class MainActivity : Activity() {
     }
 
     /** Roleta desenhada de verdade: setores, prêmios e ponteiro, sem emoji estático. */
-    private inner class RewardWheelView : View(this@MainActivity) {
-        private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        private val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textAlign = android.graphics.Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            textSize = dp(13).toFloat()
-        }
-        private val colors = intArrayOf(
-            Color.rgb(72, 132, 255), Color.rgb(139, 92, 246),
-            Color.rgb(236, 72, 153), Color.rgb(245, 158, 11),
-            Color.rgb(16, 185, 129), Color.rgb(59, 130, 246),
-            Color.rgb(168, 85, 247), Color.rgb(14, 165, 233)
-        )
-        private val prizes = arrayOf("10", "15", "20", "30", "50", "15", "10", "MOLDURA")
-
-        init {
-            contentDescription = "Roleta com prêmios de 10, 15, 20, 30 e 50 mensagens e moldura"
-        }
-
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            super.onDraw(canvas)
-            val side = min(width, height).toFloat()
-            val inset = dp(7).toFloat()
-            val bounds = android.graphics.RectF(
-                (width - side) / 2f + inset, (height - side) / 2f + inset,
-                (width + side) / 2f - inset, (height + side) / 2f - inset
-            )
-            canvas.save()
-            canvas.rotate(-90f, width / 2f, height / 2f)
-            for (i in prizes.indices) {
-                fill.color = colors[i]
-                canvas.drawArc(bounds, i * 45f, 45.5f, true, fill)
-                val angle = Math.toRadians(i * 45.0 + 22.5)
-                val radius = side * 0.31f
-                val x = width / 2f + kotlin.math.cos(angle).toFloat() * radius
-                val y = height / 2f + kotlin.math.sin(angle).toFloat() * radius
-                canvas.save()
-                canvas.rotate(i * 45f + 22.5f, x, y)
-                canvas.drawText(prizes[i], x, y + dp(4), label)
-                canvas.restore()
-            }
-            fill.color = Color.WHITE
-            fill.setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.argb(100, 0, 0, 0))
-            canvas.drawCircle(width / 2f, height / 2f, side * 0.105f, fill)
-            fill.clearShadowLayer()
-            fill.color = Color.rgb(75, 91, 210)
-            canvas.drawCircle(width / 2f, height / 2f, side * 0.065f, fill)
-            canvas.restore()
-            fill.color = Color.WHITE
-            val cx = width / 2f
-            val top = (height - side) / 2f
-            val pointer = android.graphics.Path().apply {
-                moveTo(cx, top - dp(1).toFloat())
-                lineTo(cx - dp(12), top + dp(20).toFloat())
-                lineTo(cx + dp(12), top + dp(20).toFloat())
-                close()
-            }
-            fill.setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), Color.DKGRAY)
-            canvas.drawPath(pointer, fill)
-            fill.clearShadowLayer()
-        }
-    }
-
     // ───────────────────────── Página ─────────────────────────
 
     private fun buildPage(): ScrollView {
@@ -308,7 +250,6 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
-            9 -> buildDailyRoulette(c)
             10 -> buildCreatorPanel(c)
             else -> buildHome(c)
         }
@@ -617,6 +558,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             loginBusy = false
                             if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
                                 betaSessionToken = token
+                                saveBetaSessionToken(token)
                                 betaRole = result.optString("role", "beta")
                                 password.text?.clear()
                                 loginStatus = null
@@ -643,27 +585,70 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(MATCH, WRAP, top = 18))
     }
 
+    private fun saveBetaSessionToken(token: String) {
+        try {
+            val alias = "bombi_beta_session_key"
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val key = (store.getKey(alias, null) as? javax.crypto.SecretKey) ?: run {
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setRandomizedEncryptionRequired(true).build())
+                generator.generateKey()
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val packed = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+            prefs.edit().putString("beta_session_token_enc", Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+        } catch (_: Exception) {
+            prefs.edit().remove("beta_session_token_enc").apply()
+        }
+    }
+
+    private fun loadBetaSessionToken(): String? {
+        return try {
+            val packed = Base64.decode(prefs.getString("beta_session_token_enc", null), Base64.NO_WRAP)
+            if (packed.size <= 12) null else {
+                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                val key = store.getKey("bombi_beta_session_key", null) as? javax.crypto.SecretKey
+                if (key == null) null else {
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, packed.copyOfRange(0, 12)))
+                    String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
+                }
+            }
+        } catch (_: Exception) {
+            prefs.edit().remove("beta_session_token_enc").apply()
+            null
+        }
+    }
+
     private fun validateBetaSession() {
         val token = betaSessionToken ?: return
         if (validatingSession) return
         validatingSession = true
         Thread {
-            val valid = try {
+            var rejectedByServer = false
+            try {
                 val result = betaRequest(JSONObject().put("action", "validate").put("token", token))
-                result.optInt("_http_status", 500) in 200..299 && result.optBoolean("valid", false)
+                val status = result.optInt("_http_status", 0)
+                val valid = status in 200..299 && result.optBoolean("valid", false)
+                rejectedByServer = (status in 200..299 && !valid) || status == 401 || status == 403
             } catch (_: Exception) {
-                false // Sem validação do servidor, o acesso fica bloqueado (fail closed).
+                // Sem internet/timeout: manter a sessão local e tentar validar depois.
             }
             runOnUiThread {
                 validatingSession = false
-                if (!valid && !isFinishing && !isDestroyed) {
+                if (rejectedByServer && !isFinishing && !isDestroyed) {
                     betaSessionToken = null
                     betaRole = "beta"
+                    prefs.edit().remove("beta_session_token_enc").apply()
                     stopService(Intent(this, OverlayService::class.java))
                     loginBusy = false
                     screen = -1
                     render(animate = true)
-                    Toast.makeText(this, "Acesso Beta encerrado ou conta bloqueada.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Sua sessão foi encerrada pelo servidor. Entre novamente.", Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
@@ -869,7 +854,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             }
             2 -> {
                 val granted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                addTutorialIllustration(root, listOf(R.drawable.bombi_character), "Bombi e notificações")
                 tutorialCard(root, "2", "Permitir notificações",
                     "No Android 13 ou superior, toque em permitir quando o sistema pedir. Isso mantém visível o aviso de que o Bombi está funcionando.",
                     if (granted) Status.DONE else Status.PENDING,
@@ -883,7 +867,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             }
             3 -> {
                 val enabled = isBombiAccessibilityEnabled()
-                addTutorialIllustration(root, listOf(R.drawable.bombi_paw_right, R.drawable.bombi_character), "Patinha do Bombi e personagem")
                 tutorialCard(root, "3", "Ativar o serviço Bombi",
                     "Abra as configurações de acessibilidade, encontre Bombi e ligue o serviço. Leia o aviso do Android e confirme. O serviço só observa os eventos para animar o personagem; não consome as teclas.",
                     if (enabled) Status.DONE else Status.PENDING,
@@ -894,7 +877,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 nextButton(root, "Próxima etapa  →", 4, if (enabled) Look.PRIMARY else Look.GLASS)
             }
             4 -> {
-                addTutorialIllustration(root, listOf(R.drawable.bombi_mouse, R.drawable.bombi_paw_left), "Mouse e braço do Bombi")
                 tutorialCard(root, "4", "Configurar o mouse avançado",
                     "Para acompanhar o movimento global do mouse, instale e inicie o Shizuku e autorize o Bombi. Se não quiser usar agora, pule esta etapa: o restante do aplicativo continua disponível.",
                     Status.OPTIONAL, "Abrir Shizuku", Look.GLASS) { configureShizuku() }
@@ -969,7 +951,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
         quota.addView(txt("$balance mensagens disponíveis", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
-        quota.addView(btn("Girar roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
         root.addView(quota, lp(MATCH, WRAP, top = 12))
         val intro = card()
         intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -1171,11 +1152,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val cosmetics = aiProfile.optJSONArray("cosmetics") ?: org.json.JSONArray()
         val frames = card()
         frames.addView(txt("MOLDURA DO PERFIL", 11.5f, GlassUi.accent, 700, 0.08f))
-        frames.addView(txt("As molduras especiais são desbloqueadas na roleta diária.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
         val frameNames = listOf("frame_blue" to "🔵 Moldura Azul", "frame_stars" to "✨ Moldura Estrelada", "frame_rainbow" to "🌈 Moldura Arco-íris")
         frameNames.forEach { (id, label) ->
             val unlocked = (0 until cosmetics.length()).any { cosmetics.optString(it) == id }
-            frames.addView(listRow(if (unlocked) "🖼️" else "🔒", label, if (unlocked) "Desbloqueada" else "Ganhe na roleta diária") {
+            frames.addView(listRow(if (unlocked) "🖼️" else "🔒", label, if (unlocked) "Desbloqueada" else "Bloqueada") {
                 if (unlocked) {
                     prefs.edit().putString("profile_frame", id).apply()
                     Toast.makeText(this, "$label selecionada", Toast.LENGTH_SHORT).show()
@@ -1523,44 +1503,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         dialog.show()
     }
 
-    private fun buildDailyRoulette(root: LinearLayout) {
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(backButton { go(6) })
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(chip("RECOMPENSA DIÁRIA", GlassUi.accent))
-        root.addView(top, lp(MATCH, WRAP))
-        root.addView(heading("Roleta diária", "Uma tentativa por dia. Os prêmios são adicionados automaticamente."), lp(MATCH, WRAP, top = 18))
-        val balance = card(padding = 16)
-        balance.addView(txt("SALDO ATUAL", 11.5f, GlassUi.accent, 700, 0.08f))
-        balance.addView(txt("${aiProfile.optInt("messages", 0)} mensagens", 20f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
-        root.addView(balance, lp(MATCH, WRAP, top = 14))
-        val wheel = RewardWheelView()
-        val wheelCard = card()
-        wheelCard.gravity = Gravity.CENTER
-        wheelCard.addView(wheel, lp(dp(190), dp(190)))
-        wheelCard.addView(txt("10 • 15 • 20 • 30 • 50 mensagens\nMolduras especiais raras", 14f, GlassUi.muted, 500).apply { gravity = Gravity.CENTER },
-            lp(MATCH, WRAP, top = 14))
-        val canRoll = aiProfile.optBoolean("can_roll", true)
-        wheelCard.addView(btn(if (canRoll) "GIRAR AGORA" else "VOLTE AMANHÃ", Look.PRIMARY) {
-            if (!aiProfile.optBoolean("can_roll", true)) {
-                Toast.makeText(this, "Você já girou hoje. Volte amanhã!", Toast.LENGTH_SHORT).show()
-                return@btn
-            }
-            val animator = android.animation.ObjectAnimator.ofFloat(wheel, View.ROTATION, 0f, 1440f)
-            animator.duration = 2400
-            animator.start()
-            accountRequest("roulette") { result ->
-                val claimed = result.optBoolean("claimed", false)
-                val prize = result.optString("reward", result.optString("error", "Não foi possível girar."))
-                val p = result.optJSONObject("profile")
-                if (p != null) aiProfile = p
-                Toast.makeText(this, if (claimed) "🎉 Você ganhou: $prize!" else prize, Toast.LENGTH_LONG).show()
-                refresh()
-            }
-        }, lp(MATCH, WRAP, top = 18))
-        root.addView(wheelCard, lp(MATCH, WRAP, top = 14))
-    }
-
     private fun sendAiMessage(message: String, onReply: (String) -> Unit) {
         if (betaSessionToken.isNullOrBlank()) {
             Toast.makeText(this, "Entre na sua conta beta para usar o Bombi AI.", Toast.LENGTH_LONG).show()
@@ -1603,16 +1545,23 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     private fun buildHome(root: LinearLayout) {
         val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        homeTop.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent))
+        homeTop.addView(chip("BOMBI  •  CHRISTMAS EDITION", GlassUi.accent))
         homeTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         root.addView(homeTop, lp(MATCH, WRAP))
+        val christmas = card(padding = 18, radius = 28f).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(255, 250, 240), Color.rgb(232, 244, 232), Color.rgb(255, 239, 235))
+            ).apply { cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.argb(90, 190, 38, 54)) }
+            addView(txt("CHRISTMAS EDITION", 11.5f, Color.rgb(145, 25, 40), 800, 0.12f))
+            addView(txt("Um Natal cheio de magia para o Bombi.", 21f, Color.rgb(24, 58, 43), 800), lp(MATCH, WRAP, top = 8))
+            addView(txt("Neve caindo, luzes festivas e o gorro especial do seu gatinho.", 13.5f, Color.rgb(75, 101, 82), 500), lp(MATCH, WRAP, top = 6))
+            addView(txt("✦  ❄  ✦  ❄  ✦", 22f, Color.rgb(190, 38, 54), 700).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP, top = 8))
+        }
+        root.addView(christmas, lp(MATCH, WRAP, top = 12))
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
-        root.addView(listRow("◉", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
-            go(9)
-        }, lp(MATCH, WRAP, top = 8))
-
         val controls = card()
         controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 700, 0.08f))
         controls.addView(btn("🐾  Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() }, lp(MATCH, WRAP, top = 14))
@@ -1627,12 +1576,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
         sectionTitle(root, "Bongo Cat • aparência")
         val looks = card()
-        val previews = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf(R.drawable.bombi_character, R.drawable.bombi_mouse, R.drawable.bombi_paw_left).forEachIndexed { i, imageId ->
-            val t = tile(imageId, "Prévia da aparência do Bombi")
-            previews.addView(t, LinearLayout.LayoutParams(0, dp(86), 1f).apply { if (i > 0) leftMargin = dp(10) })
-        }
-        looks.addView(previews)
         looks.addView(txt("Personalize as imagens usadas pelo teclado e pelo mouse.", 13.5f, GlassUi.muted, 400, 0f, 3),
             lp(MATCH, WRAP, top = 14, bottom = 8))
         looks.addView(divider())
@@ -1759,9 +1702,13 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         // Uma recriação de Activity (rotação/tema) não é uma nova abertura do app.
         // Recupera a sessão somente do estado não configuracional em memória.
         val retained = lastNonConfigurationInstance as? RetainedState
-        betaSessionToken = retained?.betaToken
+        betaSessionToken = retained?.betaToken ?: if (hasCurrentLegalConsent()) loadBetaSessionToken() else null
         betaRole = retained?.betaRole ?: "beta"
-        screen = retained?.screen ?: if (hasCurrentLegalConsent()) -1 else -2
+        screen = retained?.screen ?: when {
+            !hasCurrentLegalConsent() -> -2
+            betaSessionToken != null -> if (prefs.getBoolean("intro_done", false)) 6 else 0
+            else -> -1
+        }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
         skipResumeRefresh = true

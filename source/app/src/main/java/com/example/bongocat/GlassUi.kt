@@ -46,16 +46,16 @@ import kotlin.math.sin
  */
 object GlassUi {
     // ───────────── Paleta ─────────────
-    val ink: Int = Color.rgb(34, 25, 40)
-    val inkSoft: Int = Color.rgb(78, 64, 86)
-    val muted: Int = Color.rgb(121, 106, 132)
-    val accent: Int = Color.rgb(222, 56, 116)
-    val accentLight: Int = Color.rgb(255, 128, 170)
-    val accentDeep: Int = Color.rgb(236, 68, 126)
-    val success: Int = Color.rgb(28, 148, 94)
-    val warning: Int = Color.rgb(205, 112, 0)
-    val lavender: Int = Color.rgb(121, 88, 206)
-    val pageBase: Int = Color.rgb(255, 247, 251)
+    val ink: Int = Color.rgb(24, 58, 43)
+    val inkSoft: Int = Color.rgb(54, 83, 68)
+    val muted: Int = Color.rgb(104, 125, 111)
+    val accent: Int = Color.rgb(190, 38, 54)
+    val accentLight: Int = Color.rgb(232, 190, 94)
+    val accentDeep: Int = Color.rgb(145, 25, 40)
+    val success: Int = Color.rgb(35, 125, 77)
+    val warning: Int = Color.rgb(181, 125, 30)
+    val lavender: Int = Color.rgb(184, 145, 65)
+    val pageBase: Int = Color.rgb(246, 249, 241)
 
     fun dpf(ctx: Context, v: Float): Float = v * ctx.resources.displayMetrics.density
 
@@ -87,8 +87,8 @@ object GlassUi {
     /** Botão principal: rosa vibrante com brilho de vidro por cima. */
     fun accent(ctx: Context, radiusDp: Float): GlassDrawable = GlassDrawable(
         radiusPx = if (radiusDp < 0f) -1f else dpf(ctx, radiusDp),
-        fillTop = Color.rgb(255, 128, 170),
-        fillBottom = Color.rgb(235, 66, 124),
+        fillTop = Color.rgb(220, 75, 82),
+        fillBottom = Color.rgb(151, 27, 43),
         glossAlpha = 118,
         edgeAlpha = 205,
         hairColor = Color.argb(120, 168, 18, 78),
@@ -397,11 +397,11 @@ class AuroraBackground(context: Context) : View(context) {
     private class Spark(val fx: Float, val fy: Float, val sizeDp: Float, val color: Int, val phase: Float)
 
     private val orbs = listOf(
-        Orb(0.10f, 0.06f, 0.78f, Color.argb(150, 255, 140, 182), 0.10f, 0.05f, 0.0f),
-        Orb(0.98f, 0.24f, 0.68f, Color.argb(132, 184, 158, 255), -0.09f, 0.06f, 1.7f),
-        Orb(0.02f, 0.58f, 0.64f, Color.argb(112, 255, 196, 150), 0.09f, -0.05f, 3.1f),
-        Orb(0.94f, 0.78f, 0.78f, Color.argb(122, 148, 204, 255), -0.10f, -0.06f, 4.4f),
-        Orb(0.46f, 1.04f, 0.60f, Color.argb(104, 255, 168, 200), 0.07f, -0.04f, 5.5f)
+        Orb(0.10f, 0.06f, 0.78f, Color.argb(145, 190, 38, 54), 0.10f, 0.05f, 0.0f),
+        Orb(0.98f, 0.24f, 0.68f, Color.argb(138, 35, 125, 77), -0.09f, 0.06f, 1.7f),
+        Orb(0.02f, 0.58f, 0.64f, Color.argb(105, 232, 190, 94), 0.09f, -0.05f, 3.1f),
+        Orb(0.94f, 0.78f, 0.78f, Color.argb(105, 35, 125, 77), -0.10f, -0.06f, 4.4f),
+        Orb(0.46f, 1.04f, 0.60f, Color.argb(100, 190, 38, 54), 0.07f, -0.04f, 5.5f)
     )
     private val paws = listOf(
         Paw(0.84f, 0.115f, 30f, 24f, 0.0f),
@@ -412,9 +412,9 @@ class AuroraBackground(context: Context) : View(context) {
         Paw(0.30f, 0.955f, 22f, -12f, 5.8f)
     )
     private val sparks = listOf(
-        Spark(0.26f, 0.075f, 9f, Color.rgb(255, 112, 164), 0.0f),
-        Spark(0.70f, 0.205f, 7f, Color.rgb(150, 118, 240), 1.2f),
-        Spark(0.91f, 0.385f, 10f, Color.rgb(255, 112, 164), 2.2f),
+        Spark(0.26f, 0.075f, 9f, Color.rgb(232, 190, 94), 0.0f),
+        Spark(0.70f, 0.205f, 7f, Color.rgb(35, 125, 77), 1.2f),
+        Spark(0.91f, 0.385f, 10f, Color.rgb(190, 38, 54), 2.2f),
         Spark(0.17f, 0.505f, 8f, Color.rgb(120, 170, 255), 3.3f),
         Spark(0.62f, 0.655f, 7f, Color.rgb(255, 150, 110), 4.1f),
         Spark(0.88f, 0.805f, 9f, Color.rgb(150, 118, 240), 5.0f),
@@ -437,7 +437,7 @@ class AuroraBackground(context: Context) : View(context) {
         super.onSizeChanged(w, h, oldw, oldh)
         basePaint.shader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
-            intArrayOf(Color.rgb(255, 248, 251), Color.rgb(249, 244, 255), Color.rgb(255, 246, 244)),
+            intArrayOf(Color.rgb(248, 250, 244), Color.rgb(238, 246, 237), Color.rgb(255, 247, 237)),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
         )
         val big = max(w, h).toFloat()
@@ -473,6 +473,29 @@ class AuroraBackground(context: Context) : View(context) {
             canvas.rotate(p.rot + sin(ang + p.phase) * 4f)
             drawPaw(canvas, p.sizeDp * density)
             canvas.restore()
+        }
+
+        // Cordão de luzes natalinas no topo, com lâmpadas pulsando suavemente.
+        val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f * density; color = Color.argb(105, 45, 75, 55) }
+        val cord = Path().apply { moveTo(0f, 12f * density); quadTo(w * 0.5f, 42f * density, w, 12f * density) }
+        canvas.drawPath(cord, lightPaint)
+        val bulbColors = intArrayOf(Color.rgb(190,38,54), Color.rgb(232,190,94), Color.rgb(35,125,77), Color.rgb(190,38,54), Color.rgb(232,190,94), Color.rgb(35,125,77))
+        bulbColors.forEachIndexed { i, color ->
+            val x = w * (i + 0.5f) / bulbColors.size
+            val y = (12f + 30f * (1f - 4f * (x / w - 0.5f) * (x / w - 0.5f))) * density
+            val glow = 0.65f + 0.35f * sin(ang * 2.5f + i)
+            val bulb = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; alpha = (150 + 105 * glow).toInt().coerceAtMost(255) }
+            canvas.drawCircle(x, y, (3.4f + glow) * density, bulb)
+        }
+
+        // Neve leve em movimento, apenas como decoração visual.
+        val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 255, 255, 255) }
+        for (i in 0 until 34) {
+            val phase = (progress * (0.42f + (i % 5) * 0.08f) + i * 0.137f) % 1f
+            val x = ((i * 73.7f + sin(ang + i) * 12f) % w.coerceAtLeast(1f))
+            val y = phase * h
+            val radius = (1.0f + (i % 3) * 0.55f) * density
+            canvas.drawCircle(x, y, radius, snowPaint)
         }
 
         sparks.forEach { s ->

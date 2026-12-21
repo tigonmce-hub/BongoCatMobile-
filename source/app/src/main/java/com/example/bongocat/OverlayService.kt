@@ -31,6 +31,7 @@ import android.widget.ImageView
 import android.widget.Toast
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
+import java.util.concurrent.atomic.AtomicBoolean
 
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -52,123 +53,24 @@ class OverlayService : Service() {
     private val ffKeyCodes = setOf(android.view.KeyEvent.KEYCODE_W,android.view.KeyEvent.KEYCODE_A,android.view.KeyEvent.KEYCODE_S,android.view.KeyEvent.KEYCODE_D,android.view.KeyEvent.KEYCODE_E,android.view.KeyEvent.KEYCODE_Q,android.view.KeyEvent.KEYCODE_SHIFT_LEFT,android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)
     private var fixed = false
     private var selectedSkinForOptions = "classic"
-    @Volatile private var mouseMode = "safe"
+    @Volatile private var mouseMode = "shizuku"
+
     private var settingsScroll: ScrollView? = null
-    private var inputMonitor: IInputMonitor? = null
-    private var inputMonitorBound = false
-    private val inputMonitorHandler = Handler(Looper.getMainLooper())
 
-    // Coalesce high-frequency mouse packets before dispatching them to the UI thread.
-    // Posting every kernel event individually can flood the main queue and freeze
-    // the character animation even while the physical pointer itself keeps moving.
-    private val mouseMoveLock = Any()
-    private var mouseMoveDispatchPending = false
-    private var hasPendingMousePosition = false
-    private var pendingMouseX = 0f
-    private var pendingMouseY = 0f
-    private val mouseMoveDispatch = Runnable {
-        val position = synchronized(mouseMoveLock) {
-            if (!hasPendingMousePosition) {
-                mouseMoveDispatchPending = false
-                null
-            } else {
-                val latest = pendingMouseX to pendingMouseY
-                hasPendingMousePosition = false
-                mouseMoveDispatchPending = false
-                latest
-            }
-        }
-        position?.let { cat?.globalMouseMove(it.first, it.second) }
-    }
-
-    private fun enqueueMouseMove(x: Float, y: Float) {
-        val shouldPost = synchronized(mouseMoveLock) {
-            pendingMouseX = x
-            pendingMouseY = y
-            hasPendingMousePosition = true
-            if (mouseMoveDispatchPending) false else {
-                mouseMoveDispatchPending = true
-                true
-            }
-        }
-        if (shouldPost) inputMonitorHandler.post(mouseMoveDispatch)
-    }
-
-    private val inputMonitorArgs by lazy {
-        Shizuku.UserServiceArgs(ComponentName(packageName, ShizukuInputUserService::class.java.name))
-            .tag("bombi-input-reader").version(1).daemon(false).processNameSuffix("bombi_input")
-    }
-    private val inputMonitorCallback = object : IInputMonitorCallback.Stub() {
-        override fun onMouseMove(x: Float, y: Float) {
-            if (isShizukuInputMode()) enqueueMouseMove(x, y)
-        }
-        override fun onMouseButton(down: Boolean) {
-            if (!isShizukuInputMode()) return
-            inputMonitorHandler.post {
-                if (down) { cat?.mouseDown() }
-                else cat?.mouseUp()
-            }
-        }
-        override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            // AccessibilityService é a única fonte de teclas em todos os modos.
-            // Usar também os eventos do getevent duplicava cada pressionamento.
-        }
-        override fun onReaderStatus(status: String) {
-            android.util.Log.i("BombiMouse", status)
-            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit()
-                .putString("gg_input_diagnostic", status).apply()
-        }
-    }
-    private val inputMonitorConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            inputMonitor = IInputMonitor.Stub.asInterface(service)
-            inputMonitorBound = true
-            try { inputMonitor?.start(inputMonitorCallback) }
-            catch (e: Exception) {
-                android.util.Log.e("BombiMouse", "Não foi possível iniciar o UserService", e)
-                inputMonitor = null
-                inputMonitorBound = false
-                inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
-            }
-        }
-        override fun onServiceDisconnected(name: ComponentName?) {
-            inputMonitor = null
-            inputMonitorBound = false
-            synchronized(mouseMoveLock) {
-                mouseMoveDispatchPending = false
-                hasPendingMousePosition = false
-            }
-            // Evita deixar a pata presa caso o monitor caia durante um clique.
-            inputMonitorHandler.post { cat?.mouseUp(); cat?.resetMouseTracking() }
-            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
-        }
-    }
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
-        startShizukuInputMonitor()
+        if (mouseMode == "shizuku") startShizukuMouseReader()
     }
     private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
-        inputMonitor = null
-        inputMonitorBound = false
-        inputMonitorHandler.removeCallbacksAndMessages(null)
-        // O callback de movimento pode ter sido removido junto com os retries.
-        // Limpa a flag para permitir que o próximo pacote poste um novo callback.
-        synchronized(mouseMoveLock) {
-            mouseMoveDispatchPending = false
-            hasPendingMousePosition = false
-        }
-        // ValueAnimator e View devem ser atualizados na thread principal.
-        inputMonitorHandler.post {
-            cat?.mouseUp()
-            cat?.resetMouseTracking()
-        }
-        inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 2000)
+        stopShizukuMouseReader()
     }
-    private val shizukuPermissionListener=Shizuku.OnRequestPermissionResultListener{requestCode,grantResult->
-        if(requestCode==501){
-            if(grantResult==PackageManager.PERMISSION_GRANTED){
-                startShizukuInputMonitor()
-                Toast.makeText(this,"Shizuku autorizado; iniciando captura persistente do mouse",Toast.LENGTH_SHORT).show()
-            }else Toast.makeText(this,"Permissão Shizuku negada",Toast.LENGTH_SHORT).show()
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == 501) {
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                startShizukuMouseReader()
+                Toast.makeText(this, "Shizuku autorizado; leitura do mouse ativada", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Permissão Shizuku negada", Toast.LENGTH_SHORT).show()
+            }
         }
     }
     private var keyboardColor = Color.WHITE
@@ -238,14 +140,16 @@ class OverlayService : Service() {
             // Start foreground immediately; optional integrations must never prevent the overlay.
             notification()
             val saved=getSharedPreferences("bongo_custom",MODE_PRIVATE)
-            mouseMode=(saved.getString("mouse_mode","safe") ?: "safe").takeIf { it in setOf("safe","complete","shizuku","gg") } ?: "safe"
+            mouseMode = saved.getString("mouse_mode", "shizuku")
+                .takeIf { it == "shizuku" || it == "off" } ?: "shizuku"
+            saved.edit().putString("mouse_mode", mouseMode).apply()
             catSize=saved.getInt("cat_size",280).coerceIn(160,460)
             compact=saved.getBoolean("compact_mode",false)
             opacity=saved.getInt("window_opacity",100).coerceIn(20,100)
             stretchX=saved.getFloat("stretch_x",1f).coerceIn(0.5f,1.5f)
             stretchY=saved.getFloat("stretch_y",1f).coerceIn(0.5f,1.5f)
             fixed=saved.getBoolean("window_fixed",false)
-            mouseSensitivity=saved.getInt("mouse_sensitivity",if(mouseMode=="complete")150 else 100).coerceIn(35,200)
+            mouseSensitivity=saved.getInt("mouse_sensitivity",100).coerceIn(35,200)
             mouseSpeed=saved.getInt("mouse_speed",65).coerceIn(35,135)
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
             buildOverlay()
@@ -257,9 +161,12 @@ class OverlayService : Service() {
                 } else {
                     target?.let { view -> view.post {
                         if (down) { view.keyDown(code) }
-                        else view.keyUp(code)
+                        else { view.keyUp(code) }
                     } }
                 }
+            }
+            KeyCaptureService.mouseMoveListener = { x, y ->
+                cat?.let { view -> view.post { view.globalMouseMove(x, y) } }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
@@ -277,7 +184,7 @@ class OverlayService : Service() {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
                 Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
-                if (isShizukuInputMode()) startShizukuInputMonitor()
+                if (mouseMode == "shizuku") startShizukuMouseReader()
             } catch (e: Exception) {
                 android.util.Log.w("BombiOverlay", "Não foi possível observar o Shizuku", e)
             }
@@ -297,8 +204,8 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="com.example.bongocat.CONFIGURE_SHIZUKU") {
-            mouseMode="shizuku"
-            getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode","shizuku").apply()
+            mouseMode = "shizuku"
+            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit().putString("mouse_mode", "shizuku").apply()
             openShizuku()
         }
         return START_STICKY
@@ -386,61 +293,6 @@ class OverlayService : Service() {
         return bar
     }
 
-
-    private fun showGgInputDiagnosticDialog() {
-        val dialog = Dialog(this)
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GlassUi.glass(this@OverlayService, 26f, strong = true)
-        }
-        panel.addView(TextView(this).apply {
-            text = "DIAGNÓSTICO DO GG MOUSE PRO"
-            textSize = 15f
-            gravity = Gravity.CENTER
-            letterSpacing = 0.04f
-            setTextColor(GlassUi.accent)
-            typeface = GlassUi.font(800)
-        })
-        panel.addView(label(
-            "Deixe o GG Mouse Pro ativo e mova o cursor por alguns segundos. Depois toque em Atualizar diagnóstico. Este teste só lê os eventos; não injeta nem bloqueia o mouse.",
-            12f
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        val statusText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.rgb(65, 57, 62))
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            text = "Aguardando dados do Shizuku…"
-        }
-        fun refreshStatus() {
-            statusText.text = getSharedPreferences("bongo_custom", MODE_PRIVATE)
-                .getString("gg_input_diagnostic", "Nenhum diagnóstico recebido. Confirme se o Shizuku está iniciado e autorizado.") 
-                ?: "Nenhum diagnóstico recebido."
-        }
-        val scroll = ScrollView(this).apply {
-            addView(statusText)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(251, 244, 249))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.argb(44, 150, 100, 140))
-            }
-        }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        panel.addView(button("Atualizar diagnóstico") { refreshStatus() },
-            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
-        panel.addView(button("Fechar") { dialog.dismiss() },
-            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-        refreshStatus()
-        dialog.setContentView(panel)
-        dialog.window?.let { window ->
-            window.setBackgroundDrawableResource(android.R.color.transparent)
-            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            window.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
-            window.setGravity(Gravity.CENTER)
-        }
-        dialog.show()
-        dialog.window?.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
-    }
 
     private fun isKeyboardAccessibilityEnabled(): Boolean {
         val enabled = android.provider.Settings.Secure.getString(
@@ -540,11 +392,10 @@ class OverlayService : Service() {
         val shizukuReady = runCatching {
             Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
-        val mouseModeText = when (mouseMode) {
-            "safe" -> "Seguro: não captura movimento global contínuo do mouse."
-            else -> if (shizukuReady && inputMonitorBound && inputMonitor != null)
-                "Monitor Shizuku conectado. Conecte um mouse para testar movimento real."
-            else "Modo $mouseMode selecionado, mas o monitor Shizuku não está pronto."
+        val mouseModeText = when {
+            mouseMode != "shizuku" -> "Leitura do mouse desativada."
+            shizukuReady -> "Shizuku autorizado; leitura de movimento e cliques habilitada."
+            else -> "Shizuku não conectado ou sem autorização."
         }
         val dialog = Dialog(this)
         val panel = LinearLayout(this).apply {
@@ -681,58 +532,48 @@ class OverlayService : Service() {
 
 
 
-    private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku" || mouseMode == "gg"
-
-    private fun startShizukuInputMonitor() {
-        if (!isShizukuInputMode()) return
-        if (inputMonitorBound || inputMonitor != null) return
+    private fun startShizukuMouseReader() {
+        if (mouseMode != "shizuku") return
         try {
-            if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
-            inputMonitorBound = true
-            Shizuku.bindUserService(inputMonitorArgs, inputMonitorConnection)
-            android.util.Log.i("BombiMouse", "Solicitada conexão com UserService")
-        } catch (e: Exception) {
-            inputMonitorBound = false
-            inputMonitor = null
-            android.util.Log.e("BombiMouse", "Falha ao conectar UserService do mouse", e)
-            inputMonitorHandler.postDelayed({ startShizukuInputMonitor() }, 1500)
-        }
-    }
-
-    private fun stopShizukuInputMonitor() {
-        inputMonitorHandler.removeCallbacksAndMessages(null)
-        synchronized(mouseMoveLock) {
-            mouseMoveDispatchPending = false
-            hasPendingMousePosition = false
-        }
-        cat?.mouseUp()
-        cat?.resetMouseTracking()
-        try { inputMonitor?.stop() } catch (_: Exception) {}
-        try {
-            if (inputMonitorBound) Shizuku.unbindUserService(inputMonitorArgs, inputMonitorConnection, true)
-        } catch (e: Exception) {
-            android.util.Log.w("BombiMouse", "Falha ao encerrar UserService", e)
-        }
-        inputMonitor = null
-        inputMonitorBound = false
-    }
-
-    private fun openShizuku(){
-        try{
-            if(Shizuku.pingBinder()){
-                if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED){
-                    startShizukuInputMonitor()
-                    Toast.makeText(this,"Shizuku autorizado",Toast.LENGTH_SHORT).show()
-                }else Shizuku.requestPermission(501)
+            if (!Shizuku.pingBinder()) return
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                Shizuku.requestPermission(501)
                 return
             }
-        }catch(_:Exception){}
-        val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-        if(launch!=null){
-            try{launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch)}
-            catch(_:Exception){Toast.makeText(this,"Não foi possível abrir o Shizuku",Toast.LENGTH_SHORT).show()}
-        }else{
-            Toast.makeText(this,"Instale o Shizuku e inicie o serviço. Depois selecione Shizuku novamente.",Toast.LENGTH_LONG).show()
+            sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_START).setPackage(packageName))
+        } catch (e: Exception) {
+            android.util.Log.e("BombiMouse", "Não foi possível iniciar a leitura pelo Shizuku", e)
+        }
+    }
+
+    private fun stopShizukuMouseReader() {
+        sendBroadcast(Intent(KeyCaptureService.ACTION_SHIZUKU_STOP).setPackage(packageName))
+        cat?.mouseUp()
+        cat?.resetMouseTracking()
+    }
+
+    private fun openShizuku() {
+        try {
+            if (Shizuku.pingBinder()) {
+                if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                    startShizukuMouseReader()
+                    Toast.makeText(this, "Shizuku autorizado", Toast.LENGTH_SHORT).show()
+                } else {
+                    Shizuku.requestPermission(501)
+                }
+                return
+            }
+        } catch (_: Exception) {}
+        val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if (launch != null) {
+            try {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Não foi possível abrir o Shizuku", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(this, "Instale o Shizuku e inicie o serviço. Depois selecione Shizuku novamente.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -946,52 +787,21 @@ class OverlayService : Service() {
             updateWindow()
         }
         sectionHeader(settingsPanel,"MOUSE E TECLADO")
-        var mouseSensitivitySlider:SeekBar?=null
-        val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        listOf(
-            listOf("Seguro" to "safe","Completo" to "complete"),
-            listOf("Shizuku" to "shizuku","GG Mouse Pro" to "gg")
-        ).forEach { rowOptions ->
-            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-            rowOptions.forEach{(name,id)->
-                row.addView(button(name){
-                    mouseMode=id
-                    getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
-                    cat?.resetMouseTracking()
-                    sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
-                    when(id){
-                        "safe" -> {
-                            mouseSensitivity=100
-                            prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
-                            cat?.setMouseSensitivity(1f)
-                            mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            stopShizukuInputMonitor()
-                            Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
-                        }
-                        "complete" -> {
-                            mouseSensitivity=150
-                            prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
-                            cat?.setMouseSensitivity(1.5f)
-                            mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            openShizuku()
-                            Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show()
-                        }
-                        "shizuku" -> openShizuku()
-                        "gg" -> {
-                            Toast.makeText(this,"Compatibilidade GG ativada: leitura Shizuku sem filtrar o teclado",Toast.LENGTH_LONG).show()
-                            openShizuku()
-                        }
-                    }
-                },LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+        settingsPanel.addView(button(if (mouseMode == "shizuku") "Desativar Shizuku" else "Ativar Shizuku") {
+            if (mouseMode == "shizuku") {
+                mouseMode = "off"
+                prefs.edit().putString("mouse_mode", "off").apply()
+                stopShizukuMouseReader()
+                Toast.makeText(this, "Leitura do mouse desativada", Toast.LENGTH_SHORT).show()
+            } else {
+                mouseMode = "shizuku"
+                prefs.edit().putString("mouse_mode", "shizuku").apply()
+                openShizuku()
             }
-            modes.addView(row,LinearLayout.LayoutParams(-1,-2))
-        }
-        settingsPanel.addView(modes)
-        settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
-        settingsPanel.addView(button("👆  Teste com dedo (sem mouse físico)") { showFingerTestDialog() })
+        })
         settingsPanel.addView(button("📋  Ver estado do teclado e mouse físicos") { showInputStatusDialog() })
-        settingsPanel.addView(label("Completo, Shizuku e GG Mouse Pro usam o monitor de ponteiro do Shizuku; é necessário iniciar e autorizar o Shizuku. O teclado continua sendo observado pelo serviço de acessibilidade sem consumir os comandos do jogo.",12f))
-        mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
+        settingsPanel.addView(label("Mouse físico: Shizuku lê movimento e cliques. Teclado físico: Acessibilidade detecta as teclas sem bloqueá-las.",12f))
+        addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
             cat?.setMouseSensitivity(mouseSensitivity/100f)
@@ -1033,7 +843,7 @@ class OverlayService : Service() {
             Toast.makeText(this,"Imagem de fundo removida",Toast.LENGTH_SHORT).show()
         })
         sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques e cliques longos são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las. Para movimento contínuo do mouse, selecione Completo e autorize o Shizuku; o monitor lê apenas eventos do dispositivo de mouse e não bloqueia o ponteiro. Os modos Seguro e Completo usam o leitor de eventos do mouse com Shizuku autorizado."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1222,11 +1032,12 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         KeyCaptureService.keyStateListener = null
+        KeyCaptureService.mouseMoveListener = null
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderDeadListener(shizukuBinderDeadListener) } catch (_: Exception) {}
-        stopShizukuInputMonitor()
+        stopShizukuMouseReader()
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
