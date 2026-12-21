@@ -6,8 +6,8 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 
 /**
- * Runs inside Shizuku's shell-privileged UserService process.
- * It owns getevent independently from the app's AccessibilityService.
+ * Read-only diagnostic of kernel input devices from the Shizuku process.
+ * It never injects, grabs, or consumes input events.
  */
 class ShizukuInputUserService : IInputMonitor.Stub() {
     @Volatile private var running = false
@@ -18,11 +18,11 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
     override fun start(callback: IInputMonitorCallback) {
         listener = callback
         if (readerThread?.isAlive == true) {
-            notifyStatus("Leitor do mouse já está ativo")
+            notifyStatus("Diagnóstico já está ativo.")
             return
         }
         running = true
-        readerThread = Thread({ readLoop() }, "Bombi-Shizuku-UserService").apply {
+        readerThread = Thread({ readLoop() }, "Bombi-Shizuku-Diagnostic").apply {
             isDaemon = true
             start()
         }
@@ -41,31 +41,133 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         System.exit(0)
     }
 
+    private fun readCapabilities(): String {
+        var child: Process? = null
+        return try {
+            child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
+            val output = StringBuilder()
+            BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (output.length < 12000) output.append(line).append('\n')
+                }
+            }
+            child.waitFor()
+            val raw = output.toString().trim()
+            if (raw.isBlank()) {
+                "getevent -lp não retornou dispositivos (código ${child.exitValue()})."
+            } else {
+                val devices = raw.split(Regex("(?=/dev/input/event\\d+:?)"))
+                    .map { it.trim() }.filter { it.isNotBlank() }
+                val summary = devices.map { block ->
+                    val path = Regex("/dev/input/event\\d+").find(block)?.value ?: "dispositivo"
+                    val name = Regex("name:\\s*\"([^\"]+)\"").find(block)?.groupValues?.getOrNull(1)
+                        ?: block.lineSequence().firstOrNull()?.take(100) ?: "sem nome"
+                    val axes = listOf("REL_X", "REL_Y", "ABS_X", "ABS_Y", "ABS_MT_POSITION_X", "ABS_MT_POSITION_Y", "BTN_LEFT", "BTN_MOUSE")
+                        .filter { block.contains(it) }
+                    "$path — $name" + if (axes.isEmpty()) " [sem eixos de mouse óbvios]" else " [${axes.joinToString(", ")}]"
+                }
+                if (summary.isEmpty()) raw.take(1800) else summary.joinToString("\n").take(2200)
+            }
+        } catch (e: Exception) {
+            "Falha ao listar dispositivos: ${e.javaClass.simpleName}: ${e.message}"
+        } finally {
+            try { child?.destroy() } catch (_: Exception) {}
+        }
+    }
+
+    private fun readMouseDevicePaths(): List<String> {
+        var child: Process? = null
+        return try {
+            child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
+            val raw = child.inputStream.bufferedReader().use { it.readText() }
+            child.waitFor()
+            raw.split(Regex("(?=add device\\s+\\d+:)"))
+                .mapNotNull { block ->
+                    val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
+                    val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
+                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    if (hasRelativeAxes && hasMouseButton) path else null
+                }.distinct()
+        } catch (e: Exception) {
+            notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
+            emptyList()
+        } finally {
+            try { child?.destroy() } catch (_: Exception) {}
+        }
+    }
+
     private fun readLoop() {
+        val devices = readCapabilities()
+        notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
             try {
-                child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "exec getevent -lt 2>&1"))
+                val mouseDevices = readMouseDevicePaths()
+                if (mouseDevices.isEmpty()) {
+                    notifyStatus("Nenhum mouse relativo identificado. Toques da tela serão ignorados.\n\nDISPOSITIVOS:\n$devices")
+                    Thread.sleep(1200)
+                    continue
+                }
+                val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
+                child = Runtime.getRuntime().exec(command)
                 process = child
-                notifyStatus("Leitor getevent conectado")
+                var frameDx = 0f
+                var frameDy = 0f
+                var pointerX = 0f
+                var pointerY = 0f
+                var lastAbsX: Long? = null
+                var lastAbsY: Long? = null
+                var relXCount = 0
+                var relYCount = 0
+                var absXCount = 0
+                var absYCount = 0
+                var otherCount = 0
+                var lastDevice = "ainda nenhum"
+                var lastStatusAt = System.nanoTime()
                 BufferedReader(InputStreamReader(child.inputStream)).use { reader ->
-                    var frameDx = 0f
-                    var frameDy = 0f
-                    var pointerX = 0f
-                    var pointerY = 0f
                     while (running && !Thread.currentThread().isInterrupted) {
                         val line = reader.readLine() ?: break
+                        Regex("/dev/input/event\\d+").find(line)?.value?.let { lastDevice = it }
                         when {
-                            line.contains("BTN_LEFT") && line.contains("DOWN") ->
+                            line.contains("Permission denied", ignoreCase = true) ||
+                                line.contains("could not open", ignoreCase = true) ||
+                                line.contains("scan dir failed", ignoreCase = true) -> {
+                                notifyStatus("ERRO DE ACESSO AO INPUT: ${line.take(240)}\n\nDISPOSITIVOS:\n$devices")
+                            }
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("DOWN") -> {
+                                otherCount++
                                 notifyButton(true)
-                            line.contains("BTN_LEFT") && line.contains("UP") ->
+                            }
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("UP") -> {
+                                otherCount++
                                 notifyButton(false)
-                            line.contains("REL_X") || line.contains("REL_Y") -> {
-                                val raw = line.trim().substringAfterLast(' ')
-                                    .removePrefix("0x").toLongOrNull(16) ?: continue
+                            }
+                            line.contains("EV_REL") && line.contains("REL_X") -> {
+                                relXCount++
+                                val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
                                 val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                                if (line.contains("REL_X")) frameDx += delta.toFloat()
-                                else frameDy += delta.toFloat()
+                                frameDx += delta.toFloat()
+                            }
+                            line.contains("EV_REL") && line.contains("REL_Y") -> {
+                                relYCount++
+                                val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                                val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
+                                frameDy += delta.toFloat()
+                            }
+                            line.contains("EV_ABS") && (line.contains("ABS_X") || line.contains("ABS_MT_POSITION_X")) -> {
+                                absXCount++
+                                val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                                val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
+                                lastAbsX?.let { frameDx += (value - it).toFloat() / 16f }
+                                lastAbsX = value
+                            }
+                            line.contains("EV_ABS") && (line.contains("ABS_Y") || line.contains("ABS_MT_POSITION_Y")) -> {
+                                absYCount++
+                                val raw = line.trim().substringAfterLast(' ').removePrefix("0x").toLongOrNull(16) ?: continue
+                                val value = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
+                                lastAbsY?.let { frameDy += (value - it).toFloat() / 16f }
+                                lastAbsY = value
                             }
                             line.contains("SYN_REPORT") -> {
                                 if (frameDx != 0f || frameDy != 0f) {
@@ -76,25 +178,39 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                     frameDy = 0f
                                 }
                             }
+                            else -> if (line.contains("EV_")) otherCount++
+                        }
+                        val now = System.nanoTime()
+                        if (now - lastStatusAt >= 2_000_000_000L) {
+                            notifyStatus(
+                                "MONITORAMENTO ATIVO\n" +
+                                "Dispositivo com evento mais recente: $lastDevice\n" +
+                                "Movimento relativo: X=$relXCount, Y=$relYCount\n" +
+                                "Movimento absoluto: X=$absXCount, Y=$absYCount\n" +
+                                "Teclas: $keyCount • Outros eventos: $otherCount\n\n" +
+                                "DISPOSITIVOS:\n$devices"
+                            )
+                            lastStatusAt = now
                         }
                     }
                 }
+                if (running) notifyStatus("O fluxo getevent terminou. Tentando reconectar…\n\nDISPOSITIVOS:\n$devices")
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (e: Exception) {
-                Log.w("BombiInputUser", "Leitor getevent caiu; reconectando", e)
-                notifyStatus("Leitor interrompido; reconectando")
+                Log.w("BombiInputUser", "Falha no diagnóstico getevent", e)
+                notifyStatus("FALHA NO MONITOR: ${e.javaClass.simpleName}: ${e.message}\n\nDISPOSITIVOS:\n$devices")
             } finally {
                 try { child?.destroy() } catch (_: Exception) {}
                 if (process === child) process = null
             }
             if (running && !Thread.currentThread().isInterrupted) {
-                try { Thread.sleep(900) } catch (_: InterruptedException) {
+                try { Thread.sleep(1200) } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }
             }
         }
-        notifyStatus("Leitor do mouse parado")
+        notifyStatus("Diagnóstico do mouse parado.")
     }
 
     private fun notifyMove(x: Float, y: Float) {
