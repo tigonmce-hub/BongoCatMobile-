@@ -356,15 +356,13 @@ class CatOverlayView(context: Context) : View(context) {
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-        val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
-        val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
-        mouseLean=(dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        // Atualização direta por pacote de movimento: evita cancelar/reiniciar
-        // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
-        mouseOffsetX=targetX
-        mouseOffsetY=targetY
-        mouseTurn=targetTurn
+        // Resposta imediata ao movimento: sem espera/polling artificial.
+        // O sprite do braço usa os mesmos offsets do mouse, inclusive durante o botão pressionado.
+        // Preserve the full travel range used by the original sprite-based scene.
+        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
+        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
+        mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
+        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
