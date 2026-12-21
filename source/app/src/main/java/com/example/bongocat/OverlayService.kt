@@ -31,6 +31,7 @@ import android.widget.ImageView
 import android.widget.Toast
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
+import java.util.concurrent.atomic.AtomicBoolean
 
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -54,6 +55,39 @@ class OverlayService : Service() {
     private var selectedSkinForOptions = "classic"
     @Volatile private var mouseMode = "shizuku"
     private var settingsScroll: ScrollView? = null
+
+    // Consolida pacotes rápidos do mouse em uma única atualização pendente na UI.
+    // Isso evita que view.post() acumule centenas de movimentos e deixe a patinha atrasada.
+    private val mouseMoveHandler = Handler(Looper.getMainLooper())
+    private val mouseMoveDispatchPending = AtomicBoolean(false)
+    @Volatile private var latestMouseX = 0f
+    @Volatile private var latestMouseY = 0f
+    @Volatile private var mouseMoveSequence = 0L
+
+    private fun dispatchMouseMove(view: CatOverlayView, x: Float, y: Float) {
+        latestMouseX = x
+        latestMouseY = y
+        mouseMoveSequence++
+        if (!mouseMoveDispatchPending.compareAndSet(false, true)) return
+
+        mouseMoveHandler.post {
+            var deliveredSequence: Long
+            do {
+                deliveredSequence = mouseMoveSequence
+                view.globalMouseMove(latestMouseX, latestMouseY)
+                mouseMoveDispatchPending.set(false)
+
+                // Se chegaram novos dados durante o desenho, processa o mais recente
+                // imediatamente, sem colocar uma fila de eventos antigos na UI.
+                if (mouseMoveSequence != deliveredSequence &&
+                    mouseMoveDispatchPending.compareAndSet(false, true)
+                ) {
+                    continue
+                }
+                break
+            } while (true)
+        }
+    }
 
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
         if (mouseMode == "shizuku") startShizukuMouseReader()
@@ -164,7 +198,7 @@ class OverlayService : Service() {
                 }
             }
             KeyCaptureService.mouseMoveListener = { x, y ->
-                cat?.let { view -> view.post { view.globalMouseMove(x, y) } }
+                cat?.let { view -> dispatchMouseMove(view, x, y) }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
