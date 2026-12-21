@@ -1,69 +1,63 @@
 package com.example.bongocat
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Intent
-import android.view.KeyEvent
-import android.graphics.Rect
-import android.os.Build
-import android.view.InputDevice
-import android.view.MotionEvent
-import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
+import android.graphics.Rect
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityEvent
 
 /**
- * Captures physical keyboard events without consuming them.
- * Global mouse motion is handled separately by the Shizuku UserService.
+ * Observes keyboard and accessibility mouse events without consuming input.
  */
 class KeyCaptureService : AccessibilityService() {
     private val pressedKeyCodes = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
+            eventTypes = eventTypes or
+                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or
+                AccessibilityEvent.TYPE_VIEW_HOVER_MOVE or
+                AccessibilityEvent.TYPE_VIEW_CLICKED or
+                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-            if (Build.VERSION.SDK_INT >= 34) {
-                setMotionEventSources(
-                    InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_MOUSE_RELATIVE
-                )
-            }
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // O movimento do mouse vem dos MotionEvents reais entregues à Acessibilidade.
-        // Não usar o centro de elementos de UI como posição do cursor.
-    }
-
-    override fun onMotionEvent(event: MotionEvent) {
-        if (Build.VERSION.SDK_INT < 34) return
-        val isMouse =
-            (event.source and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE ||
-            (event.source and InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE
-        if (!isMouse) return
-
-        val action = when (event.actionMasked) {
-            MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE -> ACTION_MOUSE_MOVE
-            MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_DOWN -> ACTION_MOUSE_CLICK
-            else -> null
-        } ?: return
-
-        sendBroadcast(Intent(action).apply {
-            setPackage(packageName)
-            putExtra(EXTRA_MOUSE_X, event.rawX)
-            putExtra(EXTRA_MOUSE_Y, event.rawY)
-        })
+        event ?: return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
+            AccessibilityEvent.TYPE_VIEW_HOVER_MOVE -> {
+                val bounds = Rect()
+                event.getSource()?.getBoundsInScreen(bounds)
+                if (!bounds.isEmpty) {
+                    sendBroadcast(Intent(ACTION_MOUSE_MOVE).apply {
+                        setPackage(packageName)
+                        putExtra(EXTRA_MOUSE_X, bounds.exactCenterX())
+                        putExtra(EXTRA_MOUSE_Y, bounds.exactCenterY())
+                    })
+                }
+            }
+            AccessibilityEvent.TYPE_VIEW_CLICKED,
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
+                sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+            }
+        }
     }
 
     private fun releaseCapturedKeys() {
-        val keys= synchronized(pressedKeyCodes) {
-            val snapshot=pressedKeyCodes.toList()
+        val keys = synchronized(pressedKeyCodes) {
+            val snapshot = pressedKeyCodes.toList()
             pressedKeyCodes.clear()
             snapshot
         }
         keys.forEach { code ->
-            val listener=keyStateListener
-            if(listener!=null) listener.invoke(code,false)
+            val listener = keyStateListener
+            if (listener != null) listener.invoke(code, false)
             else sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
-                .putExtra(EXTRA_KEY_CODE,code).putExtra(EXTRA_KEY_DOWN,false))
+                .putExtra(EXTRA_KEY_CODE, code).putExtra(EXTRA_KEY_DOWN, false))
         }
     }
 
@@ -79,25 +73,23 @@ class KeyCaptureService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            when(event.keyCode){
+            when (event.keyCode) {
                 KeyEvent.KEYCODE_NUMPAD_DIVIDE -> sendBroadcast(Intent(ACTION_SHORTCUT_TOGGLE).setPackage(packageName))
                 KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> sendBroadcast(Intent(ACTION_SHORTCUT_FIXED).setPackage(packageName))
                 KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> sendBroadcast(Intent(ACTION_SHORTCUT_SMALLER).setPackage(packageName))
                 KeyEvent.KEYCODE_NUMPAD_ADD -> sendBroadcast(Intent(ACTION_SHORTCUT_BIGGER).setPackage(packageName))
             }
         }
-        // Só transmite o primeiro DOWN e o UP real; repetições de tecla não
-        // devem enfileirar broadcasts nem atrasar o desenho da pata.
-        if((event.action==KeyEvent.ACTION_DOWN && event.repeatCount==0) || event.action==KeyEvent.ACTION_UP) {
+        if ((event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) ||
+            event.action == KeyEvent.ACTION_UP
+        ) {
             val down = event.action == KeyEvent.ACTION_DOWN
-            if(down) pressedKeyCodes.add(event.keyCode) else pressedKeyCodes.remove(event.keyCode)
-            // Caminho direto dentro do processo: evita fila/latência de BroadcastReceiver
-            // para cada tecla. O broadcast fica apenas como fallback se o overlay ainda não iniciou.
+            if (down) pressedKeyCodes.add(event.keyCode) else pressedKeyCodes.remove(event.keyCode)
             val listener = keyStateListener
             if (listener != null) listener.invoke(event.keyCode, down)
             else sendBroadcast(Intent(ACTION_KEY_STATE).setPackage(packageName)
-                .putExtra(EXTRA_KEY_CODE,event.keyCode)
-                .putExtra(EXTRA_KEY_DOWN,down))
+                .putExtra(EXTRA_KEY_CODE, event.keyCode)
+                .putExtra(EXTRA_KEY_DOWN, down))
         }
         // Never consume the physical key; the foreground app receives it normally.
         return false
