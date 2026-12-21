@@ -105,9 +105,11 @@ class KeyCaptureService : AccessibilityService() {
                 .mapNotNull { block ->
                     val devicePath = Regex("/dev/input/event\\d+").find(block)?.value
                         ?: return@mapNotNull null
+                    // Alguns adaptadores USB/Bluetooth expõem os eixos REL_X/REL_Y
+                    // em um event node e os botões em outro. Exigir BTN_LEFT aqui
+                    // descartava esses mouses e fazia o leitor iniciar sem dispositivo.
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) devicePath else null
+                    if (hasRelativeAxes) devicePath else null
                 }.distinct()
         } catch (e: Exception) {
             Log.e("BombiInput", "Não foi possível localizar o mouse físico", e)
