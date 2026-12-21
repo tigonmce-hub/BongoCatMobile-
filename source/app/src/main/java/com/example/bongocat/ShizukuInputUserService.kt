@@ -87,11 +87,21 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 .mapNotNull { block ->
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
                     // Movimento e botões podem estar em nós event diferentes.
-                    // Basta o nó anunciar ao menos um eixo relativo ou um botão físico.
+                    // Seleciona eixos relativos normalmente; eixos absolutos apenas
+                    // quando o nome identifica um mouse/trackpad, para não capturar
+                    // a tela touchscreen como se fosse um mouse.
+                    val deviceName = Regex("name:\\s*\"([^\"]+)\"")
+                        .find(block)?.groupValues?.getOrNull(1)?.lowercase().orEmpty()
                     val hasRelativeAxis = block.contains("REL_X") || block.contains("REL_Y")
-                    val hasMouseButton = listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE")
-                        .any { block.contains(it) }
-                    if (hasRelativeAxis || hasMouseButton) path else null
+                    val hasAbsoluteAxis = listOf(
+                        "ABS_X", "ABS_Y", "ABS_MT_POSITION_X", "ABS_MT_POSITION_Y"
+                    ).any { block.contains(it) }
+                    val looksLikePointer = listOf("mouse", "trackpad", "touchpad")
+                        .any { deviceName.contains(it) } && !deviceName.contains("touchscreen")
+                    val hasMouseButton = listOf(
+                        "BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE"
+                    ).any { block.contains(it) }
+                    if (hasRelativeAxis || hasMouseButton || (hasAbsoluteAxis && looksLikePointer)) path else null
                 }.distinct()
         } catch (e: Exception) {
             notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
@@ -109,7 +119,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             try {
                 val mouseDevices = readMouseDevicePaths()
                 if (mouseDevices.isEmpty()) {
-                    notifyStatus("Nenhum mouse relativo identificado. Toques da tela serão ignorados.\n\nDISPOSITIVOS:\n$devices")
+                    notifyStatus("Nenhum dispositivo de mouse identificado (eixos REL/ABS ou botões). Toques da tela são ignorados.\n\nDISPOSITIVOS:\n$devices")
                     Thread.sleep(300)
                     continue
                 }
