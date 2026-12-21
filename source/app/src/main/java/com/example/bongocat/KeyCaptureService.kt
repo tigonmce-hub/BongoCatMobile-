@@ -94,29 +94,6 @@ class KeyCaptureService : AccessibilityService() {
         return method.invoke(null, command, null, null) as Process
     }
 
-    /** Seleciona somente dispositivos que anunciam eixos relativos e botão de mouse. */
-    private fun readMouseDevicePaths(): List<String> {
-        var process: Process? = null
-        return try {
-            process = shizukuProcess(arrayOf("sh", "-c", "getevent -lp 2>&1"))
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor()
-            output.split(Regex("(?=add device\\s+\\d+:)"))
-                .mapNotNull { block ->
-                    val devicePath = Regex("/dev/input/event\\d+").find(block)?.value
-                        ?: return@mapNotNull null
-                    val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) devicePath else null
-                }.distinct()
-        } catch (e: Exception) {
-            Log.e("BombiInput", "Não foi possível localizar o mouse físico", e)
-            emptyList()
-        } finally {
-            try { process?.destroy() } catch (_: Exception) {}
-        }
-    }
-
     private fun startShizukuMouseReader() {
         if (!isShizukuEnabled() || shizukuThread?.isAlive == true) return
         try {
@@ -131,14 +108,11 @@ class KeyCaptureService : AccessibilityService() {
         shizukuThread = Thread({
             var child: Process? = null
             try {
-                val mouseDevices = readMouseDevicePaths()
-                if (mouseDevices.isEmpty()) {
-                    Log.w("BombiInput", "Nenhum dispositivo de mouse com REL_X/REL_Y foi encontrado")
-                    return@Thread
-                }
-
-                val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
-                child = shizukuProcess(command)
+                // Não filtrar por event node: alguns mouses expõem REL_X/REL_Y
+                // e BTN_LEFT em nós /dev/input/event diferentes. O filtro anterior
+                // exigia tudo no mesmo nó e podia excluir o movimento do mouse.
+                // Mantém o leitor Shizuku original, observando os eventos do sistema.
+                child = shizukuProcess(arrayOf("sh", "-c", "getevent -lt 2>&1"))
                 shizukuProcess = child
                 shizukuMouseActive = true
 
