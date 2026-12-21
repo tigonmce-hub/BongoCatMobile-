@@ -85,9 +85,14 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             raw.split(Regex("(?=add device\\s+\\d+:)"))
                 .mapNotNull { block ->
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
+                    // Mouses USB/Bluetooth podem expor movimento e botões em
+                    // nós event separados. Selecionamos os dois tipos de nó relativo,
+                    // sem exigir que REL_X/REL_Y e BTN_LEFT estejam no mesmo dispositivo.
+                    // Não incluímos ABS/touchscreen aqui: esta correção é só para mouse físico normal.
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) path else null
+                    val hasMouseButtons = listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE")
+                        .any { block.contains(it) }
+                    if (hasRelativeAxes || hasMouseButtons) path else null
                 }.distinct()
         } catch (e: Exception) {
             notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
@@ -105,7 +110,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             try {
                 val mouseDevices = readMouseDevicePaths()
                 if (mouseDevices.isEmpty()) {
-                    notifyStatus("Nenhum mouse relativo identificado. Toques da tela serão ignorados.\n\nDISPOSITIVOS:\n$devices")
+                    notifyStatus("Nenhum dispositivo de mouse relativo ou botões identificado. Toques da tela serão ignorados.\n\nDISPOSITIVOS:\n$devices")
                     Thread.sleep(1200)
                     continue
                 }
