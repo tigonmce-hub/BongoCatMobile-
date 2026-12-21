@@ -2,10 +2,6 @@ package com.example.bongocat
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.IntentFilter
-import android.os.Build
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -16,47 +12,20 @@ import android.accessibilityservice.AccessibilityServiceInfo
  */
 class KeyCaptureService : AccessibilityService() {
     private val pressedKeyCodes = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
-    private val inputModeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_INPUT_MODE_CHANGED) applyKeyFilterMode()
-        }
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        val filter = IntentFilter(ACTION_INPUT_MODE_CHANGED)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(inputModeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(inputModeReceiver, filter)
-        }
-    }
-
-    private fun applyKeyFilterMode() {
-        // GG Mouse Pro can inject virtual keyboard events that are invisible to getevent.
-        // Keep Android's accessibility key observer enabled in every mode. onKeyEvent()
-        // returns false, so the foreground game still receives every key.
-        serviceInfo = serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        }
-        android.util.Log.i("BombiInput", "Observador de teclas ativo; eventos não são consumidos")
-    }
-
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
             eventTypes = eventTypes or
                 AccessibilityEvent.TYPE_VIEW_CLICKED or
                 AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
         }
-        applyKeyFilterMode()
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         // Shizuku mode reads relative pointer deltas directly; ignore coarse view-center hover events.
-        if (getSharedPreferences("bongo_custom", MODE_PRIVATE).getString("mouse_mode", "safe") in setOf("complete", "shizuku", "gg")) return
+        if (getSharedPreferences("bongo_custom", MODE_PRIVATE).getString("mouse_mode", "safe") in setOf("complete", "shizuku")) return
         // Eventos de acessibilidade de foco/hover não representam a posição real do cursor.
         // Usá-los fazia o mouse saltar sozinho entre centros de componentes.
         // Movimento real é lido somente pelo monitor Shizuku; aqui ficam apenas cliques.
@@ -87,7 +56,6 @@ class KeyCaptureService : AccessibilityService() {
 
     override fun onDestroy() {
         releaseCapturedKeys()
-        try { unregisterReceiver(inputModeReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -127,7 +95,6 @@ class KeyCaptureService : AccessibilityService() {
         const val ACTION_MOUSE_MOVE = "com.example.bongocat.MOUSE_MOVE"
         const val ACTION_MOUSE_CLICK = "com.example.bongocat.MOUSE_CLICK"
         const val ACTION_SERVICE_READY = "com.example.bongocat.ACCESSIBILITY_READY"
-        const val ACTION_INPUT_MODE_CHANGED = "com.example.bongocat.INPUT_MODE_CHANGED"
         const val ACTION_SHORTCUT_TOGGLE = "com.example.bongocat.SHORTCUT_TOGGLE"
         const val ACTION_SHORTCUT_FIXED = "com.example.bongocat.SHORTCUT_FIXED"
         const val ACTION_SHORTCUT_SMALLER = "com.example.bongocat.SHORTCUT_SMALLER"
