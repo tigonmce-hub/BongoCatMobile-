@@ -76,6 +76,28 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         }
     }
 
+    private fun readMouseDevicePaths(): List<String> {
+        var child: Process? = null
+        return try {
+            child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
+            val raw = child.inputStream.bufferedReader().use { it.readText() }
+            child.waitFor()
+            raw.split(Regex("(?=add device\\s+\\d+:)"))
+                .mapNotNull { block ->
+                    val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
+                    val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
+                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    if (hasRelativeAxes && hasMouseButton) path else null
+                }.distinct()
+        } catch (e: Exception) {
+            notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
+            emptyList()
+        } finally {
+            try { child?.destroy() } catch (_: Exception) {}
+        }
+    }
+
+
     private fun readLoop() {
         val devices = readCapabilities()
         notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nIniciando monitoramento de eventos…")
@@ -86,7 +108,13 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
             try {
-                child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "exec getevent -lt 2>&1"))
+                val mouseDevices = readMouseDevicePaths()
+                if (mouseDevices.isEmpty()) {
+                    notifyStatus("Nenhum mouse relativo identificado. Aguardando dispositivo…\n\nDISPOSITIVOS:\n$devices")
+                    Thread.sleep(1200)
+                    continue
+                }
+                child = Runtime.getRuntime().exec(arrayOf("getevent", "-lt", *mouseDevices.toTypedArray()))
                 process = child
                 var frameDx = 0f
                 var frameDy = 0f
