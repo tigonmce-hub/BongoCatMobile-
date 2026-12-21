@@ -55,21 +55,6 @@ class OverlayService : Service() {
     private var selectedSkinForOptions = "classic"
     @Volatile private var mouseMode = "shizuku"
 
-    // Mantém a captura antiga do Shizuku, mas descarta posições antigas ainda
-    // não desenhadas: só a posição mais recente aguarda na fila da interface.
-    private val mouseMoveHandler = Handler(Looper.getMainLooper())
-    @Volatile private var latestMouseX = 0f
-    @Volatile private var latestMouseY = 0f
-    private val mouseMoveRunnable = Runnable {
-        cat?.globalMouseMove(latestMouseX, latestMouseY)
-    }
-
-    private fun queueLatestMousePosition(x: Float, y: Float) {
-        latestMouseX = x
-        latestMouseY = y
-        mouseMoveHandler.removeCallbacks(mouseMoveRunnable)
-        mouseMoveHandler.post(mouseMoveRunnable)
-    }
     private var settingsScroll: ScrollView? = null
 
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
@@ -181,7 +166,7 @@ class OverlayService : Service() {
                 }
             }
             KeyCaptureService.mouseMoveListener = { x, y ->
-                queueLatestMousePosition(x, y)
+                cat?.let { view -> view.post { view.globalMouseMove(x, y) } }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
