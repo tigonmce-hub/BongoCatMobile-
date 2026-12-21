@@ -105,11 +105,9 @@ class KeyCaptureService : AccessibilityService() {
                 .mapNotNull { block ->
                     val devicePath = Regex("/dev/input/event\\d+").find(block)?.value
                         ?: return@mapNotNull null
-                    // Alguns adaptadores USB/Bluetooth expõem os eixos REL_X/REL_Y
-                    // em um event node e os botões em outro. Exigir BTN_LEFT aqui
-                    // descartava esses mouses e fazia o leitor iniciar sem dispositivo.
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    if (hasRelativeAxes) devicePath else null
+                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    if (hasRelativeAxes && hasMouseButton) devicePath else null
                 }.distinct()
         } catch (e: Exception) {
             Log.e("BombiInput", "Não foi possível localizar o mouse físico", e)
@@ -206,7 +204,7 @@ class KeyCaptureService : AccessibilityService() {
                 try { child?.destroy() } catch (_: Exception) {}
                 if (shizukuProcess === child) shizukuProcess = null
                 if (isShizukuEnabled() && !Thread.currentThread().isInterrupted) {
-                    mainHandler.postDelayed({ startShizukuMouseReader() }, 100)
+                    mainHandler.postDelayed({ startShizukuMouseReader() }, 1200)
                 }
             }
         }, "Bombi-Shizuku-Mouse").apply {
