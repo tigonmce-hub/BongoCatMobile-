@@ -350,23 +350,21 @@ class CatOverlayView(context: Context) : View(context) {
             if(mousePressGeneration==clickGeneration) mouseUp()
         },105L)
     }
-    /** Movimento relativo contínuo: o braço e o mouse acompanham a direção real. */
+    /** Usa deslocamento real do ponteiro, sem throttle artificial de 90 ms. */
     fun globalMouseMove(x:Float,y:Float){
         if(lastMouseX.isNaN()){lastMouseX=x;lastMouseY=y;return}
         val dx=x-lastMouseX; val dy=y-lastMouseY
         lastMouseX=x;lastMouseY=y
         if(abs(dx)+abs(dy)<0.35f)return
-
-        mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
-        mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
-
-        // A inclinação acompanha a posição acumulada do mouse, não apenas
-        // o delta de um único pacote (que costuma ser de 1 ou 2 pixels).
-        // Assim o movimento lateral continua visível mesmo em mouses de baixa
-        // resolução e retorna gradualmente ao centro quando muda de direção.
-        val horizontalProgress=(mouseOffsetX/60f).coerceIn(-1f,1f)
-        mouseTurn=horizontalProgress*8f
-        mouseLean=horizontalProgress*32f
+        val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
+        val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
+        val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        mouseLean=(dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
+        // Atualização direta por pacote de movimento: evita cancelar/reiniciar
+        // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
+        mouseOffsetX=targetX
+        mouseOffsetY=targetY
+        mouseTurn=targetTurn
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
