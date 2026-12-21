@@ -587,9 +587,8 @@ class CatOverlayView(context: Context) : View(context) {
     // A Mver é uma personagem independente: usa o modo "morekeys" do pacote,
     // que contém mesa + mouse + braço e uma única pata de teclado em repouso.
     // Não mistura os sprites "keybordonly" (que pertencem a outro modo).
-    // Ordem idêntica ao array "morekeys.keybord" do config.json original.
-    // Cada posição seleciona o PNG de mesmo índice em morekeys/keybord e morekeys/hand.
-    // Não incluir A/S: os quadros 4 e 5 pertencem a D/F; os últimos são 1..7.
+    // 13 quadros de teclado/pata existentes no pacote morekeys.
+    // Prioriza o conjunto de jogo QWERTY, incluindo W A S D.
     private val mverKeyboardKeys = listOf(
         KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_E,
         KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S,
