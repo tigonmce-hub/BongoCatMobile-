@@ -159,9 +159,12 @@ class OverlayService : Service() {
                 } else {
                     target?.let { view -> view.post {
                         if (down) { view.keyDown(code) }
-                        else view.keyUp(code)
+                        else { view.keyUp(code) }
                     } }
                 }
+            }
+            KeyCaptureService.mouseMoveListener = { x, y ->
+                cat?.let { view -> view.post { view.globalMouseMove(x, y) } }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
@@ -1027,6 +1030,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         KeyCaptureService.keyStateListener = null
+        KeyCaptureService.mouseMoveListener = null
         try { unregisterReceiver(inputReceiver) } catch (_: Exception) {}
         try { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
