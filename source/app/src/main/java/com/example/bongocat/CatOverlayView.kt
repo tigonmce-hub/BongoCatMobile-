@@ -592,11 +592,11 @@ class CatOverlayView(context: Context) : View(context) {
     // Não incluir A/S: os quadros 4 e 5 pertencem a D/F; os últimos são 1..7.
     private val mverKeyboardKeys = listOf(
         KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_E,
-        KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_F,
-        KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3,
-        KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_6,
-        KeyEvent.KEYCODE_7
-    )
+        KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S,
+        KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_1,
+        KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4,
+        KeyEvent.KEYCODE_5
+    )    )
     private fun drawMverCharacterScene(canvas: Canvas) {
         val scene = mverBitmap("morekeys/mousebg.png") ?: return
         val customBackground = textures["background"]
