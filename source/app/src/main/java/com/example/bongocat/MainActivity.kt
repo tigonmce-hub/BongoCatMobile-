@@ -1603,9 +1603,20 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     private fun buildHome(root: LinearLayout) {
         val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        homeTop.addView(chip("BOMBI  •  SEU GATINHO", GlassUi.accent))
+        homeTop.addView(chip("BOMBI  •  CHRISTMAS EDITION", GlassUi.accent))
         homeTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         root.addView(homeTop, lp(MATCH, WRAP))
+        val christmas = card(padding = 18, radius = 28f).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(255, 250, 240), Color.rgb(232, 244, 232), Color.rgb(255, 239, 235))
+            ).apply { cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.argb(90, 190, 38, 54)) }
+            addView(txt("CHRISTMAS EDITION", 11.5f, Color.rgb(145, 25, 40), 800, 0.12f))
+            addView(txt("Um Natal cheio de magia para o Bombi.", 21f, Color.rgb(24, 58, 43), 800), lp(MATCH, WRAP, top = 8))
+            addView(txt("Neve caindo, luzes festivas e o gorro especial do seu gatinho.", 13.5f, Color.rgb(75, 101, 82), 500), lp(MATCH, WRAP, top = 6))
+            addView(txt("✦  ❄  ✦  ❄  ✦", 22f, Color.rgb(190, 38, 54), 700).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP, top = 8))
+        }
+        root.addView(christmas, lp(MATCH, WRAP, top = 12))
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
