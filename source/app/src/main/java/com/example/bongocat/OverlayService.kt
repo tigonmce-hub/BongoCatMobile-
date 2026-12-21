@@ -888,8 +888,7 @@ class OverlayService : Service() {
         var mouseSensitivitySlider:SeekBar?=null
         val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         listOf(
-            listOf("Seguro" to "safe","Completo" to "complete"),
-            listOf("Shizuku" to "shizuku")
+            listOf("Seguro" to "safe","Completo" to "complete")
         ).forEach { rowOptions ->
             val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
             rowOptions.forEach{(name,id)->
@@ -923,7 +922,7 @@ class OverlayService : Service() {
         settingsPanel.addView(modes)
         settingsPanel.addView(button("👆  Teste com dedo (sem mouse físico)") { showFingerTestDialog() })
         settingsPanel.addView(button("📋  Ver estado do teclado e mouse físicos") { showInputStatusDialog() })
-        settingsPanel.addView(label("Completo e Shizuku usam o monitor de movimento do mouse pelo Shizuku. O teclado físico é observado pelo serviço de acessibilidade e continua funcionando normalmente no Android.",12f))
+        settingsPanel.addView(label("Mouse e teclado são observados pelo serviço de Acessibilidade, sem Shizuku e sem consumir os comandos do Android.",12f))
         mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
