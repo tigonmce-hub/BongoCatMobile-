@@ -56,6 +56,8 @@ class OverlayService : Service() {
     @Volatile private var mouseMode = "shizuku"
 
     private var settingsScroll: ScrollView? = null
+    private var inputMonitor: IInputMonitor? = null
+    private var inputMonitorBound = false
 
     private val inputMonitorHandler = Handler(Looper.getMainLooper())
 
