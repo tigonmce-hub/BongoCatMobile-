@@ -3,6 +3,7 @@ package com.example.bongocat
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.KeyEvent
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
 
@@ -17,21 +18,34 @@ class KeyCaptureService : AccessibilityService() {
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
             eventTypes = eventTypes or
                 AccessibilityEvent.TYPE_VIEW_CLICKED or
-                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED or
+                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
-        // Shizuku mode reads relative pointer deltas directly; ignore coarse view-center hover events.
-        if (getSharedPreferences("bongo_custom", MODE_PRIVATE).getString("mouse_mode", "safe") in setOf("complete", "shizuku")) return
-        // Eventos de acessibilidade de foco/hover não representam a posição real do cursor.
-        // Usá-los fazia o mouse saltar sozinho entre centros de componentes.
-        // Movimento real é lido somente pelo monitor Shizuku; aqui ficam apenas cliques.
-        if(event.eventType==AccessibilityEvent.TYPE_VIEW_CLICKED ||
-            event.eventType==AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
-            sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+        // Implementação original: acompanha os eventos de hover da Acessibilidade.
+        // Usa os limites do elemento sob o ponteiro, sem capturar nem consumir o mouse.
+        val source = event.source
+        val bounds = Rect()
+        try { source?.getBoundsInScreen(bounds) } catch (_: Exception) {}
+        if (!bounds.isEmpty) {
+            val x = bounds.exactCenterX()
+            val y = bounds.exactCenterY()
+            when (event.eventType) {
+                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER -> {
+                    sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                        .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
+                }
+                AccessibilityEvent.TYPE_VIEW_CLICKED,
+                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
+                    sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                        .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
+                    sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
+                }
+            }
         }
     }
 
