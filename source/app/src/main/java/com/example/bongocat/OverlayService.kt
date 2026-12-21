@@ -56,43 +56,6 @@ class OverlayService : Service() {
     @Volatile private var mouseMode = "shizuku"
     private var settingsScroll: ScrollView? = null
 
-    // Consolida pacotes rápidos do mouse em uma única atualização pendente na UI.
-    // Isso evita que view.post() acumule centenas de movimentos e deixe a patinha atrasada.
-    private val mouseMoveHandler = Handler(Looper.getMainLooper())
-    private val mouseMoveDispatchPending = AtomicBoolean(false)
-    @Volatile private var latestMouseX = 0f
-    @Volatile private var latestMouseY = 0f
-    @Volatile private var mouseMoveSequence = 0L
-
-    private fun dispatchMouseMove(view: CatOverlayView, x: Float, y: Float) {
-        latestMouseX = x
-        latestMouseY = y
-        mouseMoveSequence++
-        if (mouseMoveDispatchPending.compareAndSet(false, true)) {
-            scheduleMouseMoveFrame(view)
-        }
-    }
-
-    // Entrega no máximo uma atualização por frame. Nunca fica em loop no thread
-    // principal tentando alcançar o leitor do mouse, que pode emitir eventos sem parar.
-    private fun scheduleMouseMoveFrame(view: CatOverlayView) {
-        view.postOnAnimation {
-            val deliveredSequence = mouseMoveSequence
-            val x = latestMouseX
-            val y = latestMouseY
-            view.globalMouseMove(x, y)
-            mouseMoveDispatchPending.set(false)
-
-            // Se chegaram novos movimentos durante este frame, agenda o próximo.
-            // Isso mantém a última posição atualizada sem bloquear o desenho da UI.
-            if (mouseMoveSequence != deliveredSequence &&
-                mouseMoveDispatchPending.compareAndSet(false, true)
-            ) {
-                scheduleMouseMoveFrame(view)
-            }
-        }
-    }
-
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
         if (mouseMode == "shizuku") startShizukuMouseReader()
     }
@@ -202,7 +165,7 @@ class OverlayService : Service() {
                 }
             }
             KeyCaptureService.mouseMoveListener = { x, y ->
-                cat?.let { view -> dispatchMouseMove(view, x, y) }
+                cat?.let { view -> view.post { view.globalMouseMove(x, y) } }
             }
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
