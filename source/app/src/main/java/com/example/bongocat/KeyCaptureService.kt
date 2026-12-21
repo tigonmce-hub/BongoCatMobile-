@@ -105,9 +105,12 @@ class KeyCaptureService : AccessibilityService() {
                 .mapNotNull { block ->
                     val devicePath = Regex("/dev/input/event\\d+").find(block)?.value
                         ?: return@mapNotNull null
+                    // Alguns mouses expõem movimento e botões em nós event separados.
+                    // Incluímos ambos os tipos para que getevent leia o conjunto completo.
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) devicePath else null
+                    val hasMouseButtons = listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE")
+                        .any { block.contains(it) }
+                    if (hasRelativeAxes || hasMouseButtons) devicePath else null
                 }.distinct()
         } catch (e: Exception) {
             Log.e("BombiInput", "Não foi possível localizar o mouse físico", e)
