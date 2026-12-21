@@ -4,6 +4,9 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.KeyEvent
 import android.graphics.Rect
+import android.os.Build
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.AccessibilityServiceInfo
 
@@ -16,37 +19,38 @@ class KeyCaptureService : AccessibilityService() {
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-            eventTypes = eventTypes or
-                AccessibilityEvent.TYPE_VIEW_CLICKED or
-                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED or
-                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+            if (Build.VERSION.SDK_INT >= 34) {
+                setMotionEventSources(
+                    InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_MOUSE_RELATIVE
+                )
+            }
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        event ?: return
-        // Implementação original: acompanha os eventos de hover da Acessibilidade.
-        // Usa os limites do elemento sob o ponteiro, sem capturar nem consumir o mouse.
-        val source = event.source
-        val bounds = Rect()
-        try { source?.getBoundsInScreen(bounds) } catch (_: Exception) {}
-        if (!bounds.isEmpty) {
-            val x = bounds.exactCenterX()
-            val y = bounds.exactCenterY()
-            when (event.eventType) {
-                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER -> {
-                    sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                        .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
-                }
-                AccessibilityEvent.TYPE_VIEW_CLICKED,
-                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
-                    sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                        .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
-                    sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
-                }
-            }
-        }
+        // O movimento do mouse vem dos MotionEvents reais entregues à Acessibilidade.
+        // Não usar o centro de elementos de UI como posição do cursor.
+    }
+
+    override fun onMotionEvent(event: MotionEvent) {
+        if (Build.VERSION.SDK_INT < 34) return
+        val isMouse =
+            (event.source and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE ||
+            (event.source and InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE
+        if (!isMouse) return
+
+        val action = when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE -> ACTION_MOUSE_MOVE
+            MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_DOWN -> ACTION_MOUSE_CLICK
+            else -> null
+        } ?: return
+
+        sendBroadcast(Intent(action).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_MOUSE_X, event.rawX)
+            putExtra(EXTRA_MOUSE_Y, event.rawY)
+        })
     }
 
     private fun releaseCapturedKeys() {
