@@ -767,7 +767,7 @@ class CatOverlayView(context: Context) : View(context) {
         val spriteHeight=if(activeSkin=="mver")68f else 58f
         val mouseRect=RectF(mouseLeft,mouseTop,mouseLeft+spriteWidth*mouseScale,mouseTop+spriteHeight*mouseScale)
         canvas.save()
-        canvas.rotate(mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
+        canvas.rotate(mouseLean*0.12f+mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
         canvas.drawBitmap(mverMouse,null,mouseRect,mousePaint)
         // A opção de imagem do mouse estava ligada a drawMouse(), uma rotina
         // que não é chamada pelas cenas atuais. Aplica a textura sobre o corpo
