@@ -68,24 +68,28 @@ class OverlayService : Service() {
         latestMouseX = x
         latestMouseY = y
         mouseMoveSequence++
-        if (!mouseMoveDispatchPending.compareAndSet(false, true)) return
+        if (mouseMoveDispatchPending.compareAndSet(false, true)) {
+            scheduleMouseMoveFrame(view)
+        }
+    }
 
-        mouseMoveHandler.post {
-            var deliveredSequence: Long
-            do {
-                deliveredSequence = mouseMoveSequence
-                view.globalMouseMove(latestMouseX, latestMouseY)
-                mouseMoveDispatchPending.set(false)
+    // Entrega no máximo uma atualização por frame. Nunca fica em loop no thread
+    // principal tentando alcançar o leitor do mouse, que pode emitir eventos sem parar.
+    private fun scheduleMouseMoveFrame(view: CatOverlayView) {
+        view.postOnAnimation {
+            val deliveredSequence = mouseMoveSequence
+            val x = latestMouseX
+            val y = latestMouseY
+            view.globalMouseMove(x, y)
+            mouseMoveDispatchPending.set(false)
 
-                // Se chegaram novos dados durante o desenho, processa o mais recente
-                // imediatamente, sem colocar uma fila de eventos antigos na UI.
-                if (mouseMoveSequence != deliveredSequence &&
-                    mouseMoveDispatchPending.compareAndSet(false, true)
-                ) {
-                    continue
-                }
-                break
-            } while (true)
+            // Se chegaram novos movimentos durante este frame, agenda o próximo.
+            // Isso mantém a última posição atualizada sem bloquear o desenho da UI.
+            if (mouseMoveSequence != deliveredSequence &&
+                mouseMoveDispatchPending.compareAndSet(false, true)
+            ) {
+                scheduleMouseMoveFrame(view)
+            }
         }
     }
 
