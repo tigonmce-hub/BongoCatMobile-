@@ -104,18 +104,11 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
 
     private fun readLoop() {
         val devices = readCapabilities()
-        notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
+        notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nIniciando monitoramento de eventos…")
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
             try {
-                val mouseDevices = readMouseDevicePaths()
-                if (mouseDevices.isEmpty()) {
-                    notifyStatus("Nenhum dispositivo de mouse relativo ou botões identificado. Toques da tela serão ignorados.\n\nDISPOSITIVOS:\n$devices")
-                    Thread.sleep(1200)
-                    continue
-                }
-                val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
-                child = Runtime.getRuntime().exec(command)
+                child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "exec getevent -lt 2>&1"))
                 process = child
                 var frameDx = 0f
                 var frameDy = 0f
