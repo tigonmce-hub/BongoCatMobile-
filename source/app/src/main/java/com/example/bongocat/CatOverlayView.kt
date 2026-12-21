@@ -407,7 +407,7 @@ class CatOverlayView(context: Context) : View(context) {
         c.drawOval(body,fill)
         val mp=Path().apply{addOval(body,Path.Direction.CW)}
         drawTexture(c,"mouse",mp)
-        c.drawOval(body,outline)
+        // Sem contorno preto em volta do mouse desenhado na cena.
         c.drawLine(136f,208f,136f,234f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(115,115,120);strokeWidth=1.5f})
         c.drawRoundRect(RectF(130f,218f,142f,234f),4f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(145,145,150)})
         c.restore()
