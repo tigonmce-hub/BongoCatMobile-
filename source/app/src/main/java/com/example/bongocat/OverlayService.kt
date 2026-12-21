@@ -480,7 +480,7 @@ class OverlayService : Service() {
             Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
         val mouseModeText = when (mouseMode) {
-            "safe" -> "Seguro: não captura movimento global contínuo do mouse."
+            "safe" -> "Seguro: acompanha o mouse pelo leitor de eventos."
             else -> if (shizukuReady && inputMonitorBound && inputMonitor != null)
                 "Monitor Shizuku conectado. Conecte um mouse para testar movimento real."
             else "Modo $mouseMode selecionado, mas o monitor Shizuku não está pronto."
@@ -903,14 +903,14 @@ class OverlayService : Service() {
                             cat?.setMouseSensitivity(1f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
                             startShizukuInputMonitor()
-                            Toast.makeText(this,"Modo Seguro: sem rastreamento global. Use Completo para acompanhar o mouse com Shizuku.",Toast.LENGTH_LONG).show()
+                            Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
                         }
                         "complete" -> {
                             mouseSensitivity=150
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1.5f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            openShizuku()
+                            startShizukuInputMonitor()
                             Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show()
                         }
                         "shizuku" -> openShizuku()
@@ -965,7 +965,7 @@ class OverlayService : Service() {
             Toast.makeText(this,"Imagem de fundo removida",Toast.LENGTH_SHORT).show()
         })
         sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las. Para movimento contínuo do mouse, selecione Completo e autorize o Shizuku; o monitor lê apenas eventos do dispositivo de mouse e não bloqueia o ponteiro. O modo Seguro não recebe movimento global contínuo do Android."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las. Para movimento contínuo do mouse, selecione Completo e autorize o Shizuku; o monitor lê apenas eventos do dispositivo de mouse e não bloqueia o ponteiro. Os modos Seguro e Completo usam o leitor de eventos do mouse com Shizuku autorizado."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
