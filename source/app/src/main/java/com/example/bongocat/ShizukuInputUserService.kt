@@ -85,9 +85,11 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             raw.split(Regex("(?=add device\\s+\\d+:)"))
                 .mapNotNull { block ->
                     val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
+                    // Alguns mouses/touchpads não anunciam BTN_LEFT/BTN_MOUSE
+                    // no mesmo bloco, embora emitam movimento relativo válido.
+                    // Exigir botão aqui descartava o dispositivo inteiro e zerava o tracking.
                     val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
-                    if (hasRelativeAxes && hasMouseButton) path else null
+                    if (hasRelativeAxes) path else null
                 }.distinct()
         } catch (e: Exception) {
             notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
