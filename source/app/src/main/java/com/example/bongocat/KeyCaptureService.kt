@@ -204,7 +204,7 @@ class KeyCaptureService : AccessibilityService() {
                 try { child?.destroy() } catch (_: Exception) {}
                 if (shizukuProcess === child) shizukuProcess = null
                 if (isShizukuEnabled() && !Thread.currentThread().isInterrupted) {
-                    mainHandler.postDelayed({ startShizukuMouseReader() }, 1200)
+                    mainHandler.postDelayed({ startShizukuMouseReader() }, 100)
                 }
             }
         }, "Bombi-Shizuku-Mouse").apply {
