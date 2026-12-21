@@ -812,31 +812,6 @@ class CatOverlayView(context: Context) : View(context) {
     }
 
 
-    /** Acessórios sazonais desenhados por cima da personagem; não alteram tracking/animações. */
-    private fun drawChristmasWear(canvas: Canvas) {
-        val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190, 38, 54); style = Paint.Style.FILL }
-        val trim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
-        val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(232, 190, 94); style = Paint.Style.FILL }
-        // Gorro inclinado, posicionado no topo da cabeça.
-        val hat = Path().apply {
-            moveTo(252f, 72f); quadTo(268f, 18f, 322f, 25f)
-            quadTo(348f, 28f, 358f, 56f); lineTo(252f, 72f); close()
-        }
-        canvas.drawPath(hat, red)
-        val brim = RectF(247f, 62f, 360f, 82f)
-        canvas.drawRoundRect(brim, 10f, 10f, trim)
-        canvas.drawCircle(358f, 27f, 12f, trim)
-        canvas.drawCircle(358f, 27f, 4f, gold)
-        // Cachecol curto na base da cabeça, sem cobrir patas ou periféricos.
-        val scarf = Path().apply {
-            moveTo(258f, 157f); quadTo(305f, 174f, 350f, 154f)
-            lineTo(355f, 174f); quadTo(305f, 195f, 253f, 176f); close()
-        }
-        canvas.drawPath(scarf, red)
-        val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(232, 190, 94); strokeWidth = 4f; style = Paint.Style.STROKE }
-        canvas.drawLine(270f, 169f, 342f, 169f, stripe)
-    }
-
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)
         canvas.save()
@@ -873,7 +848,6 @@ class CatOverlayView(context: Context) : View(context) {
             val dst=RectF((612f-w)/2f,(354f-h)/2f+skinYOffset,(612f+w)/2f,(354f+h)/2f+skinYOffset)
             canvas.drawBitmap(frame,null,dst,spritePaint)
             drawAccessory(canvas)
-            drawChristmasWear(canvas)
             // O próprio sprite do Usagi já inclui o teclado. Não adicionar periféricos.
             canvas.restore()
             return
@@ -883,7 +857,6 @@ class CatOverlayView(context: Context) : View(context) {
         if(activeSkin=="mver") {
             drawMverCharacterScene(canvas)
             drawAccessory(canvas)
-            drawChristmasWear(canvas)
             canvas.restore()
             return
         }
@@ -914,7 +887,6 @@ class CatOverlayView(context: Context) : View(context) {
             drawMouseAndArm(canvas)
         }
         if(activeSkin=="classic") drawAccessory(canvas)
-        drawChristmasWear(canvas)
         // Cores de mousepad/teclado só existem nas cenas Classic; as skins de teclado usam mesa limpa.
         if(activeSkin!="dekim_cat") {
             // Tint overlays stay clipped to the real mousepad and keyboard silhouettes.
