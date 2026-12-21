@@ -181,11 +181,16 @@ class KeyCaptureService : AccessibilityService() {
                             if (frameDx != 0f || frameDy != 0f) {
                                 pointerX += frameDx
                                 pointerY += frameDy
-                                sendBroadcast(
-                                    Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                                        .putExtra(EXTRA_MOUSE_X, pointerX)
-                                        .putExtra(EXTRA_MOUSE_Y, pointerY)
-                                )
+                                val moveListener = mouseMoveListener
+                                if (moveListener != null) {
+                                    moveListener.invoke(pointerX, pointerY)
+                                } else {
+                                    sendBroadcast(
+                                        Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                                            .putExtra(EXTRA_MOUSE_X, pointerX)
+                                            .putExtra(EXTRA_MOUSE_Y, pointerY)
+                                    )
+                                }
                             }
                             frameDx = 0f
                             frameDy = 0f
@@ -277,6 +282,7 @@ class KeyCaptureService : AccessibilityService() {
 
     companion object {
         @Volatile var keyStateListener: ((Int, Boolean) -> Unit)? = null
+        @Volatile var mouseMoveListener: ((Float, Float) -> Unit)? = null
         const val ACTION_KEY_TAP = "com.example.bongocat.KEY_TAP"
         const val ACTION_KEY_STATE = "com.example.bongocat.KEY_STATE"
         const val EXTRA_KEY_DOWN = "key_down"
