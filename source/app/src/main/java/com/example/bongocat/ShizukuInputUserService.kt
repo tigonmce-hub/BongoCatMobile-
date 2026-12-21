@@ -76,35 +76,13 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         }
     }
 
-    private fun readMouseDevicePaths(): List<String> {
-        var child: Process? = null
-        return try {
-            child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
-            val raw = child.inputStream.bufferedReader().use { it.readText() }
-            child.waitFor()
-            raw.split(Regex("(?=add device\\s+\\d+:)"))
-                .mapNotNull { block ->
-                    val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
-                    // Mouses USB/Bluetooth podem expor movimento e botões em
-                    // nós event separados. Selecionamos os dois tipos de nó relativo,
-                    // sem exigir que REL_X/REL_Y e BTN_LEFT estejam no mesmo dispositivo.
-                    // Não incluímos ABS/touchscreen aqui: esta correção é só para mouse físico normal.
-                    val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    val hasMouseButtons = listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE")
-                        .any { block.contains(it) }
-                    if (hasRelativeAxes || hasMouseButtons) path else null
-                }.distinct()
-        } catch (e: Exception) {
-            notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
-            emptyList()
-        } finally {
-            try { child?.destroy() } catch (_: Exception) {}
-        }
-    }
-
     private fun readLoop() {
         val devices = readCapabilities()
         notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nIniciando monitoramento de eventos…")
+        var pointerX = 0f
+        var pointerY = 0f
+        // Establish the initial coordinate baseline so the first physical movement is not discarded.
+        notifyMove(pointerX, pointerY)
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
             try {
@@ -112,8 +90,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 process = child
                 var frameDx = 0f
                 var frameDy = 0f
-                var pointerX = 0f
-                var pointerY = 0f
                 var lastAbsX: Long? = null
                 var lastAbsY: Long? = null
                 var relXCount = 0
@@ -133,11 +109,11 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 line.contains("scan dir failed", ignoreCase = true) -> {
                                 notifyStatus("ERRO DE ACESSO AO INPUT: ${line.take(240)}\n\nDISPOSITIVOS:\n$devices")
                             }
-                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("DOWN") -> {
+                            listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE").any { line.contains(it) } && line.contains("DOWN") -> {
                                 otherCount++
                                 notifyButton(true)
                             }
-                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("UP") -> {
+                            listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE").any { line.contains(it) } && line.contains("UP") -> {
                                 otherCount++
                                 notifyButton(false)
                             }
