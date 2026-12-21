@@ -620,7 +620,7 @@ class OverlayService : Service() {
 
 
 
-    private fun isShizukuInputMode() = true
+    private fun isShizukuInputMode() = false
 
     private fun startShizukuInputMonitor() {
         if (!isShizukuInputMode()) return
