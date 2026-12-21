@@ -80,6 +80,43 @@ class KeyCaptureService : AccessibilityService() {
         // A Acessibilidade fica responsável pelas teclas físicas.
     }
 
+    /**
+     * Executa getevent com a identidade Shizuku. O AccessibilityService continua
+     * responsável apenas pelo teclado; o Shizuku lê o dispositivo físico do mouse.
+     */
+    private fun shizukuProcess(command: Array<String>): Process {
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java
+        ).apply { isAccessible = true }
+        return method.invoke(null, command, null, null) as Process
+    }
+
+    /** Seleciona somente dispositivos que anunciam eixos relativos e botão de mouse. */
+    private fun readMouseDevicePaths(): List<String> {
+        var process: Process? = null
+        return try {
+            process = shizukuProcess(arrayOf("sh", "-c", "getevent -lp 2>&1"))
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            process.waitFor()
+            output.split(Regex("(?=add device\\s+\\d+:)"))
+                .mapNotNull { block ->
+                    val devicePath = Regex("/dev/input/event\\d+").find(block)?.value
+                        ?: return@mapNotNull null
+                    val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
+                    val hasMouseButton = block.contains("BTN_LEFT") || block.contains("BTN_MOUSE")
+                    if (hasRelativeAxes && hasMouseButton) devicePath else null
+                }.distinct()
+        } catch (e: Exception) {
+            Log.e("BombiInput", "Não foi possível localizar o mouse físico", e)
+            emptyList()
+        } finally {
+            try { process?.destroy() } catch (_: Exception) {}
+        }
+    }
+
     private fun startShizukuMouseReader() {
         if (!isShizukuEnabled() || shizukuThread?.isAlive == true) return
         try {
@@ -94,57 +131,69 @@ class KeyCaptureService : AccessibilityService() {
         shizukuThread = Thread({
             var child: Process? = null
             try {
-                val method = Shizuku::class.java.getDeclaredMethod(
-                    "newProcess",
-                    Array<String>::class.java,
-                    Array<String>::class.java,
-                    String::class.java
-                ).apply { isAccessible = true }
-                child = method.invoke(
-                    null,
-                    arrayOf("sh", "-c", "getevent -lt 2>&1"),
-                    null,
-                    null
-                ) as Process
+                val mouseDevices = readMouseDevicePaths()
+                if (mouseDevices.isEmpty()) {
+                    Log.w("BombiInput", "Nenhum dispositivo de mouse com REL_X/REL_Y foi encontrado")
+                    return@Thread
+                }
+
+                val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
+                child = shizukuProcess(command)
                 shizukuProcess = child
                 shizukuMouseActive = true
 
                 val reader = BufferedReader(InputStreamReader(child.inputStream))
                 var pointerX = 0f
                 var pointerY = 0f
+                var frameDx = 0f
+                var frameDy = 0f
+
                 while (!Thread.currentThread().isInterrupted) {
                     val line = reader.readLine() ?: break
                     when {
-                        (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) &&
-                            line.contains("DOWN") -> {
+                        (line.contains("BTN_LEFT") || line.contains("BTN_MOUSE") ||
+                            line.contains("BTN_RIGHT")) && line.contains("DOWN") -> {
                             sendBroadcast(
                                 Intent(ACTION_MOUSE_BUTTON).setPackage(packageName)
                                     .putExtra(EXTRA_MOUSE_DOWN, true)
                             )
                         }
-                        (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) &&
-                            line.contains("UP") -> {
+                        (line.contains("BTN_LEFT") || line.contains("BTN_MOUSE") ||
+                            line.contains("BTN_RIGHT")) && line.contains("UP") -> {
                             sendBroadcast(
                                 Intent(ACTION_MOUSE_BUTTON).setPackage(packageName)
                                     .putExtra(EXTRA_MOUSE_DOWN, false)
                             )
                         }
-                        line.contains("REL_X") || line.contains("REL_Y") -> {
+                        line.contains("REL_X") -> {
                             val raw = line.trim().substringAfterLast(' ')
                                 .removePrefix("0x").toLongOrNull(16) ?: continue
                             val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
-                            if (line.contains("REL_X")) pointerX += delta.toFloat()
-                            if (line.contains("REL_Y")) pointerY += delta.toFloat()
-                            sendBroadcast(
-                                Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
-                                    .putExtra(EXTRA_MOUSE_X, pointerX)
-                                    .putExtra(EXTRA_MOUSE_Y, pointerY)
-                            )
+                            frameDx += delta.toFloat()
+                        }
+                        line.contains("REL_Y") -> {
+                            val raw = line.trim().substringAfterLast(' ')
+                                .removePrefix("0x").toLongOrNull(16) ?: continue
+                            val delta = if (raw > 0x7fffffffL) raw - 0x100000000L else raw
+                            frameDy += delta.toFloat()
+                        }
+                        line.contains("SYN_REPORT") -> {
+                            if (frameDx != 0f || frameDy != 0f) {
+                                pointerX += frameDx
+                                pointerY += frameDy
+                                sendBroadcast(
+                                    Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                                        .putExtra(EXTRA_MOUSE_X, pointerX)
+                                        .putExtra(EXTRA_MOUSE_Y, pointerY)
+                                )
+                            }
+                            frameDx = 0f
+                            frameDy = 0f
                         }
                     }
                 }
             } catch (e: Exception) {
-                Log.e("BombiInput", "Falha ao ler eventos do mouse pelo Shizuku", e)
+                Log.e("BombiInput", "Falha ao ler movimento/cliques do mouse pelo Shizuku", e)
             } finally {
                 shizukuMouseActive = false
                 try { child?.destroy() } catch (_: Exception) {}
