@@ -8,40 +8,41 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Observes keyboard and accessibility mouse events without consuming input.
+ * Observes keyboard and accessibility-level mouse hover/click activity without consuming input.
+ * Mouse events are observed through accessibility notifications, not intercepted MotionEvents.
  */
 class KeyCaptureService : AccessibilityService() {
     private val pressedKeyCodes = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
 
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
-            eventTypes = eventTypes or
-                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or
-                AccessibilityEvent.TYPE_VIEW_HOVER_MOVE or
-                AccessibilityEvent.TYPE_VIEW_CLICKED or
-                AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            eventTypes = eventTypes or
+                AccessibilityEvent.TYPE_VIEW_CLICKED or
+                AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
         }
         sendBroadcast(Intent(ACTION_SERVICE_READY).setPackage(packageName))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+        val source = event.source
+        val bounds = Rect()
+        try {
+            source?.getBoundsInScreen(bounds)
+        } catch (_: Exception) {
+        }
+        if (bounds.isEmpty) return
+        val x = bounds.exactCenterX()
+        val y = bounds.exactCenterY()
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER,
-            AccessibilityEvent.TYPE_VIEW_HOVER_MOVE -> {
-                val bounds = Rect()
-                event.getSource()?.getBoundsInScreen(bounds)
-                if (!bounds.isEmpty) {
-                    sendBroadcast(Intent(ACTION_MOUSE_MOVE).apply {
-                        setPackage(packageName)
-                        putExtra(EXTRA_MOUSE_X, bounds.exactCenterX())
-                        putExtra(EXTRA_MOUSE_Y, bounds.exactCenterY())
-                    })
-                }
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER -> {
+                sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                    .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
             }
-            AccessibilityEvent.TYPE_VIEW_CLICKED,
-            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                sendBroadcast(Intent(ACTION_MOUSE_MOVE).setPackage(packageName)
+                    .putExtra(EXTRA_MOUSE_X, x).putExtra(EXTRA_MOUSE_Y, y))
                 sendBroadcast(Intent(ACTION_MOUSE_CLICK).setPackage(packageName))
             }
         }
