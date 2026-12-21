@@ -671,17 +671,22 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
     }
 
-    private fun loadBetaSessionToken(): String? = try {
-        val packed = Base64.decode(prefs.getString("beta_session_token_enc", null), Base64.NO_WRAP)
-        if (packed.size <= 12) return null
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val key = store.getKey("bombi_beta_session_key", null) as? javax.crypto.SecretKey ?: return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, packed.copyOfRange(0, 12)))
-        String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
-    } catch (_: Exception) {
-        prefs.edit().remove("beta_session_token_enc").apply()
-        null
+    private fun loadBetaSessionToken(): String? {
+        return try {
+            val packed = Base64.decode(prefs.getString("beta_session_token_enc", null), Base64.NO_WRAP)
+            if (packed.size <= 12) null else {
+                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                val key = store.getKey("bombi_beta_session_key", null) as? javax.crypto.SecretKey
+                if (key == null) null else {
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, packed.copyOfRange(0, 12)))
+                    String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
+                }
+            }
+        } catch (_: Exception) {
+            prefs.edit().remove("beta_session_token_enc").apply()
+            null
+        }
     }
 
     private fun validateBetaSession() {
