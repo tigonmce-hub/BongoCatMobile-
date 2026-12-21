@@ -620,7 +620,7 @@ class OverlayService : Service() {
 
 
 
-    private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku"
+    private fun isShizukuInputMode() = true
 
     private fun startShizukuInputMonitor() {
         if (!isShizukuInputMode()) return
@@ -903,8 +903,8 @@ class OverlayService : Service() {
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            stopShizukuInputMonitor()
-                            Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
+                            startShizukuInputMonitor()
+                            Toast.makeText(this,"Modo Seguro selecionado; monitor do mouse mantido",Toast.LENGTH_SHORT).show()
                         }
                         "complete" -> {
                             mouseSensitivity=150
