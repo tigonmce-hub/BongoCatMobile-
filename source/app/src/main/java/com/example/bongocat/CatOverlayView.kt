@@ -814,7 +814,7 @@ class CatOverlayView(context: Context) : View(context) {
 
     /** Acessórios sazonais desenhados por cima da personagem; não alteram tracking/animações. */
     private fun drawChristmasWear(canvas: Canvas) {
-        val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190,  thirtyEight(), 54); style = Paint.Style.FILL }
+        val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190, 38, 54); style = Paint.Style.FILL }
         val trim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
         val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(232, 190, 94); style = Paint.Style.FILL }
         // Gorro inclinado, posicionado no topo da cabeça.
@@ -836,8 +836,6 @@ class CatOverlayView(context: Context) : View(context) {
         val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(232, 190, 94); strokeWidth = 4f; style = Paint.Style.STROKE }
         canvas.drawLine(270f, 169f, 342f, 169f, stripe)
     }
-
-    private fun thirtyEight() = 38
 
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)
