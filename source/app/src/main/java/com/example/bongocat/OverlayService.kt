@@ -620,7 +620,7 @@ class OverlayService : Service() {
 
 
 
-    private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku"
+    private fun isShizukuInputMode() = mouseMode == "safe" || mouseMode == "complete" || mouseMode == "shizuku"
 
     private fun startShizukuInputMonitor() {
         if (!isShizukuInputMode()) return
@@ -922,7 +922,7 @@ class OverlayService : Service() {
         settingsPanel.addView(modes)
         settingsPanel.addView(button("👆  Teste com dedo (sem mouse físico)") { showFingerTestDialog() })
         settingsPanel.addView(button("📋  Ver estado do teclado e mouse físicos") { showInputStatusDialog() })
-        settingsPanel.addView(label("Teclado: Acessibilidade. Movimento global do mouse: modo Completo com Shizuku autorizado. No modo Seguro, o Android não fornece movimento contínuo do ponteiro aos apps.",12f))
+        settingsPanel.addView(label("Teclado: Acessibilidade. Movimento do mouse físico: modo Seguro ou Completo com Shizuku autorizado.",12f))
         mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
