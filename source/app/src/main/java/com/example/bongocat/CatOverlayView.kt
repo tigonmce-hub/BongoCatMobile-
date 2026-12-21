@@ -362,7 +362,7 @@ class CatOverlayView(context: Context) : View(context) {
         mouseOffsetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
         mouseOffsetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
         mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
-        mouseTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        mouseTurn=(mouseOffsetX/60f*18f).coerceIn(-18f,18f)
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
@@ -767,7 +767,7 @@ class CatOverlayView(context: Context) : View(context) {
         val spriteHeight=if(activeSkin=="mver")68f else 58f
         val mouseRect=RectF(mouseLeft,mouseTop,mouseLeft+spriteWidth*mouseScale,mouseTop+spriteHeight*mouseScale)
         canvas.save()
-        canvas.rotate(mouseLean*0.12f+mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
+        canvas.rotate(mouseTurn,mouseLeft+spriteWidth/2f,mouseTop+spriteHeight/2f)
         canvas.drawBitmap(mverMouse,null,mouseRect,mousePaint)
         // A opção de imagem do mouse estava ligada a drawMouse(), uma rotina
         // que não é chamada pelas cenas atuais. Aplica a textura sobre o corpo
