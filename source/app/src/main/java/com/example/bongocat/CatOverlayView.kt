@@ -358,15 +358,13 @@ class CatOverlayView(context: Context) : View(context) {
         if(abs(dx)+abs(dy)<0.35f)return
         val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
         val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
-        // A rotação anterior dependia apenas do delta de UM pacote (normalmente
-        // 1 ou 2 px), produzindo menos de meio grau e parecendo que o mouse não virava.
-        // Agora a orientação acompanha o deslocamento acumulado da mão, com limite visível.
-        val horizontalReach=(targetX/60f).coerceIn(-1f,1f)
-        mouseLean=horizontalReach*32f
-        // Atualização direta por pacote: sem reiniciar animador a cada evento.
+        val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
+        mouseLean=(dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
+        // Atualização direta por pacote de movimento: evita cancelar/reiniciar
+        // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
         mouseOffsetX=targetX
         mouseOffsetY=targetY
-        mouseTurn=horizontalReach*18f
+        mouseTurn=targetTurn
         postInvalidateOnAnimation()
     }
     fun bounce(){keyTap(KeyEvent.KEYCODE_SPACE);mouseClick()}
