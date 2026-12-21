@@ -109,14 +109,8 @@ class OverlayService : Service() {
                 else cat?.mouseUp()
             }
         }
-        override fun onKeyEvent(keyCode: Int, down: Boolean) {
-            // AccessibilityService é a única fonte de teclas em todos os modos.
-            // Usar também os eventos do getevent duplicava cada pressionamento.
-        }
         override fun onReaderStatus(status: String) {
             android.util.Log.i("BombiMouse", status)
-            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit()
-                .putString("gg_input_diagnostic", status).apply()
         }
     }
     private val inputMonitorConnection = object : ServiceConnection {
@@ -238,7 +232,7 @@ class OverlayService : Service() {
             // Start foreground immediately; optional integrations must never prevent the overlay.
             notification()
             val saved=getSharedPreferences("bongo_custom",MODE_PRIVATE)
-            mouseMode=(saved.getString("mouse_mode","safe") ?: "safe").takeIf { it in setOf("safe","complete","shizuku","gg") } ?: "safe"
+            mouseMode=(saved.getString("mouse_mode","safe") ?: "safe").takeIf { it in setOf("safe","complete","shizuku") } ?: "safe"
             catSize=saved.getInt("cat_size",280).coerceIn(160,460)
             compact=saved.getBoolean("compact_mode",false)
             opacity=saved.getInt("window_opacity",100).coerceIn(20,100)
@@ -386,61 +380,6 @@ class OverlayService : Service() {
         return bar
     }
 
-
-    private fun showGgInputDiagnosticDialog() {
-        val dialog = Dialog(this)
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GlassUi.glass(this@OverlayService, 26f, strong = true)
-        }
-        panel.addView(TextView(this).apply {
-            text = "DIAGNÓSTICO DO GG MOUSE PRO"
-            textSize = 15f
-            gravity = Gravity.CENTER
-            letterSpacing = 0.04f
-            setTextColor(GlassUi.accent)
-            typeface = GlassUi.font(800)
-        })
-        panel.addView(label(
-            "Deixe o GG Mouse Pro ativo e mova o cursor por alguns segundos. Depois toque em Atualizar diagnóstico. Este teste só lê os eventos; não injeta nem bloqueia o mouse.",
-            12f
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        val statusText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.rgb(65, 57, 62))
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            text = "Aguardando dados do Shizuku…"
-        }
-        fun refreshStatus() {
-            statusText.text = getSharedPreferences("bongo_custom", MODE_PRIVATE)
-                .getString("gg_input_diagnostic", "Nenhum diagnóstico recebido. Confirme se o Shizuku está iniciado e autorizado.") 
-                ?: "Nenhum diagnóstico recebido."
-        }
-        val scroll = ScrollView(this).apply {
-            addView(statusText)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(251, 244, 249))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.argb(44, 150, 100, 140))
-            }
-        }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        panel.addView(button("Atualizar diagnóstico") { refreshStatus() },
-            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
-        panel.addView(button("Fechar") { dialog.dismiss() },
-            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-        refreshStatus()
-        dialog.setContentView(panel)
-        dialog.window?.let { window ->
-            window.setBackgroundDrawableResource(android.R.color.transparent)
-            window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            window.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
-            window.setGravity(Gravity.CENTER)
-        }
-        dialog.show()
-        dialog.window?.setLayout(dp(350).coerceAtMost(resources.displayMetrics.widthPixels-dp(24)), dp(440))
-    }
 
     private fun isKeyboardAccessibilityEnabled(): Boolean {
         val enabled = android.provider.Settings.Secure.getString(
@@ -681,7 +620,7 @@ class OverlayService : Service() {
 
 
 
-    private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku" || mouseMode == "gg"
+    private fun isShizukuInputMode() = false
 
     private fun startShizukuInputMonitor() {
         if (!isShizukuInputMode()) return
@@ -949,8 +888,7 @@ class OverlayService : Service() {
         var mouseSensitivitySlider:SeekBar?=null
         val modes=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         listOf(
-            listOf("Seguro" to "safe","Completo" to "complete"),
-            listOf("Shizuku" to "shizuku","GG Mouse Pro" to "gg")
+            listOf("Seguro" to "safe","Completo" to "complete")
         ).forEach { rowOptions ->
             val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
             rowOptions.forEach{(name,id)->
@@ -958,15 +896,14 @@ class OverlayService : Service() {
                     mouseMode=id
                     getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().putString("mouse_mode",id).apply()
                     cat?.resetMouseTracking()
-                    sendBroadcast(Intent(KeyCaptureService.ACTION_INPUT_MODE_CHANGED).setPackage(packageName))
                     when(id){
                         "safe" -> {
                             mouseSensitivity=100
                             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
                             cat?.setMouseSensitivity(1f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
-                            stopShizukuInputMonitor()
-                            Toast.makeText(this,"Modo Seguro selecionado",Toast.LENGTH_SHORT).show()
+                            startShizukuInputMonitor()
+                            Toast.makeText(this,"Modo Seguro selecionado; monitor do mouse mantido",Toast.LENGTH_SHORT).show()
                         }
                         "complete" -> {
                             mouseSensitivity=150
@@ -977,20 +914,15 @@ class OverlayService : Service() {
                             Toast.makeText(this,"Modo Completo selecionado",Toast.LENGTH_SHORT).show()
                         }
                         "shizuku" -> openShizuku()
-                        "gg" -> {
-                            Toast.makeText(this,"Compatibilidade GG ativada: leitura Shizuku sem filtrar o teclado",Toast.LENGTH_LONG).show()
-                            openShizuku()
-                        }
                     }
                 },LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
             }
             modes.addView(row,LinearLayout.LayoutParams(-1,-2))
         }
         settingsPanel.addView(modes)
-        settingsPanel.addView(button("🧪  Ver diagnóstico do GG Mouse Pro") { showGgInputDiagnosticDialog() })
         settingsPanel.addView(button("👆  Teste com dedo (sem mouse físico)") { showFingerTestDialog() })
         settingsPanel.addView(button("📋  Ver estado do teclado e mouse físicos") { showInputStatusDialog() })
-        settingsPanel.addView(label("Completo, Shizuku e GG Mouse Pro usam o monitor de ponteiro do Shizuku; é necessário iniciar e autorizar o Shizuku. O teclado continua sendo observado pelo serviço de acessibilidade sem consumir os comandos do jogo.",12f))
+        settingsPanel.addView(label("Mouse e teclado são observados pelo serviço de Acessibilidade, sem Shizuku e sem consumir os comandos do Android.",12f))
         mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()

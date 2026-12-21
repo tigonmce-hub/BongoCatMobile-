@@ -1,7 +1,6 @@
 package com.example.bongocat
 
 import android.os.RemoteException
-import android.view.KeyEvent
 import android.util.Log
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -98,6 +97,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
         }
     }
 
+
     private fun readLoop() {
         val devices = readCapabilities()
         notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
@@ -123,7 +123,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                 var relYCount = 0
                 var absXCount = 0
                 var absYCount = 0
-                var keyCount = 0
                 var otherCount = 0
                 var lastDevice = "ainda nenhum"
                 var lastStatusAt = System.nanoTime()
@@ -144,18 +143,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                             (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("UP") -> {
                                 otherCount++
                                 notifyButton(false)
-                            }
-                            line.contains("EV_KEY") -> {
-                                keyCount++
-                                val keyName = line.substringAfter("EV_KEY").trim().substringBefore(" ").trim()
-                                val state = line.trim().substringAfterLast(" ")
-                                val keyCode = androidKeyCode(keyName)
-                                if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                                    when (state) {
-                                        "DOWN" -> notifyKey(keyCode, true)
-                                        "UP" -> notifyKey(keyCode, false)
-                                    }
-                                }
                             }
                             line.contains("EV_REL") && line.contains("REL_X") -> {
                                 relXCount++
@@ -201,7 +188,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 "Dispositivo com evento mais recente: $lastDevice\n" +
                                 "Movimento relativo: X=$relXCount, Y=$relYCount\n" +
                                 "Movimento absoluto: X=$absXCount, Y=$absYCount\n" +
-                                "Teclas: $keyCount • Outros eventos: $otherCount\n\n" +
+                                "Outros eventos: $otherCount\n\n" +
                                 "DISPOSITIVOS:\n$devices"
                             )
                             lastStatusAt = now
@@ -233,36 +220,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
 
     private fun notifyButton(down: Boolean) {
         try { listener?.onMouseButton(down) } catch (_: RemoteException) {}
-    }
-
-    private fun notifyKey(keyCode: Int, down: Boolean) {
-        try { listener?.onKeyEvent(keyCode, down) } catch (_: RemoteException) {}
-    }
-
-    private fun androidKeyCode(linuxName: String): Int {
-        if (!linuxName.startsWith("KEY_")) return KeyEvent.KEYCODE_UNKNOWN
-        val suffix = when (linuxName) {
-            "KEY_LEFTSHIFT" -> "SHIFT_LEFT"
-            "KEY_RIGHTSHIFT" -> "SHIFT_RIGHT"
-            "KEY_LEFTCTRL" -> "CTRL_LEFT"
-            "KEY_RIGHTCTRL" -> "CTRL_RIGHT"
-            "KEY_LEFTALT" -> "ALT_LEFT"
-            "KEY_RIGHTALT" -> "ALT_RIGHT"
-            "KEY_ESC" -> "ESCAPE"
-            "KEY_BACKSPACE" -> "DEL"
-            "KEY_CAPSLOCK" -> "CAPS_LOCK"
-            "KEY_PAGEUP" -> "PAGE_UP"
-            "KEY_PAGEDOWN" -> "PAGE_DOWN"
-            "KEY_KPENTER" -> "NUMPAD_ENTER"
-            "KEY_KPSLASH" -> "NUMPAD_DIVIDE"
-            "KEY_KPASTERISK" -> "NUMPAD_MULTIPLY"
-            "KEY_KPMINUS" -> "NUMPAD_SUBTRACT"
-            "KEY_KPPLUS" -> "NUMPAD_ADD"
-            "KEY_KPDOT" -> "NUMPAD_DOT"
-            else -> linuxName.removePrefix("KEY_")
-        }
-        return KeyEvent.keyCodeFromString("KEYCODE_" + suffix)
-            .takeIf { it != KeyEvent.KEYCODE_UNKNOWN } ?: KeyEvent.KEYCODE_UNKNOWN
     }
 
     private fun notifyStatus(status: String) {

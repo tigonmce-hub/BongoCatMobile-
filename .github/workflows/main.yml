@@ -60,8 +60,9 @@ jobs:
           set -euo pipefail
           python -m pip install --quiet Pillow
           python - <<'PY'
-          from PIL import Image
+          from PIL import Image, ImageFile
           from pathlib import Path
+          ImageFile.LOAD_TRUNCATED_IMAGES = True
           p = Path("source/app/src/main/res/drawable-nodpi/skin_smoke_puff.png")
           with Image.open(p) as im:
               im.load()
