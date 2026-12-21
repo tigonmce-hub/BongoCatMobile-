@@ -32,6 +32,12 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import android.util.Base64
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.spec.GCMParameterSpec
+import java.security.KeyStore
 
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
@@ -617,6 +623,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             loginBusy = false
                             if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
                                 betaSessionToken = token
+                                saveBetaSessionToken(token)
                                 betaRole = result.optString("role", "beta")
                                 password.text?.clear()
                                 loginStatus = null
@@ -643,27 +650,65 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(MATCH, WRAP, top = 18))
     }
 
+    private fun saveBetaSessionToken(token: String) {
+        try {
+            val alias = "bombi_beta_session_key"
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val key = (store.getKey(alias, null) as? javax.crypto.SecretKey) ?: run {
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setRandomizedEncryptionRequired(true).build())
+                generator.generateKey()
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val packed = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+            prefs.edit().putString("beta_session_token_enc", Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+        } catch (_: Exception) {
+            prefs.edit().remove("beta_session_token_enc").apply()
+        }
+    }
+
+    private fun loadBetaSessionToken(): String? = try {
+        val packed = Base64.decode(prefs.getString("beta_session_token_enc", null), Base64.NO_WRAP)
+        if (packed.size <= 12) return null
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = store.getKey("bombi_beta_session_key", null) as? javax.crypto.SecretKey ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, packed.copyOfRange(0, 12)))
+        String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
+    } catch (_: Exception) {
+        prefs.edit().remove("beta_session_token_enc").apply()
+        null
+    }
+
     private fun validateBetaSession() {
         val token = betaSessionToken ?: return
         if (validatingSession) return
         validatingSession = true
         Thread {
-            val valid = try {
+            var rejectedByServer = false
+            try {
                 val result = betaRequest(JSONObject().put("action", "validate").put("token", token))
-                result.optInt("_http_status", 500) in 200..299 && result.optBoolean("valid", false)
+                val status = result.optInt("_http_status", 0)
+                val valid = status in 200..299 && result.optBoolean("valid", false)
+                rejectedByServer = (status in 200..299 && !valid) || status == 401 || status == 403
             } catch (_: Exception) {
-                false // Sem validação do servidor, o acesso fica bloqueado (fail closed).
+                // Sem internet/timeout: manter a sessão local e tentar validar depois.
             }
             runOnUiThread {
                 validatingSession = false
-                if (!valid && !isFinishing && !isDestroyed) {
+                if (rejectedByServer && !isFinishing && !isDestroyed) {
                     betaSessionToken = null
                     betaRole = "beta"
+                    prefs.edit().remove("beta_session_token_enc").apply()
                     stopService(Intent(this, OverlayService::class.java))
                     loginBusy = false
                     screen = -1
                     render(animate = true)
-                    Toast.makeText(this, "Acesso Beta encerrado ou conta bloqueada.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Sua sessão foi encerrada pelo servidor. Entre novamente.", Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
@@ -1620,10 +1665,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
         root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
             lp(MATCH, WRAP, top = 22))
-        root.addView(listRow("◉", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
-            go(9)
-        }, lp(MATCH, WRAP, top = 8))
-
         val controls = card()
         controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 700, 0.08f))
         controls.addView(btn("🐾  Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() }, lp(MATCH, WRAP, top = 14))
@@ -1638,12 +1679,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
         sectionTitle(root, "Bongo Cat • aparência")
         val looks = card()
-        val previews = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf(R.drawable.bombi_character, R.drawable.bombi_mouse, R.drawable.bombi_paw_left).forEachIndexed { i, imageId ->
-            val t = tile(imageId, "Prévia da aparência do Bombi")
-            previews.addView(t, LinearLayout.LayoutParams(0, dp(86), 1f).apply { if (i > 0) leftMargin = dp(10) })
-        }
-        looks.addView(previews)
         looks.addView(txt("Personalize as imagens usadas pelo teclado e pelo mouse.", 13.5f, GlassUi.muted, 400, 0f, 3),
             lp(MATCH, WRAP, top = 14, bottom = 8))
         looks.addView(divider())
@@ -1770,9 +1805,13 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         // Uma recriação de Activity (rotação/tema) não é uma nova abertura do app.
         // Recupera a sessão somente do estado não configuracional em memória.
         val retained = lastNonConfigurationInstance as? RetainedState
-        betaSessionToken = retained?.betaToken
+        betaSessionToken = retained?.betaToken ?: if (hasCurrentLegalConsent()) loadBetaSessionToken() else null
         betaRole = retained?.betaRole ?: "beta"
-        screen = retained?.screen ?: if (hasCurrentLegalConsent()) -1 else -2
+        screen = retained?.screen ?: when {
+            !hasCurrentLegalConsent() -> -2
+            betaSessionToken != null -> if (prefs.getBoolean("intro_done", false)) 6 else 0
+            else -> -1
+        }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
         skipResumeRefresh = true
