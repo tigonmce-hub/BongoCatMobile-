@@ -620,7 +620,7 @@ class OverlayService : Service() {
 
 
 
-    private fun isShizukuInputMode() = false
+    private fun isShizukuInputMode() = mouseMode == "complete" || mouseMode == "shizuku"
 
     private fun startShizukuInputMonitor() {
         if (!isShizukuInputMode()) return
@@ -903,7 +903,7 @@ class OverlayService : Service() {
                             cat?.setMouseSensitivity(1f)
                             mouseSensitivitySlider?.progress=mouseSensitivity-35
                             startShizukuInputMonitor()
-                            Toast.makeText(this,"Modo Seguro selecionado; monitor do mouse mantido",Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this,"Modo Seguro: sem rastreamento global. Use Completo para acompanhar o mouse com Shizuku.",Toast.LENGTH_LONG).show()
                         }
                         "complete" -> {
                             mouseSensitivity=150
@@ -922,7 +922,7 @@ class OverlayService : Service() {
         settingsPanel.addView(modes)
         settingsPanel.addView(button("👆  Teste com dedo (sem mouse físico)") { showFingerTestDialog() })
         settingsPanel.addView(button("📋  Ver estado do teclado e mouse físicos") { showInputStatusDialog() })
-        settingsPanel.addView(label("Mouse e teclado são observados pelo serviço de Acessibilidade, sem Shizuku e sem consumir os comandos do Android.",12f))
+        settingsPanel.addView(label("Teclado: Acessibilidade. Movimento global do mouse: modo Completo com Shizuku autorizado. No modo Seguro, o Android não fornece movimento contínuo do ponteiro aos apps.",12f))
         mouseSensitivitySlider=addSlider(settingsPanel,"Sensibilidade",165,mouseSensitivity-35){ value ->
             mouseSensitivity=35+value
             prefs.edit().putInt("mouse_sensitivity",mouseSensitivity).apply()
@@ -965,7 +965,7 @@ class OverlayService : Service() {
             Toast.makeText(this,"Imagem de fundo removida",Toast.LENGTH_SHORT).show()
         })
         sectionHeader(settingsPanel,"MOVIMENTO DAS PATINHAS")
-        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las; cliques e cliques longos são animados quando o aplicativo fornece esses eventos. O Android não oferece movimento global contínuo do mouse sem interceptar eventos, então o Bombi não bloqueia o ponteiro."))
+        settingsPanel.addView(label("Ative o serviço Bombi em Configurações > Acessibilidade. As teclas físicas são observadas sem bloqueá-las. Para movimento contínuo do mouse, selecione Completo e autorize o Shizuku; o monitor lê apenas eventos do dispositivo de mouse e não bloqueia o ponteiro. O modo Seguro não recebe movimento global contínuo do Android."))
         settingsPanel.addView(button("Abrir configurações de acessibilidade") {
             try {
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
