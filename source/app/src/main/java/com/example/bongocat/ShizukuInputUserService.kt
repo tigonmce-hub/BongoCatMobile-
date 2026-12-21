@@ -100,24 +100,23 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
 
     private fun readLoop() {
         val devices = readCapabilities()
-        notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nIniciando monitoramento de eventos…")
-        var pointerX = 0f
-        var pointerY = 0f
-        // Establish the initial coordinate baseline so the first physical movement is not discarded.
-        notifyMove(pointerX, pointerY)
+        notifyStatus("DISPOSITIVOS DE ENTRADA:\n$devices\n\nProcurando mouse físico…")
         while (running && !Thread.currentThread().isInterrupted) {
             var child: Process? = null
             try {
                 val mouseDevices = readMouseDevicePaths()
                 if (mouseDevices.isEmpty()) {
-                    notifyStatus("Nenhum mouse relativo identificado. Aguardando dispositivo…\n\nDISPOSITIVOS:\n$devices")
+                    notifyStatus("Nenhum mouse relativo identificado. Toques da tela serão ignorados.\n\nDISPOSITIVOS:\n$devices")
                     Thread.sleep(1200)
                     continue
                 }
-                child = Runtime.getRuntime().exec(arrayOf("getevent", "-lt", *mouseDevices.toTypedArray()))
+                val command = arrayOf("getevent", "-lt", *mouseDevices.toTypedArray())
+                child = Runtime.getRuntime().exec(command)
                 process = child
                 var frameDx = 0f
                 var frameDy = 0f
+                var pointerX = 0f
+                var pointerY = 0f
                 var lastAbsX: Long? = null
                 var lastAbsY: Long? = null
                 var relXCount = 0
@@ -137,11 +136,11 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 line.contains("scan dir failed", ignoreCase = true) -> {
                                 notifyStatus("ERRO DE ACESSO AO INPUT: ${line.take(240)}\n\nDISPOSITIVOS:\n$devices")
                             }
-                            listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE").any { line.contains(it) } && line.contains("DOWN") -> {
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("DOWN") -> {
                                 otherCount++
                                 notifyButton(true)
                             }
-                            listOf("BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE", "BTN_MOUSE").any { line.contains(it) } && line.contains("UP") -> {
+                            (line.contains("BTN_LEFT") || line.contains("BTN_RIGHT")) && line.contains("UP") -> {
                                 otherCount++
                                 notifyButton(false)
                             }
@@ -189,7 +188,6 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 "Dispositivo com evento mais recente: $lastDevice\n" +
                                 "Movimento relativo: X=$relXCount, Y=$relYCount\n" +
                                 "Movimento absoluto: X=$absXCount, Y=$absYCount\n" +
-                                "Outros eventos: $otherCount\n\n" +
                                 "DISPOSITIVOS:\n$devices"
                             )
                             lastStatusAt = now
