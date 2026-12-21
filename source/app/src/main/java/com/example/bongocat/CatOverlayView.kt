@@ -359,7 +359,7 @@ class CatOverlayView(context: Context) : View(context) {
         val targetX=(mouseOffsetX + dx*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-60f,60f)
         val targetY=(mouseOffsetY + dy*mouseSensitivity*mouseSpeed*0.55f).coerceIn(-24f,24f)
         val targetTurn=(dx*0.25f*mouseSensitivity).coerceIn(-8f,8f)
-        mouseLean=(mouseLean + dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
+        mouseLean=(dx*0.075f*mouseSensitivity).coerceIn(-32f,32f)
         // Atualização direta por pacote de movimento: evita cancelar/reiniciar
         // um ValueAnimator a cada evento do ponteiro (atraso perceptível).
         mouseOffsetX=targetX
