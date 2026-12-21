@@ -596,7 +596,7 @@ class CatOverlayView(context: Context) : View(context) {
         KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_1,
         KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4,
         KeyEvent.KEYCODE_5
-    )    )
+    )
     private fun drawMverCharacterScene(canvas: Canvas) {
         val scene = mverBitmap("morekeys/mousebg.png") ?: return
         val customBackground = textures["background"]
