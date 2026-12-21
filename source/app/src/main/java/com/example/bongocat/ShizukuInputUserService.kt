@@ -82,15 +82,28 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
             child = Runtime.getRuntime().exec(arrayOf("sh", "-c", "getevent -lp 2>&1"))
             val raw = child.inputStream.bufferedReader().use { it.readText() }
             child.waitFor()
-            raw.split(Regex("(?=add device\\s+\\d+:)"))
-                .mapNotNull { block ->
-                    val path = Regex("/dev/input/event\\d+").find(block)?.value ?: return@mapNotNull null
-                    // Alguns mouses/touchpads não anunciam BTN_LEFT/BTN_MOUSE
-                    // no mesmo bloco, embora emitam movimento relativo válido.
-                    // Exigir botão aqui descartava o dispositivo inteiro e zerava o tracking.
-                    val hasRelativeAxes = block.contains("REL_X") && block.contains("REL_Y")
-                    if (hasRelativeAxes) path else null
-                }.distinct()
+
+            // O getevent -lp nem sempre imprime os nomes REL_X/REL_Y.
+            // Em várias versões do Android ele mostra somente os códigos:
+            // REL (0002): 0000 0001. 0000 = REL_X e 0001 = REL_Y.
+            // O filtro antigo procurava apenas os nomes e descartava o mouse inteiro.
+            val deviceBlocks = raw.split(Regex("(?=add device\\s+\\d+:)"))
+            deviceBlocks.mapNotNull { block ->
+                val path = Regex("/dev/input/event\\d+").find(block)?.value
+                    ?: return@mapNotNull null
+
+                val namedRelativeAxes =
+                    block.contains("REL_X") && block.contains("REL_Y")
+                val numericRelativeAxes = block.lineSequence().any { line ->
+                    if (!line.contains("REL (0002):")) return@any false
+                    val codes = line.substringAfter("REL (0002):")
+                        .trim()
+                        .split(Regex("\\s+"))
+                    codes.contains("0000") && codes.contains("0001")
+                }
+
+                if (namedRelativeAxes || numericRelativeAxes) path else null
+            }.distinct()
         } catch (e: Exception) {
             notifyStatus("Não foi possível identificar o mouse: ${e.javaClass.simpleName}: ${e.message}")
             emptyList()
