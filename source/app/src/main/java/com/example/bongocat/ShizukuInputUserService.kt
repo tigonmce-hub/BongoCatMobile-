@@ -188,7 +188,7 @@ class ShizukuInputUserService : IInputMonitor.Stub() {
                                 "Dispositivo com evento mais recente: $lastDevice\n" +
                                 "Movimento relativo: X=$relXCount, Y=$relYCount\n" +
                                 "Movimento absoluto: X=$absXCount, Y=$absYCount\n" +
-                                "Outros eventos: $otherCount\\n\\n" +
+                                "Outros eventos: $otherCount\n\n" +
                                 "DISPOSITIVOS:\n$devices"
                             )
                             lastStatusAt = now
