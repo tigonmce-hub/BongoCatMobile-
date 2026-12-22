@@ -702,6 +702,85 @@ class OverlayService : Service() {
         }
         skinScroller.addView(skinRow)
         settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
+
+        sectionHeader(settingsPanel,"SKINS PNG • CLASSIC E MVER")
+        val accessorySkinScroller=HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false
+            overScrollMode=View.OVER_SCROLL_NEVER
+        }
+        val accessorySkinRow=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(2),dp(3),dp(2),dp(5))
+        }
+        val accessorySkins=listOf(
+            "Chapéu de palha" to "chapeu-de-palha.png",
+            "Chapéu pixel" to "chapeu-pixel.png",
+            "Coroa real" to "coroa-real.png",
+            "Funk" to "funk.png",
+            "Jogo de blocos" to "jogo-de-blocos.png",
+            "Kratos" to "kratos.png",
+            "Ninja" to "ninja.png",
+            "Pato" to "pato.png",
+            "Pirata" to "pirata.png",
+            "Sayajin" to "sayadin.png",
+            "Tímido" to "timido.png"
+        )
+        val storedAccessory=prefs.getString("accessory_skin",null)
+        val accessoryCards=mutableListOf<LinearLayout>()
+        fun addAccessoryCard(title:String,fileName:String?) {
+            val card=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL
+                gravity=Gravity.CENTER
+                setPadding(dp(5),dp(5),dp(5),dp(5))
+                tag=fileName ?: "none"
+                background=GlassUi.selectable(this@OverlayService,12f,tag== (storedAccessory ?: "none"))
+                setOnClickListener {
+                    if(fileName==null) {
+                        prefs.edit().remove("accessory_skin").apply()
+                        cat?.setAccessoryAsset(null)
+                    } else {
+                        prefs.edit().putString("accessory_skin",fileName).apply()
+                        cat?.setAccessoryAsset(fileName)
+                    }
+                    accessoryCards.forEach { item ->
+                        item.background=GlassUi.selectable(this@OverlayService,12f,item.tag==(fileName ?: "none"))
+                    }
+                }
+            }
+            if(fileName!=null) {
+                val preview=ImageView(this).apply {
+                    runCatching {
+                        assets.open("skins/$fileName").use { BitmapFactory.decodeStream(it) }
+                    }.getOrNull()?.let { setImageBitmap(it) }
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                    contentDescription="Prévia de $title"
+                }
+                card.addView(preview,LinearLayout.LayoutParams(dp(58),dp(44)))
+            } else {
+                card.addView(TextView(this).apply {
+                    text="✕"
+                    textSize=22f
+                    gravity=Gravity.CENTER
+                    setTextColor(Color.rgb(90,70,90))
+                },LinearLayout.LayoutParams(dp(58),dp(44)))
+            }
+            card.addView(TextView(this).apply {
+                text=title
+                textSize=9.5f
+                gravity=Gravity.CENTER
+                setTextColor(Color.rgb(70,56,78))
+                typeface=GlassUi.font(600)
+                setPadding(0,dp(3),0,0)
+            },LinearLayout.LayoutParams(-1,-2))
+            accessoryCards.add(card)
+            accessorySkinRow.addView(card,LinearLayout.LayoutParams(dp(76),dp(72)).apply { rightMargin=dp(6) })
+        }
+        addAccessoryCard("Sem PNG",null)
+        accessorySkins.forEach { (title,fileName) -> addAccessoryCard(title,fileName) }
+        accessorySkinScroller.addView(accessorySkinRow)
+        settingsPanel.addView(accessorySkinScroller,LinearLayout.LayoutParams(-1,dp(80)))
+    
         faceSection=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
             visibility=if(selectedSkin=="mver") View.VISIBLE else View.GONE
@@ -891,6 +970,7 @@ class OverlayService : Service() {
             listOf("keyboard","mouse","mousepad","background","accessory").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
+            prefs.getString("accessory_skin",null)?.let { setAccessoryAsset(it) }
         }
         // A barra tem mais controles do que cabem em celulares estreitos.
         // Mantém todos acessíveis com rolagem horizontal em vez de cortar o botão Fechar.

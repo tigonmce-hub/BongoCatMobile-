@@ -104,8 +104,11 @@ class CatOverlayView(context: Context) : View(context) {
     private fun drawAccessory(canvas: Canvas) {
         val bmp = textures["accessory"] ?: return
         if (bmp.isRecycled) return
-        val targetWidth = 112f * accessorySize
-        val targetHeight = (targetWidth * bmp.height.toFloat() / bmp.width.toFloat()).coerceAtMost(115f * accessorySize)
+        val maxWidth = 142f * accessorySize
+        val maxHeight = 118f * accessorySize
+        val scale = min(maxWidth / bmp.width.toFloat(), maxHeight / bmp.height.toFloat())
+        val targetWidth = bmp.width * scale
+        val targetHeight = bmp.height * scale
         val centerX = 306f + accessoryOffsetX
         val top = 8f + accessoryOffsetY
         canvas.drawBitmap(bmp, null, RectF(centerX-targetWidth/2f, top, centerX+targetWidth/2f, top+targetHeight),
@@ -146,6 +149,31 @@ class CatOverlayView(context: Context) : View(context) {
             }
         },"BombiTextureDecode").start()
     }
+
+    fun setAccessoryAsset(fileName:String?){
+        val generation=(textureGenerations["accessory"]?:0)+1
+        textureGenerations["accessory"]=generation
+        if(fileName.isNullOrBlank()){
+            textures.remove("accessory")?.let { old -> if(!old.isRecycled) old.recycle() }
+            invalidate()
+            return
+        }
+        Thread({
+            val decoded=runCatching {
+                context.assets.open("skins/$fileName").use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+            textureMainHandler.post {
+                if(textureGenerations["accessory"]!=generation){
+                    decoded?.takeUnless{it.isRecycled}?.recycle()
+                } else {
+                    textures.remove("accessory")?.let { old -> if(!old.isRecycled) old.recycle() }
+                    if(decoded!=null && !decoded.isRecycled) textures["accessory"]=decoded
+                    invalidate()
+                }
+            }
+        },"BombiSkinAssetDecode").start()
+    }
+
     private fun drawTexture(c:Canvas,kind:String,shape:Path){
         val bmp=textures[kind]?:return
         c.save();c.clipPath(shape);val bounds=RectF();shape.computeBounds(bounds,true)
