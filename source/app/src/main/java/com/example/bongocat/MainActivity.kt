@@ -1465,6 +1465,9 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(top, lp(MATCH, WRAP))
         root.addView(heading("Bombi Creator Studio", "Crie e organize os itens oficiais do Bombi Cat."), lp(MATCH, WRAP, top = 18))
         root.addView(txt("Gerencie molduras, fontes e acessórios. Defina nome, descrição, arquivo, ordem e publicação.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
+        val devicesPanel = card()
+        root.addView(devicesPanel, lp(MATCH, WRAP, top = 18))
+        loadCreatorDeviceUsage(devicesPanel)
         root.addView(btn("＋ Criar nova moldura", Look.PRIMARY) { showCatalogEditor("frame", null) }, lp(MATCH, WRAP, top = 18))
         root.addView(btn("＋ Criar nova fonte", Look.GLASS) { showCatalogEditor("font", null) }, lp(MATCH, WRAP, top = 8))
         root.addView(btn("＋ Cadastrar acessório", Look.GLASS) { showCatalogEditor("accessory", null) }, lp(MATCH, WRAP, top = 8))
@@ -1500,6 +1503,50 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                         }.show()
                 }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(5) })
                 listing.addView(actions, lp(MATCH, WRAP, top = 8))
+            }
+        }
+    }
+
+    private fun loadCreatorDeviceUsage(target: LinearLayout) {
+        target.removeAllViews()
+        target.addView(txt("DISPOSITIVOS E ACESSOS", 11.5f, GlassUi.accent, 700, 0.08f))
+        target.addView(txt("Veja em quais aparelhos as contas da Beta foram utilizadas.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        val loading = txt("Carregando dispositivos...", 13f, GlassUi.muted)
+        target.addView(loading, lp(MATCH, WRAP, top = 12))
+        target.addView(btn("↻ Atualizar lista", Look.GLASS) { loadCreatorDeviceUsage(target) }, lp(MATCH, WRAP, top = 10))
+        creatorRequest(JSONObject().put("action", "creator-device-usage")) { result ->
+            if (!isFinishing && !isDestroyed) {
+                target.removeView(loading)
+                val accounts = result.optJSONArray("accounts")
+                if (accounts == null) {
+                    target.addView(txt(result.optString("error", "Não foi possível carregar os acessos."), 13f, GlassUi.muted), lp(MATCH, WRAP, top = 10))
+                    return@creatorRequest
+                }
+                if (accounts.length() == 0) {
+                    target.addView(txt("Ainda não existem registros de login.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 12))
+                }
+                for (i in 0 until accounts.length()) {
+                    val account = accounts.optJSONObject(i) ?: continue
+                    target.addView(divider(), lp(MATCH, 1, top = 14, bottom = 12))
+                    target.addView(txt("@" + account.optString("username", "conta"), 15f, GlassUi.ink, 700))
+                    target.addView(txt(account.optInt("login_count").toString() + " acessos • último: " + account.optString("last_access_at", "—").replace("T", " ").take(16), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
+                    val devices = account.optJSONArray("devices") ?: org.json.JSONArray()
+                    if (devices.length() == 0) {
+                        target.addView(txt("Nenhum aparelho identificado.", 12f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
+                    }
+                    for (j in 0 until devices.length()) {
+                        val device = devices.optJSONObject(j) ?: continue
+                        val deviceCard = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(12), dp(10), dp(12), dp(10))
+                            background = GlassUi.glass(context, 16f, strong = true)
+                        }
+                        deviceCard.addView(txt("▣  " + device.optString("device_name", "Dispositivo desconhecido"), 14f, GlassUi.ink, 700))
+                        deviceCard.addView(txt("Modelo: " + device.optString("device_model", "—") + " • Android " + device.optString("android_version", "—"), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
+                        deviceCard.addView(txt(device.optInt("login_count").toString() + " logins • último acesso: " + device.optString("last_access_at", "—").replace("T", " ").take(16), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
+                        target.addView(deviceCard, lp(MATCH, WRAP, top = 8))
+                    }
+                }
             }
         }
     }
