@@ -70,18 +70,42 @@ class MainActivity : Activity() {
         return created
     }
 
-    /** Nome amigável quando o Android informa apenas o código comercial do modelo. */
+    /** Converte códigos comuns de modelo em nomes comerciais; mantém o código técnico separado no registro. */
     private fun readableDeviceName(): String {
-        val code = Build.MODEL.orEmpty().trim()
-        val normalized = code.uppercase()
-        return when (normalized) {
-            "2405CPCFBG" -> "POCO Pad"
-            else -> {
-                val maker = Build.MANUFACTURER.orEmpty().trim()
-                if (maker.isBlank()) code.ifBlank { "Dispositivo Android" }
-                else if (code.isBlank()) maker.replaceFirstChar { it.uppercase() }
-                else "${maker.replaceFirstChar { it.uppercase() }} $code"
-            }
+        val model = Build.MODEL.orEmpty().trim()
+        val normalized = model.uppercase()
+        val brand = (Build.BRAND.ifBlank { Build.MANUFACTURER }).trim()
+        val brandName = brand.replaceFirstChar { it.uppercase() }
+        val knownModels = mapOf(
+            "2405CPCFBG" to "POCO Pad",
+            "SM-A105M" to "Samsung Galaxy A10",
+            "SM-A105F" to "Samsung Galaxy A10",
+            "SM-A105G" to "Samsung Galaxy A10",
+            "SM-A105FN" to "Samsung Galaxy A10",
+            "SM-A125M" to "Samsung Galaxy A12",
+            "SM-A127M" to "Samsung Galaxy A12",
+            "SM-A145M" to "Samsung Galaxy A14",
+            "SM-A155M" to "Samsung Galaxy A15",
+            "SM-A165M" to "Samsung Galaxy A16",
+            "SM-A205M" to "Samsung Galaxy A20",
+            "SM-A305G" to "Samsung Galaxy A30",
+            "SM-A505G" to "Samsung Galaxy A50",
+            "SM-G973F" to "Samsung Galaxy S10",
+            "SM-G991B" to "Samsung Galaxy S21",
+            "SM-G996B" to "Samsung Galaxy S21+",
+            "SM-G998B" to "Samsung Galaxy S21 Ultra"
+        )
+        knownModels[normalized]?.let { return it }
+        val product = Build.PRODUCT.orEmpty().trim()
+        val device = Build.DEVICE.orEmpty().trim()
+        val usefulProduct = product.takeIf { it.isNotBlank() && !it.equals(normalized, true) }
+        return when {
+            model.isBlank() && brandName.isNotBlank() -> brandName
+            model.isBlank() -> "Dispositivo Android"
+            brandName.isNotBlank() -> "$brandName $model"
+            usefulProduct != null -> usefulProduct.replace('_', ' ').replace('-', ' ')
+            device.isNotBlank() -> device.replace('_', ' ').replace('-', ' ')
+            else -> model
         }
     }
 
