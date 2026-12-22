@@ -821,6 +821,112 @@ class OverlayService : Service() {
             accessorySize.progress=(prefs.getInt("accessory_size_$key",100)-20).coerceIn(0,280)
             accessoryRotation.progress=prefs.getInt("accessory_rotation_$key",0).coerceIn(0,360)
         }
+
+        var accessoryGestureEditing=false
+        val accessoryEditButton=button("Editar skin com gestos") {
+            accessoryGestureEditing=!accessoryGestureEditing
+            val target=cat
+            if(target!=null && ::catParams.isInitialized) {
+                catParams.flags = if(accessoryGestureEditing) {
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                } else {
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                }
+                runCatching { wm.updateViewLayout(target,catParams) }
+                if(accessoryGestureEditing) {
+                    target.setOnTouchListener(object: View.OnTouchListener {
+                        var previousX=0f
+                        var previousY=0f
+                        var previousDistance=0f
+                        var previousAngle=0f
+                        fun midpoint(event:MotionEvent):Pair<Float,Float> {
+                            val x=if(event.pointerCount>1) (event.getX(0)+event.getX(1))/2f else event.getX(0)
+                            val y=if(event.pointerCount>1) (event.getY(0)+event.getY(1))/2f else event.getY(0)
+                            return target.accessoryScenePoint(x,y)
+                        }
+                        fun distance(event:MotionEvent):Float {
+                            if(event.pointerCount<2) return 0f
+                            val dx=event.getX(1)-event.getX(0)
+                            val dy=event.getY(1)-event.getY(0)
+                            return kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
+                        }
+                        fun angle(event:MotionEvent):Float {
+                            if(event.pointerCount<2) return 0f
+                            return Math.toDegrees(kotlin.math.atan2((event.getY(1)-event.getY(0)).toDouble(),(event.getX(1)-event.getX(0)).toDouble())).toFloat()
+                        }
+                        override fun onTouch(view:View,event:MotionEvent):Boolean {
+                            when(event.actionMasked) {
+                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                                    val mid=midpoint(event)
+                                    previousX=mid.first
+                                    previousY=mid.second
+                                    previousDistance=distance(event)
+                                    previousAngle=angle(event)
+                                    return true
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    if(selectedAccessoryFile==null) return true
+                                    val mid=midpoint(event)
+                                    val dx=mid.first-previousX
+                                    val dy=mid.second-previousY
+                                    val nowDistance=distance(event)
+                                    val scaleFactor=if(event.pointerCount>1 && previousDistance>0f) nowDistance/previousDistance else 1f
+                                    val nowAngle=angle(event)
+                                    var rotationDelta=if(event.pointerCount>1) nowAngle-previousAngle else 0f
+                                    if(rotationDelta>180f) rotationDelta-=360f
+                                    if(rotationDelta< -180f) rotationDelta+=360f
+                                    val key=selectedAccessoryFile ?: "none"
+                                    val x=(prefs.getInt("accessory_x_$key",0)+dx).toInt().coerceIn(-306,306)
+                                    val y=(prefs.getInt("accessory_y_$key",0)+dy).toInt().coerceIn(-177,177)
+                                    val size=(prefs.getInt("accessory_size_$key",100)*scaleFactor).toInt().coerceIn(20,300)
+                                    val rotation=((prefs.getInt("accessory_rotation_$key",0)+rotationDelta.toInt())%360+360)%360
+                                    prefs.edit().putInt("accessory_x_$key",x).putInt("accessory_y_$key",y)
+                                        .putInt("accessory_size_$key",size).putInt("accessory_rotation_$key",rotation).apply()
+                                    target.setAccessoryPosition(x,y,size)
+                                    target.setAccessoryRotation(rotation)
+                                    accessoryX.progress=(x+306).coerceIn(0,612)
+                                    accessoryY.progress=(y+177).coerceIn(0,354)
+                                    accessorySize.progress=(size-20).coerceIn(0,280)
+                                    accessoryRotation.progress=rotation
+                                    previousX=mid.first
+                                    previousY=mid.second
+                                    previousDistance=nowDistance
+                                    previousAngle=nowAngle
+                                    return true
+                                }
+                                MotionEvent.ACTION_POINTER_UP -> {
+                                    val remaining=if(event.actionIndex==0) 1 else 0
+                                    val mid=target.accessoryScenePoint(event.getX(remaining),event.getY(remaining))
+                                    previousX=mid.first
+                                    previousY=mid.second
+                                    previousDistance=0f
+                                    previousAngle=0f
+                                    return true
+                                }
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> return true
+                            }
+                            return true
+                        }
+                    })
+                } else {
+                    target.setOnTouchListener(null)
+                }
+            }
+            accessoryEditButton.text=if(accessoryGestureEditing) "Concluir edição" else "Editar skin com gestos"
+        }
+        settingsPanel.addView(accessoryEditButton,LinearLayout.LayoutParams(-1,dp(44)))
+        val resetAccessoryButton=button("Restaurar posição desta skin") {
+            val key=selectedAccessoryFile ?: "none"
+            prefs.edit().remove("accessory_x_$key").remove("accessory_y_$key")
+                .remove("accessory_size_$key").remove("accessory_rotation_$key").apply()
+            cat?.setAccessoryPosition(0,0,100)
+            cat?.setAccessoryRotation(0)
+            refreshAccessoryAdjustments?.invoke(selectedAccessoryFile)
+        }
+        settingsPanel.addView(resetAccessoryButton,LinearLayout.LayoutParams(-1,dp(40)))
+        label("No modo de edição: um dedo move; dois dedos redimensionam e giram livremente. Cada skin salva seus próprios ajustes.",11f).also {
+            settingsPanel.addView(it,LinearLayout.LayoutParams(-1,-2))
+        }
     
         faceSection=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
