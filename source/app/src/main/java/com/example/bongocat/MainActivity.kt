@@ -61,6 +61,30 @@ class MainActivity : Activity() {
     private var skipResumeRefresh = false
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
 
+    /** Identificador aleatório por instalação; não usa IMEI, serial ou localização. */
+    private fun deviceInstallationId(): String {
+        val existing = prefs.getString("device_installation_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("device_installation_id", created).commit()
+        return created
+    }
+
+    /** Nome amigável quando o Android informa apenas o código comercial do modelo. */
+    private fun readableDeviceName(): String {
+        val code = Build.MODEL.orEmpty().trim()
+        val normalized = code.uppercase()
+        return when (normalized) {
+            "2405CPCFBG" -> "POCO Pad"
+            else -> {
+                val maker = Build.MANUFACTURER.orEmpty().trim()
+                if (maker.isBlank()) code.ifBlank { "Dispositivo Android" }
+                else if (code.isBlank()) maker.replaceFirstChar { it.uppercase() }
+                else "${maker.replaceFirstChar { it.uppercase() }} $code"
+            }
+        }
+    }
+
     private lateinit var rootFrame: FrameLayout
     private var scroll: ScrollView? = null
     private var pageContainer: View? = null
@@ -691,7 +715,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             .put("action", "login")
                             .put("username", userValue)
                             .put("password", passValue)
-                            .put("device_model", android.os.Build.MODEL ?: "Desconhecido"))
+                            .put("device_model", Build.MODEL ?: "Desconhecido")
+                            .put("device_name", readableDeviceName())
+                            .put("android_version", Build.VERSION.RELEASE ?: "Desconhecido")
+                            .put("device_installation_id", deviceInstallationId()))
                         val status = result.optInt("_http_status", 500)
                         val token = result.optString("token", "")
                         runOnUiThread {
