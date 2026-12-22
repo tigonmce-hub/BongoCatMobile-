@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -42,7 +43,7 @@ import java.security.KeyStore
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
     // (por exemplo, rotação); não grava o token em SharedPreferences.
-    private data class RetainedState(val screen: Int, val betaToken: String?, val betaRole: String)
+    private data class RetainedState(val screen: Int, val betaToken: String?, val betaRole: String, val desktopMode: Boolean, val aiHistoryJson: String)
 
     private var pendingTextureKind = "keyboard"
     private val PICK_ACCESSORY = 402
@@ -62,6 +63,8 @@ class MainActivity : Activity() {
 
     private lateinit var rootFrame: FrameLayout
     private var scroll: ScrollView? = null
+    private var pageContainer: View? = null
+    private var desktopMode = false
     private var content: LinearLayout? = null
     private var insetTop = 0
     private var insetBottom = 0
@@ -320,12 +323,69 @@ class MainActivity : Activity() {
             10 -> buildCreatorPanel(c)
             else -> buildHome(c)
         }
-        val contentWidth = min(resources.displayMetrics.widthPixels, dp(560))
+        if (screen >= 6) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
+        val contentWidth = if (desktopMode && screen >= 6) MATCH else min(resources.displayMetrics.widthPixels, dp(560))
         return ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             addView(c, FrameLayout.LayoutParams(contentWidth, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
         }
+    }
+
+    private fun buildAppTopBar(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = GlassUi.glass(context, 20f, strong = true)
+        addView(txt("BOMBI", 15f, GlassUi.ink, 800, 0.08f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 5))
+        addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 5))
+        addView(btn(if (desktopMode) "▣ Mobile" else "▣ Desktop", Look.PRIMARY) { toggleInterfaceMode() }, lp(WRAP, WRAP))
+    }
+
+    private fun toggleInterfaceMode() {
+        desktopMode = !desktopMode
+        prefs.edit().putBoolean("desktop_mode", desktopMode).apply()
+        requestedOrientation = if (desktopMode) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        Toast.makeText(this, if (desktopMode) "Modo Desktop ativado" else "Modo Mobile ativado", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun buildDesktopRail(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(10), dp(16), dp(10), dp(16))
+        background = GlassUi.glass(context, 22f, strong = true)
+        addView(txt("BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
+        addView(txt("DESKTOP", 10f, GlassUi.accent, 700, 0.12f), lp(MATCH, WRAP, bottom = 18))
+        fun item(label: String, target: Int) {
+            addView(btn(label, if (screen == target) Look.PRIMARY else Look.GLASS) {
+                if (target == 7 || target == 8 || target == 9) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
+            }, lp(MATCH, WRAP, bottom = 7))
+        }
+        item("⌂  Início", 6)
+        item("🤖  Bombi IA", 7)
+        item("◉  Comunidade", 8)
+        item("▤  Publicações", 8)
+        item("🎡  Roleta", 9)
+        item("⚙  Configurações", 6)
+        item("✦  Personalização", 6)
+        addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+        addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
+    }
+
+    private fun buildDesktopContextPanel(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), dp(16), dp(12), dp(16))
+        background = GlassUi.glass(context, 22f, strong = true)
+        addView(txt("SUA CONTA", 10.5f, GlassUi.accent, 700, 0.1f))
+        addView(txt(aiProfile.optString("name", "Bombi Lover"), 16f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 8))
+        addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
+        addView(divider(), lp(MATCH, 1, top = 14, bottom = 14))
+        addView(txt("ATALHOS", 10.5f, GlassUi.accent, 700, 0.1f))
+        addView(btn("Nova conversa", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 8))
+        addView(btn("Abrir perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(MATCH, WRAP, top = 8))
+        addView(btn("Roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 8))
+        addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+        addView(txt("Bombi Cat Mobile 4.0", 11f, GlassUi.muted, 600))
     }
 
     private fun applyInsets() {
@@ -334,10 +394,20 @@ class MainActivity : Activity() {
 
     private fun render(animate: Boolean = false, forward: Boolean = true) {
         animating = animate
-        scroll?.let { rootFrame.removeView(it) }
+        pageContainer?.let { rootFrame.removeView(it) }
         val sv = buildPage()
         scroll = sv
-        rootFrame.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
+        val container: View = if (desktopMode && screen >= 6) {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(166), MATCH).apply { rightMargin = dp(10) })
+                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = dp(10) })
+                addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(210), MATCH))
+            }
+        } else sv
+        pageContainer = container
+        rootFrame.addView(container, FrameLayout.LayoutParams(MATCH, MATCH))
 
         applyInsets()
         if (animate) {
@@ -1057,6 +1127,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 sendAiMessage(message) { reply ->
                     aiHistory.add(JSONObject().put("role", "user").put("content", message))
                     aiHistory.add(JSONObject().put("role", "assistant").put("content", reply))
+                    while (aiHistory.size > 40) aiHistory.removeAt(0)
+                    prefs.edit().putString("ai_history_${betaSessionToken?.hashCode() ?: 0}", org.json.JSONArray(aiHistory).toString()).apply()
                     go(7)
                 }
             }
@@ -1826,6 +1898,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val retained = lastNonConfigurationInstance as? RetainedState
         betaSessionToken = retained?.betaToken ?: if (hasCurrentLegalConsent()) loadBetaSessionToken() else null
         betaRole = retained?.betaRole ?: "beta"
+        desktopMode = retained?.desktopMode ?: prefs.getBoolean("desktop_mode", false)
+        val savedHistory = retained?.aiHistoryJson ?: prefs.getString("ai_history_${betaSessionToken?.hashCode() ?: 0}", null)
+        if (!savedHistory.isNullOrBlank()) try {
+            val array = org.json.JSONArray(savedHistory)
+            aiHistory.clear()
+            for (i in 0 until array.length()) array.optJSONObject(i)?.let { aiHistory.add(it) }
+        } catch (_: Exception) { aiHistory.clear() }
+        if (desktopMode) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         screen = retained?.screen ?: when {
             !hasCurrentLegalConsent() -> -2
             betaSessionToken != null -> if (prefs.getBoolean("intro_done", false)) 6 else 0
@@ -1852,7 +1932,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     override fun onRetainNonConfigurationInstance(): Any? {
-        return RetainedState(screen, betaSessionToken, betaRole)
+        return RetainedState(screen, betaSessionToken, betaRole, desktopMode, org.json.JSONArray(aiHistory).toString())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
