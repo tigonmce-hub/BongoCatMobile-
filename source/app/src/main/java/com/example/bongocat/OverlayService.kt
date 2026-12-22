@@ -735,7 +735,7 @@ class OverlayService : Service() {
                 gravity=Gravity.CENTER
                 setPadding(dp(5),dp(5),dp(5),dp(5))
                 tag=fileName ?: "none"
-                background=GlassUi.selectable(this@OverlayService,12f,tag== (storedAccessory ?: "none"))
+                background=GlassUi.selectable(this@OverlayService,12f,tag== (selectedAccessoryFile ?: "none"))
                 setOnClickListener {
                     selectedAccessoryFile=fileName
                     refreshAccessoryAdjustments?.invoke(fileName)
