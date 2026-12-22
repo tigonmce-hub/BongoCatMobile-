@@ -726,7 +726,7 @@ class OverlayService : Service() {
             "Sayajin" to "sayadin.png",
             "Tímido" to "timido.png"
         )
-        val storedAccessory=prefs.getString("accessory_skin",null)
+        var selectedAccessoryFile=prefs.getString("accessory_skin",null)
         val accessoryCards=mutableListOf<LinearLayout>()
         fun addAccessoryCard(title:String,fileName:String?) {
             val card=LinearLayout(this).apply {
@@ -736,6 +736,7 @@ class OverlayService : Service() {
                 tag=fileName ?: "none"
                 background=GlassUi.selectable(this@OverlayService,12f,tag== (storedAccessory ?: "none"))
                 setOnClickListener {
+                    selectedAccessoryFile=fileName
                     if(fileName==null) {
                         prefs.edit().remove("accessory_skin").apply()
                         cat?.setAccessoryAsset(null)
@@ -743,6 +744,13 @@ class OverlayService : Service() {
                         prefs.edit().putString("accessory_skin",fileName).apply()
                         cat?.setAccessoryAsset(fileName)
                     }
+                    val suffix=fileName ?: "none"
+                    val x=prefs.getInt("accessory_x_$suffix",0)
+                    val y=prefs.getInt("accessory_y_$suffix",0)
+                    val size=prefs.getInt("accessory_size_$suffix",100)
+                    val rotation=prefs.getInt("accessory_rotation_$suffix",0)
+                    cat?.setAccessoryPosition(x,y,size)
+                    cat?.setAccessoryRotation(rotation)
                     accessoryCards.forEach { item ->
                         item.background=GlassUi.selectable(this@OverlayService,12f,item.tag==(fileName ?: "none"))
                     }
@@ -780,6 +788,38 @@ class OverlayService : Service() {
         accessorySkins.forEach { (title,fileName) -> addAccessoryCard(title,fileName) }
         accessorySkinScroller.addView(accessorySkinRow)
         settingsPanel.addView(accessorySkinScroller,LinearLayout.LayoutParams(-1,dp(80)))
+
+        sectionHeader(settingsPanel,"AJUSTE FINO DA SKIN PNG")
+        label("Selecione uma skin e ajuste tamanho, posição e inclinação. Os ajustes ficam salvos por skin.",11f).also { settingsPanel.addView(it,LinearLayout.LayoutParams(-1,-2)) }
+        val initialKey=selectedAccessoryFile ?: "none"
+        val accessoryX=addSlider(settingsPanel,"Mover para esquerda / direita",240,prefs.getInt("accessory_x_$initialKey",0)+120){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-120
+            prefs.edit().putInt("accessory_x_$key",v).apply()
+            cat?.setAccessoryPosition(v,prefs.getInt("accessory_y_$key",0),prefs.getInt("accessory_size_$key",100))
+        }
+        val accessoryY=addSlider(settingsPanel,"Mover para cima / baixo",200,prefs.getInt("accessory_y_$initialKey",0)+100){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-100
+            prefs.edit().putInt("accessory_y_$key",v).apply()
+            cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),v,prefs.getInt("accessory_size_$key",100))
+        }
+        val accessorySize=addSlider(settingsPanel,"Tamanho da skin PNG",150,prefs.getInt("accessory_size_$initialKey",100)-30){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value+30
+            prefs.edit().putInt("accessory_size_$key",v).apply()
+            cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),prefs.getInt("accessory_y_$key",0),v)
+        }
+        val accessoryRotation=addSlider(settingsPanel,"Inclinar para os lados",90,prefs.getInt("accessory_rotation_$initialKey",0)+45){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-45
+            prefs.edit().putInt("accessory_rotation_$key",v).apply()
+            cat?.setAccessoryRotation(v)
+        }
+        fun refreshAccessoryAdjustments(fileName:String?) {
+            val key=fileName ?: "none"
+            accessoryX.progress=(prefs.getInt("accessory_x_$key",0)+120).coerceIn(0,240)
+            accessoryY.progress=(prefs.getInt("accessory_y_$key",0)+100).coerceIn(0,200)
+            accessorySize.progress=(prefs.getInt("accessory_size_$key",100)-30).coerceIn(0,150)
+            accessoryRotation.progress=(prefs.getInt("accessory_rotation_$key",0)+45).coerceIn(0,90)
+        }
+        accessoryCards.forEach { card -> card.setOnClickListener { refreshAccessoryAdjustments(selectedAccessoryFile) } }
     
         faceSection=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
@@ -970,7 +1010,12 @@ class OverlayService : Service() {
             listOf("keyboard","mouse","mousepad","background","accessory").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
             }
-            prefs.getString("accessory_skin",null)?.let { setAccessoryAsset(it) }
+            prefs.getString("accessory_skin",null)?.let { fileName ->
+                setAccessoryAsset(fileName)
+                val key=fileName
+                cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),prefs.getInt("accessory_y_$key",0),prefs.getInt("accessory_size_$key",100))
+                cat?.setAccessoryRotation(prefs.getInt("accessory_rotation_$key",0))
+            }
         }
         // A barra tem mais controles do que cabem em celulares estreitos.
         // Mantém todos acessíveis com rolagem horizontal em vez de cortar o botão Fechar.
