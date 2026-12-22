@@ -96,13 +96,28 @@ class CatOverlayView(context: Context) : View(context) {
     private var accessoryRotation = 0f
 
     fun setAccessoryPosition(x:Int,y:Int,size:Int) {
-        accessoryOffsetX = x.coerceIn(-120,120).toFloat()
-        accessoryOffsetY = y.coerceIn(-100,100).toFloat()
-        accessorySize = size.coerceIn(30,180) / 100f
+        accessoryOffsetX = x.coerceIn(-306,306).toFloat()
+        accessoryOffsetY = y.coerceIn(-177,177).toFloat()
+        accessorySize = size.coerceIn(20,300) / 100f
         invalidate()
     }
 
-    fun setAccessoryRotation(degrees:Int) { accessoryRotation = degrees.coerceIn(-45,45).toFloat(); invalidate() }
+    fun setAccessoryRotation(degrees:Int) { accessoryRotation = ((degrees % 360 + 360) % 360).toFloat(); invalidate() }
+
+    fun applyAccessoryGesture(dxScene:Float, dyScene:Float, scaleFactor:Float, rotationDelta:Float) {
+        accessoryOffsetX = (accessoryOffsetX + dxScene).coerceIn(-306f,306f)
+        accessoryOffsetY = (accessoryOffsetY + dyScene).coerceIn(-177f,177f)
+        accessorySize = (accessorySize * scaleFactor).coerceIn(0.2f,3f)
+        accessoryRotation = (accessoryRotation + rotationDelta + 360f) % 360f
+        invalidate()
+    }
+
+    fun accessoryScenePoint(viewX:Float, viewY:Float): Pair<Float,Float> {
+        val sceneScale = min(width/612f, height/354f).coerceAtLeast(0.001f)
+        val sceneLeft = (width - 612f*sceneScale)/2f
+        val sceneTop = (height - 354f*sceneScale)/2f
+        return Pair(((viewX-sceneLeft)/sceneScale).coerceIn(0f,612f), ((viewY-sceneTop)/sceneScale).coerceIn(0f,354f))
+    }
 
     private fun drawAccessory(canvas: Canvas) {
         val bmp = textures["accessory"] ?: return
@@ -113,9 +128,10 @@ class CatOverlayView(context: Context) : View(context) {
         val targetWidth = bmp.width * scale
         val targetHeight = bmp.height * scale
         val centerX = 306f + accessoryOffsetX
-        val top = 8f + accessoryOffsetY
+        val centerY = 177f + accessoryOffsetY
+        val top = centerY-targetHeight/2f
         canvas.save()
-        canvas.rotate(accessoryRotation, centerX, top+targetHeight/2f)
+        canvas.rotate(accessoryRotation, centerX, centerY)
         canvas.drawBitmap(bmp, null, RectF(centerX-targetWidth/2f, top, centerX+targetWidth/2f, top+targetHeight),
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         canvas.restore()
