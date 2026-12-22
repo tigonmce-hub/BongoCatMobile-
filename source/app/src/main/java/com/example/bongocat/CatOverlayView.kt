@@ -93,6 +93,7 @@ class CatOverlayView(context: Context) : View(context) {
     private var accessoryOffsetX = 0f
     private var accessoryOffsetY = 0f
     private var accessorySize = 1f
+    private var accessoryRotation = 0f
 
     fun setAccessoryPosition(x:Int,y:Int,size:Int) {
         accessoryOffsetX = x.coerceIn(-120,120).toFloat()
@@ -100,6 +101,8 @@ class CatOverlayView(context: Context) : View(context) {
         accessorySize = size.coerceIn(30,180) / 100f
         invalidate()
     }
+
+    fun setAccessoryRotation(degrees:Int) { accessoryRotation = degrees.coerceIn(-45,45).toFloat(); invalidate() }
 
     private fun drawAccessory(canvas: Canvas) {
         val bmp = textures["accessory"] ?: return
@@ -111,8 +114,11 @@ class CatOverlayView(context: Context) : View(context) {
         val targetHeight = bmp.height * scale
         val centerX = 306f + accessoryOffsetX
         val top = 8f + accessoryOffsetY
+        canvas.save()
+        canvas.rotate(accessoryRotation, centerX, top+targetHeight/2f)
         canvas.drawBitmap(bmp, null, RectF(centerX-targetWidth/2f, top, centerX+targetWidth/2f, top+targetHeight),
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
     }
 
     fun setTexture(kind:String,uri:Uri?){
