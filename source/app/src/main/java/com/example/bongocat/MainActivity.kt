@@ -317,10 +317,8 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
-            7 -> buildAiAssistant(c)
             8 -> buildProfile(c)
             9 -> buildDailyRoulette(c)
-            10 -> buildCreatorPanel(c)
             11 -> buildDesktopSettingsPage(c)
             12 -> buildDesktopCustomizationPage(c)
             else -> buildHome(c)
@@ -341,7 +339,6 @@ class MainActivity : Activity() {
         background = GlassUi.glass(context, 20f, strong = true)
         addView(txt("BOMBI", 15f, GlassUi.ink, 800, 0.08f), LinearLayout.LayoutParams(0, WRAP, 1f))
         if (!desktopMode) {
-            addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 5))
             addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 5))
         }
         addView(btn(if (desktopMode) "▣ Mobile" else "▣ Desktop", Look.PRIMARY) { toggleInterfaceMode() }, lp(WRAP, WRAP))
@@ -366,12 +363,10 @@ class MainActivity : Activity() {
             }, lp(MATCH, WRAP, bottom = 7))
         }
         item("⌂  Início", 6)
-        item("🤖  Bombi IA", 7, true)
         item("◉  Perfil e comunidade", 8, true)
         item("🎡  Roleta diária", 9, true)
         item("⚙  Configurações", 11)
         item("✦  Personalização", 12)
-        if (betaRole == "creator_admin") item("✧  Creator Studio", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
     }
@@ -385,7 +380,6 @@ class MainActivity : Activity() {
         addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
         addView(divider(), lp(MATCH, 1, top = 14, bottom = 14))
         addView(txt("ATALHOS", 10.5f, GlassUi.accent, 700, 0.1f))
-        addView(btn("Nova conversa", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 8))
         addView(btn("Abrir perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(MATCH, WRAP, top = 8))
         addView(btn("Roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 8))
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
@@ -1335,80 +1329,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             if (id != "frame_rainbow") frames.addView(divider(54))
         }
 
-        if (betaRole == "creator_admin") {
-            creatorRequest(JSONObject().put("action", "catalog-list")) { result ->
-                val items = result.optJSONArray("items") ?: return@creatorRequest
-                for (i in 0 until items.length()) {
-                    val item = items.optJSONObject(i) ?: continue
-                    if (item.optString("kind") != "frame" || !item.optBoolean("is_published")) continue
-                    val id = item.optString("slug")
-                    if (frameNames.any { it.first == id }) continue
-                    val label = "🖼️ " + item.optString("title")
-                    frames.addView(divider(54))
-                    frames.addView(listRow("🖼️", label, "Item do catálogo • Criador") {
-                        prefs.edit().putString("profile_frame", id).apply()
-                        Toast.makeText(this, label + " selecionada", Toast.LENGTH_SHORT).show()
-                        refresh()
-                    })
-                }
-            }
-        }
-
         root.addView(frames, lp(MATCH, WRAP, top = 14))
-        val communityLooks = card()
-        communityLooks.addView(txt("FONTES E ACESSÓRIOS DA COMUNIDADE", 11.5f, GlassUi.accent, 700, 0.08f))
-        communityLooks.addView(txt("Itens publicados pelo Creator Studio aparecem aqui.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
-        val lookList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        communityLooks.addView(lookList, lp(MATCH, WRAP, top = 8))
-        publicCatalogRequest { items ->
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val kind = item.optString("kind")
-                val title = item.optString("title")
-                val asset = item.optString("asset_uri")
-                if (kind == "font") {
-                    lookList.addView(listRow("🔤", title, "Fonte de perfil") {
-                        if (asset.startsWith("http")) {
-                            prefs.edit().putString("profile_font", item.optString("slug")).apply()
-                            Toast.makeText(this, "Fonte selecionada. A aplicação visual completa depende da integração do arquivo ao tema.", Toast.LENGTH_LONG).show()
-                            refresh()
-                        } else Toast.makeText(this, "Esta fonte ainda não tem arquivo associado.", Toast.LENGTH_SHORT).show()
-                    })
-                } else if (kind == "accessory" && asset.isNotBlank()) {
-                    lookList.addView(listRow("🎀", title, "Aplicar acessório ao Bombi") {
-                        prefs.edit().putString("texture_accessory", asset).apply()
-                        sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_URI, asset))
-                        Toast.makeText(this, "Acessório aplicado.", Toast.LENGTH_SHORT).show()
-                    })
-                }
-            }
-            if (lookList.childCount == 0) lookList.addView(txt("Ainda não há fontes ou acessórios publicados.", 12.5f, GlassUi.muted))
-        }
-        root.addView(communityLooks, lp(MATCH, WRAP, top = 14))
-
-
-        val png = card()
-        png.addView(txt("ACESSÓRIOS PNG", 11.5f, GlassUi.accent, 700, 0.08f))
-        png.addView(txt("Adicione uma coroa ou outro PNG transparente por cima do Bombi.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
-        png.addView(listRow("👑", "Escolher acessório PNG", "Importar da galeria") { chooseAccessory() })
-        png.addView(divider(54))
-        png.addView(listRow("↕️", "Ajustar acessório", "Mudar posição e tamanho") { adjustAccessory() })
-        png.addView(divider(54))
-        png.addView(listRow("✕", "Remover acessório", "Retirar o PNG atual") {
-            prefs.edit().remove("texture_accessory").apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
-            Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
-        })
-        root.addView(png, lp(MATCH, WRAP, top = 14))
-
-        if (betaRole == "creator_admin") {
-            val admin = card()
-            admin.addView(chip("ACESSO ESPECIAL", GlassUi.accent))
-            admin.addView(txt("Bombi Creator Studio", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 10))
-            admin.addView(txt("Gerencie molduras, fontes e acessórios do catálogo oficial.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
-            admin.addView(btn("Abrir painel de criação  →", Look.PRIMARY) { go(10) }, lp(MATCH, WRAP, top = 14))
-            root.addView(admin, lp(MATCH, WRAP, top = 16))
-        }
         buildSocialSection(root)
     }
 
@@ -1991,7 +1912,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             screen == -2 -> super.onBackPressed()
             screen == -1 -> go(-2)
             screen == 10 -> go(8)
-            screen == 8 || screen == 9 || screen == 7 -> go(6)
+            screen == 8 || screen == 9 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()

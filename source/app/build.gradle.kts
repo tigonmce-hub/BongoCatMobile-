@@ -14,11 +14,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.bongocat.beta"
+        applicationId = "com.example.bongocat.beta.users"
         minSdk = 26
         targetSdk = 34
         versionCode = 40
-        versionName = "4.0.0-dual-ui"
+        versionName = "4.0.0-users-beta"
     }
 
     buildTypes {
