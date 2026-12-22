@@ -1,0 +1,240 @@
+name: Integrar 11 skins PNG do Bombi
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/christmas-edition-2026-ai-social
+    paths:
+      - ".github/workflows/integrate-skins.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout da versão com Bombi IA
+        uses: actions/checkout@v4
+        with:
+          ref: feature/christmas-edition-2026-ai-social
+          fetch-depth: 0
+
+      - name: Obter o pacote de skins da branch main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git show origin/main:detalhe_skins_organizado.zip > "$RUNNER_TEMP/detalhe_skins_organizado.zip"
+          mkdir -p "$RUNNER_TEMP/skins"
+          unzip -q "$RUNNER_TEMP/detalhe_skins_organizado.zip" -d "$RUNNER_TEMP/skins"
+
+      - name: Integrar assets e seletor sem tocar nos movimentos
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import os, re
+
+          root = Path("source/app/src/main")
+          assets = root / "assets" / "skins"
+          assets.mkdir(parents=True, exist_ok=True)
+          source_zip_root = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "skins"
+          files = {
+              "chapeu-de-palha": "chapeu de palha skin.png",
+              "chapeu-pixel": "chapeu pixel skin.png",
+              "coroa-real": "coroa real skin.png",
+              "funk": "funk skin.png",
+              "jogo-de-blocos": "jogo de blocos skin.png",
+              "kratos": "kratos skin.png",
+              "ninja": "ninja skin.png",
+              "pato": "pato skin.png",
+              "pirata": "pirata skin.png",
+              "sayadin": "sayadin skin.png",
+              "timido": "timido skin.png",
+          }
+          found = []
+          for slug, filename in files.items():
+              candidates = list(source_zip_root.rglob(filename))
+              if len(candidates) != 1:
+                  raise SystemExit(f"PNG esperado não encontrado de forma única: {filename} ({len(candidates)})")
+              with Image.open(candidates[0]) as im:
+                  rgba = im.convert("RGBA")
+                  bbox = rgba.getbbox()
+                  if bbox:
+                      rgba = rgba.crop(bbox)
+                  rgba.save(assets / f"{slug}.png", format="PNG", optimize=True)
+              found.append(slug)
+          if len(found) != 11:
+              raise SystemExit(f"Esperadas 11 skins, encontradas {len(found)}")
+
+          cat_path = root / "java/com/example/bongocat/CatOverlayView.kt"
+          cat = cat_path.read_text()
+          marker = "    private fun drawTexture(c:Canvas,kind:String,shape:Path){"
+          if "fun setAccessoryAsset(fileName:String?)" not in cat:
+              method = r'''
+              fun setAccessoryAsset(fileName:String?){
+                  val generation=(textureGenerations["accessory"]?:0)+1
+                  textureGenerations["accessory"]=generation
+                  if(fileName.isNullOrBlank()){
+                      textures.remove("accessory")?.let { old -> if(!old.isRecycled) old.recycle() }
+                      invalidate()
+                      return
+                  }
+                  Thread({
+                      val decoded=runCatching {
+                          context.assets.open("skins/$fileName").use { BitmapFactory.decodeStream(it) }
+                      }.getOrNull()
+                      textureMainHandler.post {
+                          if(textureGenerations["accessory"]!=generation){
+                              decoded?.takeUnless{it.isRecycled}?.recycle()
+                          } else {
+                              textures.remove("accessory")?.let { old -> if(!old.isRecycled) old.recycle() }
+                              if(decoded!=null && !decoded.isRecycled) textures["accessory"]=decoded
+                              invalidate()
+                          }
+                      }
+                  },"BombiSkinAssetDecode").start()
+              }
+
+          '''
+              if marker not in cat:
+                  raise SystemExit("Ponto de inserção do CatOverlayView não encontrado")
+              cat = cat.replace(marker, method + marker, 1)
+
+          old_draw = '''        val targetWidth = 112f * accessorySize
+                  val targetHeight = (targetWidth * bmp.height.toFloat() / bmp.width.toFloat()).coerceAtMost(115f * accessorySize)
+                  val centerX = 306f + accessoryOffsetX
+                  val top = 8f + accessoryOffsetY
+                  canvas.drawBitmap(bmp, null, RectF(centerX-targetWidth/2f, top, centerX+targetWidth/2f, top+targetHeight),
+                      Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))'''
+          new_draw = '''        val maxWidth = 142f * accessorySize
+                  val maxHeight = 118f * accessorySize
+                  val scale = min(maxWidth / bmp.width.toFloat(), maxHeight / bmp.height.toFloat())
+                  val targetWidth = bmp.width * scale
+                  val targetHeight = bmp.height * scale
+                  val centerX = 306f + accessoryOffsetX
+                  val top = 8f + accessoryOffsetY
+                  canvas.drawBitmap(bmp, null, RectF(centerX-targetWidth/2f, top, centerX+targetWidth/2f, top+targetHeight),
+                      Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))'''
+          if new_draw not in cat:
+              if old_draw not in cat:
+                  raise SystemExit("Bloco de desenho do acessório não corresponde ao código esperado")
+              cat = cat.replace(old_draw, new_draw, 1)
+          cat_path.write_text(cat)
+
+          service_path = root / "java/com/example/bongocat/OverlayService.kt"
+          service = service_path.read_text()
+          ui_marker = '        settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))'
+          if "SKINS PNG • CLASSIC E MVER" not in service:
+              ui = r'''
+                  sectionHeader(settingsPanel,"SKINS PNG • CLASSIC E MVER")
+                  val accessorySkinScroller=HorizontalScrollView(this).apply {
+                      isHorizontalScrollBarEnabled=false
+                      overScrollMode=View.OVER_SCROLL_NEVER
+                  }
+                  val accessorySkinRow=LinearLayout(this).apply {
+                      orientation=LinearLayout.HORIZONTAL
+                      gravity=Gravity.CENTER_VERTICAL
+                      setPadding(dp(2),dp(3),dp(2),dp(5))
+                  }
+                  val accessorySkins=listOf(
+                      "Chapéu de palha" to "chapeu-de-palha.png",
+                      "Chapéu pixel" to "chapeu-pixel.png",
+                      "Coroa real" to "coroa-real.png",
+                      "Funk" to "funk.png",
+                      "Jogo de blocos" to "jogo-de-blocos.png",
+                      "Kratos" to "kratos.png",
+                      "Ninja" to "ninja.png",
+                      "Pato" to "pato.png",
+                      "Pirata" to "pirata.png",
+                      "Sayajin" to "sayadin.png",
+                      "Tímido" to "timido.png"
+                  )
+                  val storedAccessory=prefs.getString("accessory_skin",null)
+                  val accessoryCards=mutableListOf<LinearLayout>()
+                  fun addAccessoryCard(title:String,fileName:String?) {
+                      val card=LinearLayout(this).apply {
+                          orientation=LinearLayout.VERTICAL
+                          gravity=Gravity.CENTER
+                          setPadding(dp(5),dp(5),dp(5),dp(5))
+                          tag=fileName ?: "none"
+                          background=GlassUi.selectable(this@OverlayService,12f,tag== (storedAccessory ?: "none"))
+                          setOnClickListener {
+                              if(fileName==null) {
+                                  prefs.edit().remove("accessory_skin").apply()
+                                  cat?.setAccessoryAsset(null)
+                              } else {
+                                  prefs.edit().putString("accessory_skin",fileName).apply()
+                                  cat?.setAccessoryAsset(fileName)
+                              }
+                              accessoryCards.forEach { item ->
+                                  item.background=GlassUi.selectable(this@OverlayService,12f,item.tag==(fileName ?: "none"))
+                              }
+                          }
+                      }
+                      if(fileName!=null) {
+                          val preview=ImageView(this).apply {
+                              runCatching {
+                                  assets.open("skins/$fileName").use { BitmapFactory.decodeStream(it) }
+                              }.getOrNull()?.let { setImageBitmap(it) }
+                              scaleType=ImageView.ScaleType.FIT_CENTER
+                              contentDescription="Prévia de $title"
+                          }
+                          card.addView(preview,LinearLayout.LayoutParams(dp(58),dp(44)))
+                      } else {
+                          card.addView(TextView(this).apply {
+                              text="✕"
+                              textSize=22f
+                              gravity=Gravity.CENTER
+                              setTextColor(Color.rgb(90,70,90))
+                          },LinearLayout.LayoutParams(dp(58),dp(44)))
+                      }
+                      card.addView(TextView(this).apply {
+                          text=title
+                          textSize=9.5f
+                          gravity=Gravity.CENTER
+                          setTextColor(Color.rgb(70,56,78))
+                          typeface=GlassUi.font(600)
+                          setPadding(0,dp(3),0,0)
+                      },LinearLayout.LayoutParams(-1,-2))
+                      accessoryCards.add(card)
+                      accessorySkinRow.addView(card,LinearLayout.LayoutParams(dp(76),dp(72)).apply { rightMargin=dp(6) })
+                  }
+                  addAccessoryCard("Sem PNG",null)
+                  accessorySkins.forEach { (title,fileName) -> addAccessoryCard(title,fileName) }
+                  accessorySkinScroller.addView(accessorySkinRow)
+                  settingsPanel.addView(accessorySkinScroller,LinearLayout.LayoutParams(-1,dp(80)))
+              '''
+              if ui_marker not in service:
+                  raise SystemExit("Ponto de inserção do seletor PNG não encontrado")
+              service = service.replace(ui_marker, ui_marker + "\n" + ui, 1)
+
+          restore_marker = '''            listOf("keyboard","mouse","mousepad","background","accessory").forEach { kind ->
+                          prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
+                      }'''
+          restore_add = restore_marker + '''
+                      prefs.getString("accessory_skin",null)?.let { setAccessoryAsset(it) }'''
+          if 'prefs.getString("accessory_skin",null)?.let { setAccessoryAsset(it) }' not in service:
+              if restore_marker not in service:
+                  raise SystemExit("Ponto de restauração dos assets no overlay não encontrado")
+              service = service.replace(restore_marker, restore_add, 1)
+          service_path.write_text(service)
+
+          print("11 PNGs integrados e seletor adicionado. Nenhuma rotina de movimento/animação foi alterada.")
+          PY
+
+      - name: Commit das skins integradas
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/app/src/main/assets/skins source/app/src/main/java/com/example/bongocat/CatOverlayView.kt source/app/src/main/java/com/example/bongocat/OverlayService.kt
+          git diff --cached --quiet && { echo "Nenhuma alteração para publicar"; exit 0; }
+          git commit -m "Add 11 selectable PNG accessories for Classic and Mver"
+          git push origin HEAD:feature/christmas-edition-2026-ai-social
