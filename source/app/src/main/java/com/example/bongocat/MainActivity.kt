@@ -1122,7 +1122,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 val bubble = txt(item.optString("content"), 14f,
                     if (role == "user") Color.WHITE else GlassUi.ink, 500, 0f, 4)
                 bubble.setPadding(dp(14), dp(11), dp(14), dp(11))
-                bubble.background = if (role == "user") GlassUi.accent(context, -1f) else GlassUi.glass(context, 18f, strong = true)
+                bubble.background = if (role == "user") GlassUi.accent(this@MainActivity, -1f) else GlassUi.glass(this@MainActivity, 18f, strong = true)
                 row.addView(bubble, LinearLayout.LayoutParams(0, WRAP, 0.9f))
                 transcript.addView(row, lp(MATCH, WRAP, top = 10))
             }
