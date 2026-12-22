@@ -308,6 +308,8 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
+            7 -> buildAiAssistant(c)
+            8 -> buildProfile(c)
             9 -> buildDailyRoulette(c)
             10 -> buildCreatorPanel(c)
             else -> buildHome(c)
@@ -1259,6 +1261,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             admin.addView(btn("Abrir painel de criação  →", Look.PRIMARY) { go(10) }, lp(MATCH, WRAP, top = 14))
             root.addView(admin, lp(MATCH, WRAP, top = 16))
         }
+        buildSocialSection(root)
     }
 
     private fun creatorRequest(payload: JSONObject, done: (JSONObject) -> Unit) {
@@ -1611,6 +1614,12 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             lp(MATCH, WRAP, top = 22))
         root.addView(listRow("◉", "Roleta diária", "Gire uma vez por dia e ganhe mensagens ou molduras") {
             go(9)
+        }, lp(MATCH, WRAP, top = 8))
+        root.addView(listRow("🤖", "Bombi AI", "Converse com o assistente do aplicativo") {
+            loadBombiProfile { p -> aiProfile = p; go(7) }
+        }, lp(MATCH, WRAP, top = 8))
+        root.addView(listRow("👤", "Perfil e publicações", "Edite seu perfil e compartilhe com amigos") {
+            loadBombiProfile { p -> aiProfile = p; go(8) }
         }, lp(MATCH, WRAP, top = 8))
 
         val controls = card()
