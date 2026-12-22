@@ -823,7 +823,8 @@ class OverlayService : Service() {
         }
 
         var accessoryGestureEditing=false
-        val accessoryEditButton=button("Editar skin com gestos") {
+        lateinit var accessoryEditButton: TextView
+        accessoryEditButton=button("Editar skin com gestos") {
             accessoryGestureEditing=!accessoryGestureEditing
             val target=cat
             if(target!=null && ::catParams.isInitialized) {
