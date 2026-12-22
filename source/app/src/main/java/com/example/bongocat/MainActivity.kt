@@ -239,6 +239,70 @@ class MainActivity : Activity() {
         minWidth = dp(sizeDp); minHeight = dp(sizeDp)
     }
 
+    private inner class RewardWheelView : View(this@MainActivity) {
+        private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            textSize = dp(13).toFloat()
+        }
+        private val colors = intArrayOf(
+            Color.rgb(72, 132, 255), Color.rgb(139, 92, 246),
+            Color.rgb(236, 72, 153), Color.rgb(245, 158, 11),
+            Color.rgb(16, 185, 129), Color.rgb(59, 130, 246),
+            Color.rgb(168, 85, 247), Color.rgb(14, 165, 233)
+        )
+        private val prizes = arrayOf("10", "15", "20", "30", "50", "15", "10", "MOLDURA")
+
+        init {
+            contentDescription = "Roleta com prêmios de 10, 15, 20, 30 e 50 mensagens e moldura"
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val side = min(width, height).toFloat()
+            val inset = dp(7).toFloat()
+            val bounds = android.graphics.RectF(
+                (width - side) / 2f + inset, (height - side) / 2f + inset,
+                (width + side) / 2f - inset, (height + side) / 2f - inset
+            )
+            canvas.save()
+            canvas.rotate(-90f, width / 2f, height / 2f)
+            for (i in prizes.indices) {
+                fill.color = colors[i]
+                canvas.drawArc(bounds, i * 45f, 45.5f, true, fill)
+                val angle = Math.toRadians(i * 45.0 + 22.5)
+                val radius = side * 0.31f
+                val x = width / 2f + kotlin.math.cos(angle).toFloat() * radius
+                val y = height / 2f + kotlin.math.sin(angle).toFloat() * radius
+                canvas.save()
+                canvas.rotate(i * 45f + 22.5f, x, y)
+                canvas.drawText(prizes[i], x, y + dp(4), label)
+                canvas.restore()
+            }
+            fill.color = Color.WHITE
+            fill.setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.argb(100, 0, 0, 0))
+            canvas.drawCircle(width / 2f, height / 2f, side * 0.105f, fill)
+            fill.clearShadowLayer()
+            fill.color = Color.rgb(75, 91, 210)
+            canvas.drawCircle(width / 2f, height / 2f, side * 0.065f, fill)
+            canvas.restore()
+            fill.color = Color.WHITE
+            val cx = width / 2f
+            val top = (height - side) / 2f
+            val pointer = android.graphics.Path().apply {
+                moveTo(cx, top - dp(1).toFloat())
+                lineTo(cx - dp(12), top + dp(20).toFloat())
+                lineTo(cx + dp(12), top + dp(20).toFloat())
+                close()
+            }
+            fill.setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), Color.DKGRAY)
+            canvas.drawPath(pointer, fill)
+            fill.clearShadowLayer()
+        }
+    }
+
     /** Roleta desenhada de verdade: setores, prêmios e ponteiro, sem emoji estático. */
     // ───────────────────────── Página ─────────────────────────
 
@@ -250,6 +314,9 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
+            7 -> buildAiAssistant(c)
+            8 -> buildProfile(c)
+            9 -> buildDailyRoulette(c)
             10 -> buildCreatorPanel(c)
             else -> buildHome(c)
         }
@@ -951,6 +1018,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
         quota.addView(txt("$balance mensagens disponíveis", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        quota.addView(btn("Girar roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
         root.addView(quota, lp(MATCH, WRAP, top = 12))
         val intro = card()
         intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -1239,6 +1307,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             admin.addView(btn("Abrir painel de criação  →", Look.PRIMARY) { go(10) }, lp(MATCH, WRAP, top = 14))
             root.addView(admin, lp(MATCH, WRAP, top = 16))
         }
+        buildSocialSection(root)
     }
 
     private fun creatorRequest(payload: JSONObject, done: (JSONObject) -> Unit) {
@@ -1503,6 +1572,44 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         dialog.show()
     }
 
+    private fun buildDailyRoulette(root: LinearLayout) {
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(backButton { go(6) })
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(chip("RECOMPENSA DIÁRIA", GlassUi.accent))
+        root.addView(top, lp(MATCH, WRAP))
+        root.addView(heading("Roleta diária", "Uma tentativa por dia. Os prêmios são adicionados automaticamente."), lp(MATCH, WRAP, top = 18))
+        val balance = card(padding = 16)
+        balance.addView(txt("SALDO ATUAL", 11.5f, GlassUi.accent, 700, 0.08f))
+        balance.addView(txt("${aiProfile.optInt("messages", 0)} mensagens", 20f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        root.addView(balance, lp(MATCH, WRAP, top = 14))
+        val wheel = RewardWheelView()
+        val wheelCard = card()
+        wheelCard.gravity = Gravity.CENTER
+        wheelCard.addView(wheel, lp(dp(190), dp(190)))
+        wheelCard.addView(txt("10 • 15 • 20 • 30 • 50 mensagens\nMolduras especiais raras", 14f, GlassUi.muted, 500).apply { gravity = Gravity.CENTER },
+            lp(MATCH, WRAP, top = 14))
+        val canRoll = aiProfile.optBoolean("can_roll", true)
+        wheelCard.addView(btn(if (canRoll) "GIRAR AGORA" else "VOLTE AMANHÃ", Look.PRIMARY) {
+            if (!aiProfile.optBoolean("can_roll", true)) {
+                Toast.makeText(this, "Você já girou hoje. Volte amanhã!", Toast.LENGTH_SHORT).show()
+                return@btn
+            }
+            val animator = android.animation.ObjectAnimator.ofFloat(wheel, View.ROTATION, 0f, 1440f)
+            animator.duration = 2400
+            animator.start()
+            accountRequest("roulette") { result ->
+                val claimed = result.optBoolean("claimed", false)
+                val prize = result.optString("reward", result.optString("error", "Não foi possível girar."))
+                val p = result.optJSONObject("profile")
+                if (p != null) aiProfile = p
+                Toast.makeText(this, if (claimed) "🎉 Você ganhou: $prize!" else prize, Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        }, lp(MATCH, WRAP, top = 18))
+        root.addView(wheelCard, lp(MATCH, WRAP, top = 14))
+    }
+
     private fun sendAiMessage(message: String, onReply: (String) -> Unit) {
         if (betaSessionToken.isNullOrBlank()) {
             Toast.makeText(this, "Entre na sua conta beta para usar o Bombi AI.", Toast.LENGTH_LONG).show()
@@ -1573,6 +1680,21 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(0, WRAP, start = 5).also { it.weight = 1f })
         controls.addView(pair, lp(MATCH, WRAP, top = 12))
         root.addView(controls, lp(MATCH, WRAP, top = 16))
+
+        val community = card()
+        community.addView(txt("CONTA E COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
+        community.addView(listRow("🤖", "Bombi IA", "Converse com o assistente do aplicativo") {
+            loadBombiProfile { p -> aiProfile = p; go(7) }
+        })
+        community.addView(divider(54))
+        community.addView(listRow("🎡", "Roleta diária", "Gire e receba recompensas") {
+            loadBombiProfile { p -> aiProfile = p; go(9) }
+        })
+        community.addView(divider(54))
+        community.addView(listRow("👤", "Perfil e publicações", "Gerencie sua conta e compartilhe com amigos") {
+            loadBombiProfile { p -> aiProfile = p; go(8) }
+        })
+        root.addView(community, lp(MATCH, WRAP, top = 16))
 
         sectionTitle(root, "Bongo Cat • aparência")
         val looks = card()

@@ -17,8 +17,8 @@ android {
         applicationId = "com.example.bongocat.beta"
         minSdk = 26
         targetSdk = 34
-        versionCode = 35
-        versionName = "3.1.8-beta-protected"
+        versionCode = 37
+        versionName = "3.1.9-natal-beta"
     }
 
     buildTypes {
