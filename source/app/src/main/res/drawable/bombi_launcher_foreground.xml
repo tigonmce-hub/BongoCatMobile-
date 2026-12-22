@@ -2,5 +2,4 @@
     <item>
         <bitmap android:src="@drawable/bombi_launcher_photo" android:gravity="center" />
     </item>
-    <item android:drawable="@drawable/bombi_creator_badge" />
 </layer-list>
