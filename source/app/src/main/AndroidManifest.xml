@@ -9,7 +9,7 @@
     </queries>
     <application
         android:allowBackup="true"
-        android:label="Bombi Cat Mobile (Beta)"
+        android:label="Bombi Cat Mobile 4.0"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme">
