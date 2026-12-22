@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private var skipResumeRefresh = false
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
 
+    // O mesmo contrato de identificação de instalação é usado na versão Beta.
     /** Identificador aleatório por instalação; não usa IMEI, serial ou localização. */
     private fun deviceInstallationId(): String {
         val existing = prefs.getString("device_installation_id", null)
