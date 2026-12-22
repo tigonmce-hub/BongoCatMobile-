@@ -702,6 +702,233 @@ class OverlayService : Service() {
         }
         skinScroller.addView(skinRow)
         settingsPanel.addView(skinScroller,LinearLayout.LayoutParams(-1,dp(84)))
+
+        sectionHeader(settingsPanel,"SKINS PNG • CLASSIC E MVER")
+        val accessorySkinScroller=HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false
+            overScrollMode=View.OVER_SCROLL_NEVER
+        }
+        val accessorySkinRow=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(2),dp(3),dp(2),dp(5))
+        }
+        val accessorySkins=listOf(
+            "Chapéu de palha" to "chapeu-de-palha.png",
+            "Chapéu pixel" to "chapeu-pixel.png",
+            "Coroa real" to "coroa-real.png",
+            "Funk" to "funk.png",
+            "Jogo de blocos" to "jogo-de-blocos.png",
+            "Kratos" to "kratos.png",
+            "Ninja" to "ninja.png",
+            "Pato" to "pato.png",
+            "Pirata" to "pirata.png",
+            "Sayajin" to "sayadin.png",
+            "Tímido" to "timido.png"
+        )
+        var selectedAccessoryFile=prefs.getString("accessory_skin",null)
+        val accessoryCards=mutableListOf<LinearLayout>()
+        var refreshAccessoryAdjustments: ((String?)->Unit)? = null
+        fun addAccessoryCard(title:String,fileName:String?) {
+            val card=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL
+                gravity=Gravity.CENTER
+                setPadding(dp(5),dp(5),dp(5),dp(5))
+                tag=fileName ?: "none"
+                background=GlassUi.selectable(this@OverlayService,12f,tag== (selectedAccessoryFile ?: "none"))
+                setOnClickListener {
+                    selectedAccessoryFile=fileName
+                    refreshAccessoryAdjustments?.invoke(fileName)
+                    if(fileName==null) {
+                        prefs.edit().remove("accessory_skin").apply()
+                        cat?.setAccessoryAsset(null)
+                    } else {
+                        prefs.edit().putString("accessory_skin",fileName).apply()
+                        cat?.setAccessoryAsset(fileName)
+                    }
+                    val suffix=fileName ?: "none"
+                    val x=prefs.getInt("accessory_x_$suffix",0)
+                    val y=prefs.getInt("accessory_y_$suffix",0)
+                    val size=prefs.getInt("accessory_size_$suffix",100)
+                    val rotation=prefs.getInt("accessory_rotation_$suffix",0)
+                    cat?.setAccessoryPosition(x,y,size)
+                    cat?.setAccessoryRotation(rotation)
+                    accessoryCards.forEach { item ->
+                        item.background=GlassUi.selectable(this@OverlayService,12f,item.tag==(fileName ?: "none"))
+                    }
+                }
+            }
+            if(fileName!=null) {
+                val preview=ImageView(this).apply {
+                    runCatching {
+                        assets.open("skins/$fileName").use { BitmapFactory.decodeStream(it) }
+                    }.getOrNull()?.let { setImageBitmap(it) }
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                    contentDescription="Prévia de $title"
+                }
+                card.addView(preview,LinearLayout.LayoutParams(dp(58),dp(44)))
+            } else {
+                card.addView(TextView(this).apply {
+                    text="✕"
+                    textSize=22f
+                    gravity=Gravity.CENTER
+                    setTextColor(Color.rgb(90,70,90))
+                },LinearLayout.LayoutParams(dp(58),dp(44)))
+            }
+            card.addView(TextView(this).apply {
+                text=title
+                textSize=9.5f
+                gravity=Gravity.CENTER
+                setTextColor(Color.rgb(70,56,78))
+                typeface=GlassUi.font(600)
+                setPadding(0,dp(3),0,0)
+            },LinearLayout.LayoutParams(-1,-2))
+            accessoryCards.add(card)
+            accessorySkinRow.addView(card,LinearLayout.LayoutParams(dp(76),dp(72)).apply { rightMargin=dp(6) })
+        }
+        addAccessoryCard("Sem PNG",null)
+        accessorySkins.forEach { (title,fileName) -> addAccessoryCard(title,fileName) }
+        accessorySkinScroller.addView(accessorySkinRow)
+        settingsPanel.addView(accessorySkinScroller,LinearLayout.LayoutParams(-1,dp(80)))
+
+        sectionHeader(settingsPanel,"AJUSTE FINO DA SKIN PNG")
+        label("Selecione uma skin e ajuste tamanho, posição e inclinação. Os ajustes ficam salvos por skin.",11f).also { settingsPanel.addView(it,LinearLayout.LayoutParams(-1,-2)) }
+        val initialKey=selectedAccessoryFile ?: "none"
+        val accessoryX=addSlider(settingsPanel,"Mover para esquerda / direita",612,prefs.getInt("accessory_x_$initialKey",0)+306){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-306
+            prefs.edit().putInt("accessory_x_$key",v).apply()
+            cat?.setAccessoryPosition(v,prefs.getInt("accessory_y_$key",0),prefs.getInt("accessory_size_$key",100))
+        }
+        val accessoryY=addSlider(settingsPanel,"Mover para cima / baixo",354,prefs.getInt("accessory_y_$initialKey",0)+177){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-177
+            prefs.edit().putInt("accessory_y_$key",v).apply()
+            cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),v,prefs.getInt("accessory_size_$key",100))
+        }
+        val accessorySize=addSlider(settingsPanel,"Tamanho da skin PNG",280,prefs.getInt("accessory_size_$initialKey",100)-20){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value+20
+            prefs.edit().putInt("accessory_size_$key",v).apply()
+            cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),prefs.getInt("accessory_y_$key",0),v)
+        }
+        val accessoryRotation=addSlider(settingsPanel,"Rotação completa (360°)",360,prefs.getInt("accessory_rotation_$initialKey",0)){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value
+            prefs.edit().putInt("accessory_rotation_$key",v).apply()
+            cat?.setAccessoryRotation(v)
+        }
+        refreshAccessoryAdjustments = { fileName ->
+            val key=fileName ?: "none"
+            accessoryX.progress=(prefs.getInt("accessory_x_$key",0)+306).coerceIn(0,612)
+            accessoryY.progress=(prefs.getInt("accessory_y_$key",0)+177).coerceIn(0,354)
+            accessorySize.progress=(prefs.getInt("accessory_size_$key",100)-20).coerceIn(0,280)
+            accessoryRotation.progress=prefs.getInt("accessory_rotation_$key",0).coerceIn(0,360)
+        }
+
+        var accessoryGestureEditing=false
+        lateinit var accessoryEditButton: TextView
+        accessoryEditButton=button("Editar skin com gestos") {
+            accessoryGestureEditing=!accessoryGestureEditing
+            val target=cat
+            if(target!=null && ::catParams.isInitialized) {
+                catParams.flags = if(accessoryGestureEditing) {
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                } else {
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                }
+                runCatching { wm.updateViewLayout(target,catParams) }
+                if(accessoryGestureEditing) {
+                    target.setOnTouchListener(object: View.OnTouchListener {
+                        var previousX=0f
+                        var previousY=0f
+                        var previousDistance=0f
+                        var previousAngle=0f
+                        fun midpoint(event:MotionEvent):Pair<Float,Float> {
+                            val x=if(event.pointerCount>1) (event.getX(0)+event.getX(1))/2f else event.getX(0)
+                            val y=if(event.pointerCount>1) (event.getY(0)+event.getY(1))/2f else event.getY(0)
+                            return target.accessoryScenePoint(x,y)
+                        }
+                        fun distance(event:MotionEvent):Float {
+                            if(event.pointerCount<2) return 0f
+                            val dx=event.getX(1)-event.getX(0)
+                            val dy=event.getY(1)-event.getY(0)
+                            return kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
+                        }
+                        fun angle(event:MotionEvent):Float {
+                            if(event.pointerCount<2) return 0f
+                            return Math.toDegrees(kotlin.math.atan2((event.getY(1)-event.getY(0)).toDouble(),(event.getX(1)-event.getX(0)).toDouble())).toFloat()
+                        }
+                        override fun onTouch(view:View,event:MotionEvent):Boolean {
+                            when(event.actionMasked) {
+                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                                    val mid=midpoint(event)
+                                    previousX=mid.first
+                                    previousY=mid.second
+                                    previousDistance=distance(event)
+                                    previousAngle=angle(event)
+                                    return true
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    if(selectedAccessoryFile==null) return true
+                                    val mid=midpoint(event)
+                                    val dx=mid.first-previousX
+                                    val dy=mid.second-previousY
+                                    val nowDistance=distance(event)
+                                    val scaleFactor=if(event.pointerCount>1 && previousDistance>0f) nowDistance/previousDistance else 1f
+                                    val nowAngle=angle(event)
+                                    var rotationDelta=if(event.pointerCount>1) nowAngle-previousAngle else 0f
+                                    if(rotationDelta>180f) rotationDelta-=360f
+                                    if(rotationDelta< -180f) rotationDelta+=360f
+                                    val key=selectedAccessoryFile ?: "none"
+                                    val x=(prefs.getInt("accessory_x_$key",0)+dx).toInt().coerceIn(-306,306)
+                                    val y=(prefs.getInt("accessory_y_$key",0)+dy).toInt().coerceIn(-177,177)
+                                    val size=(prefs.getInt("accessory_size_$key",100)*scaleFactor).toInt().coerceIn(20,300)
+                                    val rotation=((prefs.getInt("accessory_rotation_$key",0)+rotationDelta.toInt())%360+360)%360
+                                    prefs.edit().putInt("accessory_x_$key",x).putInt("accessory_y_$key",y)
+                                        .putInt("accessory_size_$key",size).putInt("accessory_rotation_$key",rotation).apply()
+                                    target.setAccessoryPosition(x,y,size)
+                                    target.setAccessoryRotation(rotation)
+                                    accessoryX.progress=(x+306).coerceIn(0,612)
+                                    accessoryY.progress=(y+177).coerceIn(0,354)
+                                    accessorySize.progress=(size-20).coerceIn(0,280)
+                                    accessoryRotation.progress=rotation
+                                    previousX=mid.first
+                                    previousY=mid.second
+                                    previousDistance=nowDistance
+                                    previousAngle=nowAngle
+                                    return true
+                                }
+                                MotionEvent.ACTION_POINTER_UP -> {
+                                    val remaining=if(event.actionIndex==0) 1 else 0
+                                    val mid=target.accessoryScenePoint(event.getX(remaining),event.getY(remaining))
+                                    previousX=mid.first
+                                    previousY=mid.second
+                                    previousDistance=0f
+                                    previousAngle=0f
+                                    return true
+                                }
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> return true
+                            }
+                            return true
+                        }
+                    })
+                } else {
+                    target.setOnTouchListener(null)
+                }
+            }
+            accessoryEditButton.text=if(accessoryGestureEditing) "Concluir edição" else "Editar skin com gestos"
+        }
+        settingsPanel.addView(accessoryEditButton,LinearLayout.LayoutParams(-1,dp(44)))
+        val resetAccessoryButton=button("Restaurar posição desta skin") {
+            val key=selectedAccessoryFile ?: "none"
+            prefs.edit().remove("accessory_x_$key").remove("accessory_y_$key")
+                .remove("accessory_size_$key").remove("accessory_rotation_$key").apply()
+            cat?.setAccessoryPosition(0,0,100)
+            cat?.setAccessoryRotation(0)
+            refreshAccessoryAdjustments?.invoke(selectedAccessoryFile)
+        }
+        settingsPanel.addView(resetAccessoryButton,LinearLayout.LayoutParams(-1,dp(40)))
+        label("No modo de edição: um dedo move; dois dedos redimensionam e giram livremente. Cada skin salva seus próprios ajustes.",11f).also {
+            settingsPanel.addView(it,LinearLayout.LayoutParams(-1,-2))
+        }
+    
         faceSection=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
             visibility=if(selectedSkin=="mver") View.VISIBLE else View.GONE
@@ -890,6 +1117,12 @@ class OverlayService : Service() {
             setSkinYOffset(prefs.getFloat("skin_y_$currentSkin",0f))
             listOf("keyboard","mouse","mousepad","background","accessory").forEach { kind ->
                 prefs.getString("texture_$kind", null)?.let { setTexture(kind, android.net.Uri.parse(it)) }
+            }
+            prefs.getString("accessory_skin",null)?.let { fileName ->
+                setAccessoryAsset(fileName)
+                val key=fileName
+                cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),prefs.getInt("accessory_y_$key",0),prefs.getInt("accessory_size_$key",100))
+                cat?.setAccessoryRotation(prefs.getInt("accessory_rotation_$key",0))
             }
         }
         // A barra tem mais controles do que cabem em celulares estreitos.

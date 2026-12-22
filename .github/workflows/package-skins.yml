@@ -1,0 +1,97 @@
+name: Build e empacotar Bombi com 11 skins
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/christmas-edition-2026-ai-social
+    paths:
+      - ".github/workflows/package-skins.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout da versão atualizada
+        uses: actions/checkout@v4
+        with:
+          ref: feature/christmas-edition-2026-ai-social
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Normalizar PNG original sem alterar a imagem
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image, ImageFile
+          from pathlib import Path
+          ImageFile.LOAD_TRUNCATED_IMAGES = True
+          p = Path("source/app/src/main/res/drawable-nodpi/skin_smoke_puff.png")
+          with Image.open(p) as im:
+              im.load()
+              rgba = im.convert("RGBA")
+              rgba.save(p, format="PNG", optimize=False, compress_level=9)
+          with Image.open(p) as check:
+              check.verify()
+          print(f"PNG validado e regravado sem perda: {p}")
+          PY
+
+      - name: Compilar APK release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/jvm17.init.gradle" <<'EOF'
+          import org.gradle.api.JavaVersion
+          import org.gradle.api.tasks.compile.JavaCompile
+          allprojects { project ->
+              project.plugins.withId('com.android.application') {
+                  def androidExt = project.extensions.findByName('android')
+                  if (androidExt != null) {
+                      androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                      androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                  }
+              }
+              project.tasks.withType(JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+              project.tasks.configureEach { task ->
+                  if (task.name.toLowerCase().contains('kotlin') && task.hasProperty('kotlinOptions')) {
+                      task.kotlinOptions.jvmTarget = '17'
+                  }
+              }
+          }
+          EOF
+          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p source assembleRelease --stacktrace
+
+      - name: Montar pacote APK + código-fonte
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p deliverables
+          cp source/app/build/outputs/apk/release/*.apk deliverables/
+          zip -qr deliverables/Bombi-Cat-Mobile-Natal-3.1.9-11-skins-source.zip source
+          test "$(find source/app/src/main/assets/skins -maxdepth 1 -name '*.png' | wc -l)" -eq 11
+
+      - name: Publicar APK e código-fonte
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-Cat-Mobile-Natal-3.1.9-11-skins
+          path: deliverables/*
+          if-no-files-found: error
+
+# Package contains the exact source tree and the compiled release APK.
