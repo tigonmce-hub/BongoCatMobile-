@@ -150,7 +150,7 @@ class MainActivity : Activity() {
                 Look.PRIMARY -> {
                     setTextColor(Color.WHITE)
                     setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.argb(80, 120, 0, 50))
-                    background = GlassUi.accent(context, -1f)
+                    background = GlassUi.accent(this@MainActivity, -1f)
                     GlassUi.elevate(this, 10f, Color.rgb(255, 70, 130))
                 }
                 Look.GLASS -> {
@@ -1108,7 +1108,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 gravity = Gravity.START
                 val bubble = txt("🐾 Oi! Sou o Bombi AI. Pode perguntar como usar ou personalizar o aplicativo.", 14.5f, GlassUi.ink, 500, 0f, 4)
                 bubble.setPadding(dp(14), dp(12), dp(14), dp(12))
-                bubble.background = GlassUi.glass(context, 18f, strong = true)
+                bubble.background = GlassUi.glass(this@MainActivity, 18f, strong = true)
                 addView(bubble, LinearLayout.LayoutParams(0, WRAP, 0.9f))
             }
             transcript.addView(welcome, lp(MATCH, WRAP, top = 12))
