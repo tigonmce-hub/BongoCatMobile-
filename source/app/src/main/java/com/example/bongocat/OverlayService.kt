@@ -728,6 +728,7 @@ class OverlayService : Service() {
         )
         var selectedAccessoryFile=prefs.getString("accessory_skin",null)
         val accessoryCards=mutableListOf<LinearLayout>()
+        var refreshAccessoryAdjustments: ((String?)->Unit)? = null
         fun addAccessoryCard(title:String,fileName:String?) {
             val card=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL
@@ -737,6 +738,7 @@ class OverlayService : Service() {
                 background=GlassUi.selectable(this@OverlayService,12f,tag== (storedAccessory ?: "none"))
                 setOnClickListener {
                     selectedAccessoryFile=fileName
+                    refreshAccessoryAdjustments?.invoke(fileName)
                     if(fileName==null) {
                         prefs.edit().remove("accessory_skin").apply()
                         cat?.setAccessoryAsset(null)
@@ -812,14 +814,13 @@ class OverlayService : Service() {
             prefs.edit().putInt("accessory_rotation_$key",v).apply()
             cat?.setAccessoryRotation(v)
         }
-        fun refreshAccessoryAdjustments(fileName:String?) {
+        refreshAccessoryAdjustments = { fileName ->
             val key=fileName ?: "none"
             accessoryX.progress=(prefs.getInt("accessory_x_$key",0)+120).coerceIn(0,240)
             accessoryY.progress=(prefs.getInt("accessory_y_$key",0)+100).coerceIn(0,200)
             accessorySize.progress=(prefs.getInt("accessory_size_$key",100)-30).coerceIn(0,150)
             accessoryRotation.progress=(prefs.getInt("accessory_rotation_$key",0)+45).coerceIn(0,90)
         }
-        accessoryCards.forEach { card -> card.setOnClickListener { refreshAccessoryAdjustments(selectedAccessoryFile) } }
     
         faceSection=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
