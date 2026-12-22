@@ -1081,6 +1081,11 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(6) }, LinearLayout.LayoutParams(dp(44), dp(44)))
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(btn("＋ Nova conversa", Look.GLASS) {
+            aiHistory.clear()
+            prefs.edit().remove("ai_history_${betaSessionToken?.hashCode() ?: 0}").apply()
+            go(7)
+        }, lp(WRAP, WRAP, end = 6))
         top.addView(chip("ASSISTENTE", GlassUi.accent))
         root.addView(top, lp(MATCH, WRAP))
         root.addView(heading("Bombi AI 🤖", "Uma IA feita exclusivamente para o Bombi Cat Mobile."), lp(MATCH, WRAP, top = 18))
@@ -1098,13 +1103,28 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         chat.addView(txt("CONVERSA", 11.5f, GlassUi.accent, 700, 0.08f))
         val transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (aiHistory.isEmpty()) {
-            transcript.addView(txt("🐾 Oi! Sou o Bombi AI. Pode perguntar como usar ou personalizar o aplicativo.", 14.5f, GlassUi.ink, 500, 0f, 4), lp(MATCH, WRAP, top = 12))
+            val welcome = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.START
+                val bubble = txt("🐾 Oi! Sou o Bombi AI. Pode perguntar como usar ou personalizar o aplicativo.", 14.5f, GlassUi.ink, 500, 0f, 4)
+                bubble.setPadding(dp(14), dp(12), dp(14), dp(12))
+                bubble.background = GlassUi.glass(context, 18f, strong = true)
+                addView(bubble, LinearLayout.LayoutParams(0, WRAP, 0.9f))
+            }
+            transcript.addView(welcome, lp(MATCH, WRAP, top = 12))
         } else {
             aiHistory.forEach { item ->
                 val role = item.optString("role")
-                val label = if (role == "user") "Você" else "Bombi AI"
-                transcript.addView(txt("$label: ${item.optString("content")}", 14f,
-                    if (role == "user") GlassUi.accent else GlassUi.ink, 500, 0f, 4), lp(MATCH, WRAP, top = 12))
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = if (role == "user") Gravity.END else Gravity.START
+                }
+                val bubble = txt(item.optString("content"), 14f,
+                    if (role == "user") Color.WHITE else GlassUi.ink, 500, 0f, 4)
+                bubble.setPadding(dp(14), dp(11), dp(14), dp(11))
+                bubble.background = if (role == "user") GlassUi.accent(context, -1f) else GlassUi.glass(context, 18f, strong = true)
+                row.addView(bubble, LinearLayout.LayoutParams(0, WRAP, 0.9f))
+                transcript.addView(row, lp(MATCH, WRAP, top = 10))
             }
         }
         chat.addView(transcript, lp(MATCH, WRAP, top = 4, bottom = 14))
@@ -1236,13 +1256,20 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         val profilePreview = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            setPadding(dp(14), dp(14), dp(14), dp(16))
             background = GradientDrawable().apply {
                 setColor(Color.argb(35, 255, 255, 255))
                 cornerRadius = dp(24).toFloat()
                 setStroke(dp(if (selectedFrame.isEmpty()) 1 else 3), frameColor)
             }
         }
+        val profileBanner = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(31, 76, 150), Color.rgb(92, 76, 190), Color.rgb(35, 145, 190))).apply { cornerRadius = dp(18).toFloat() }
+            addView(txt("BOMBI COMMUNITY  ✦", 11f, Color.WHITE, 800, 0.12f),
+                FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.START).apply { leftMargin = dp(14); bottomMargin = dp(12) })
+        }
+        profilePreview.addView(profileBanner, lp(MATCH, dp(88), bottom = 14))
         val avatar = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(3), frameColor) }
@@ -1487,7 +1514,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     private fun buildSocialSection(root: LinearLayout) {
         val panel = card()
         panel.addView(txt("COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
-        panel.addView(txt("Perfil fechado: publicações visíveis somente para você e amigos aceitos. Não há mensagens privadas nem busca pública de pessoas.", 12.5f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 6))
+        panel.addView(txt("Seu espaço social: encontre pessoas, envie solicitações de amizade, compartilhe publicações e interaja com o feed.", 12.5f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 6))
         panel.addView(txt("DESCOBRIR PESSOAS", 11f, GlassUi.accent, 700), lp(MATCH, WRAP, top = 14))
         val username = EditText(this).apply { hint="Nome de usuário da pessoa"; setSingleLine(true); textSize=14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted); background=GlassUi.glass(context,14f,strong=true); setPadding(dp(12),dp(10),dp(12),dp(10)) }
         panel.addView(username,lp(MATCH,WRAP,top=12))
@@ -1694,7 +1721,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 val connection = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-ai").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15000
-                    readTimeout = 45000
+                    readTimeout = 60000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("apikey", BETA_PUBLISHABLE_KEY)
@@ -1704,13 +1731,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 aiHistory.takeLast(10).forEach { history.put(it) }
                 val payload = JSONObject().put("message", message).put("history", history)
                 connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-                val response = stream.bufferedReader().use { it.readText() }
-                val result = JSONObject(response)
-                if (connection.responseCode in 200..299) {
+                val statusCode = connection.responseCode
+                val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val result = JSONObject(response.ifBlank { "{}" })
+                if (statusCode in 200..299) {
                     reply = result.optString("reply", "Não consegui montar uma resposta.")
                     if (result.has("messages")) aiProfile.put("messages", result.optInt("messages"))
-                } else reply = result.optString("error", "Não foi possível conectar ao Bombi AI.")
+                } else reply = result.optString("error", "Falha HTTP $statusCode ao conectar ao Bombi AI.")
                 connection.disconnect()
             } catch (_: Exception) {
                 reply = "Não consegui conectar agora. Confira sua internet e tente novamente."
