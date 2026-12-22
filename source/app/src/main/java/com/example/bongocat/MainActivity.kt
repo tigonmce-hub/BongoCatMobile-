@@ -72,11 +72,20 @@ class MainActivity : Activity() {
     }
 
     /** Converte códigos comuns de modelo em nomes comerciais; mantém o código técnico separado no registro. */
+    /** Obtém um identificador técnico não vazio usando propriedades públicas do Android. */
+    private fun deviceModelForRegistration(): String {
+        val candidates = listOf(Build.MODEL, Build.PRODUCT, Build.DEVICE)
+            .map { it.orEmpty().trim() }
+            .filter { it.isNotBlank() && !it.equals("unknown", true) && !it.equals("desconhecido", true) }
+        return candidates.firstOrNull() ?: "Android-API-${Build.VERSION.SDK_INT}"
+    }
+
+    /** Converte códigos conhecidos em nomes comerciais e mantém um fallback útil para outros aparelhos. */
     private fun readableDeviceName(): String {
-        val model = Build.MODEL.orEmpty().trim()
+        val model = deviceModelForRegistration()
         val normalized = model.uppercase()
-        val brand = (Build.BRAND.ifBlank { Build.MANUFACTURER }).trim()
-        val brandName = brand.replaceFirstChar { it.uppercase() }
+        val brand = (Build.BRAND.orEmpty().ifBlank { Build.MANUFACTURER.orEmpty() }).trim()
+        val brandName = brand.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
         val knownModels = mapOf(
             "2405CPCFBG" to "POCO Pad",
             "SM-A105M" to "Samsung Galaxy A10",
@@ -97,16 +106,10 @@ class MainActivity : Activity() {
             "SM-G998B" to "Samsung Galaxy S21 Ultra"
         )
         knownModels[normalized]?.let { return it }
-        val product = Build.PRODUCT.orEmpty().trim()
-        val device = Build.DEVICE.orEmpty().trim()
-        val usefulProduct = product.takeIf { it.isNotBlank() && !it.equals(normalized, true) }
-        return when {
-            model.isBlank() && brandName.isNotBlank() -> brandName
-            model.isBlank() -> "Dispositivo Android"
-            brandName.isNotBlank() -> "$brandName $model"
-            usefulProduct != null -> usefulProduct.replace('_', ' ').replace('-', ' ')
-            device.isNotBlank() -> device.replace('_', ' ').replace('-', ' ')
-            else -> model
+        return if (brandName.isNotBlank() && !model.startsWith(brandName, true)) {
+            "$brandName $model"
+        } else {
+            model
         }
     }
 
@@ -740,9 +743,9 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             .put("action", "login")
                             .put("username", userValue)
                             .put("password", passValue)
-                            .put("device_model", Build.MODEL ?: "Desconhecido")
+                            .put("device_model", deviceModelForRegistration())
                             .put("device_name", readableDeviceName())
-                            .put("android_version", Build.VERSION.RELEASE ?: "Desconhecido")
+                            .put("android_version", Build.VERSION.RELEASE.orEmpty().ifBlank { "Android API ${Build.VERSION.SDK_INT}" })
                             .put("device_installation_id", deviceInstallationId()))
                         val status = result.optInt("_http_status", 500)
                         val token = result.optString("token", "")
