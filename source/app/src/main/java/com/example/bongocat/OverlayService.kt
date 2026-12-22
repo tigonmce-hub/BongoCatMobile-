@@ -794,32 +794,32 @@ class OverlayService : Service() {
         sectionHeader(settingsPanel,"AJUSTE FINO DA SKIN PNG")
         label("Selecione uma skin e ajuste tamanho, posição e inclinação. Os ajustes ficam salvos por skin.",11f).also { settingsPanel.addView(it,LinearLayout.LayoutParams(-1,-2)) }
         val initialKey=selectedAccessoryFile ?: "none"
-        val accessoryX=addSlider(settingsPanel,"Mover para esquerda / direita",240,prefs.getInt("accessory_x_$initialKey",0)+120){ value ->
-            val key=selectedAccessoryFile ?: "none"; val v=value-120
+        val accessoryX=addSlider(settingsPanel,"Mover para esquerda / direita",612,prefs.getInt("accessory_x_$initialKey",0)+306){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-306
             prefs.edit().putInt("accessory_x_$key",v).apply()
             cat?.setAccessoryPosition(v,prefs.getInt("accessory_y_$key",0),prefs.getInt("accessory_size_$key",100))
         }
-        val accessoryY=addSlider(settingsPanel,"Mover para cima / baixo",200,prefs.getInt("accessory_y_$initialKey",0)+100){ value ->
-            val key=selectedAccessoryFile ?: "none"; val v=value-100
+        val accessoryY=addSlider(settingsPanel,"Mover para cima / baixo",354,prefs.getInt("accessory_y_$initialKey",0)+177){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value-177
             prefs.edit().putInt("accessory_y_$key",v).apply()
             cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),v,prefs.getInt("accessory_size_$key",100))
         }
-        val accessorySize=addSlider(settingsPanel,"Tamanho da skin PNG",150,prefs.getInt("accessory_size_$initialKey",100)-30){ value ->
-            val key=selectedAccessoryFile ?: "none"; val v=value+30
+        val accessorySize=addSlider(settingsPanel,"Tamanho da skin PNG",280,prefs.getInt("accessory_size_$initialKey",100)-20){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value+20
             prefs.edit().putInt("accessory_size_$key",v).apply()
             cat?.setAccessoryPosition(prefs.getInt("accessory_x_$key",0),prefs.getInt("accessory_y_$key",0),v)
         }
-        val accessoryRotation=addSlider(settingsPanel,"Inclinar para os lados",90,prefs.getInt("accessory_rotation_$initialKey",0)+45){ value ->
-            val key=selectedAccessoryFile ?: "none"; val v=value-45
+        val accessoryRotation=addSlider(settingsPanel,"Rotação completa (360°)",360,prefs.getInt("accessory_rotation_$initialKey",0)){ value ->
+            val key=selectedAccessoryFile ?: "none"; val v=value
             prefs.edit().putInt("accessory_rotation_$key",v).apply()
             cat?.setAccessoryRotation(v)
         }
         refreshAccessoryAdjustments = { fileName ->
             val key=fileName ?: "none"
-            accessoryX.progress=(prefs.getInt("accessory_x_$key",0)+120).coerceIn(0,240)
-            accessoryY.progress=(prefs.getInt("accessory_y_$key",0)+100).coerceIn(0,200)
-            accessorySize.progress=(prefs.getInt("accessory_size_$key",100)-30).coerceIn(0,150)
-            accessoryRotation.progress=(prefs.getInt("accessory_rotation_$key",0)+45).coerceIn(0,90)
+            accessoryX.progress=(prefs.getInt("accessory_x_$key",0)+306).coerceIn(0,612)
+            accessoryY.progress=(prefs.getInt("accessory_y_$key",0)+177).coerceIn(0,354)
+            accessorySize.progress=(prefs.getInt("accessory_size_$key",100)-20).coerceIn(0,280)
+            accessoryRotation.progress=prefs.getInt("accessory_rotation_$key",0).coerceIn(0,360)
         }
     
         faceSection=LinearLayout(this).apply {
