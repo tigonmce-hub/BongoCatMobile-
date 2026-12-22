@@ -321,6 +321,8 @@ class MainActivity : Activity() {
             8 -> buildProfile(c)
             9 -> buildDailyRoulette(c)
             10 -> buildCreatorPanel(c)
+            11 -> buildDesktopSettingsPage(c)
+            12 -> buildDesktopCustomizationPage(c)
             else -> buildHome(c)
         }
         if (screen >= 6) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
@@ -338,8 +340,10 @@ class MainActivity : Activity() {
         setPadding(dp(12), dp(8), dp(12), dp(8))
         background = GlassUi.glass(context, 20f, strong = true)
         addView(txt("BOMBI", 15f, GlassUi.ink, 800, 0.08f), LinearLayout.LayoutParams(0, WRAP, 1f))
-        addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 5))
-        addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 5))
+        if (!desktopMode) {
+            addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 5))
+            addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 5))
+        }
         addView(btn(if (desktopMode) "▣ Mobile" else "▣ Desktop", Look.PRIMARY) { toggleInterfaceMode() }, lp(WRAP, WRAP))
     }
 
@@ -356,18 +360,18 @@ class MainActivity : Activity() {
         background = GlassUi.glass(context, 22f, strong = true)
         addView(txt("BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
         addView(txt("DESKTOP", 10f, GlassUi.accent, 700, 0.12f), lp(MATCH, WRAP, bottom = 18))
-        fun item(label: String, target: Int) {
+        fun item(label: String, target: Int, loadProfile: Boolean = false) {
             addView(btn(label, if (screen == target) Look.PRIMARY else Look.GLASS) {
-                if (target == 7 || target == 8 || target == 9) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
+                if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
             }, lp(MATCH, WRAP, bottom = 7))
         }
         item("⌂  Início", 6)
-        item("🤖  Bombi IA", 7)
-        item("◉  Comunidade", 8)
-        item("▤  Publicações", 8)
-        item("🎡  Roleta", 9)
-        item("⚙  Configurações", 6)
-        item("✦  Personalização", 6)
+        item("🤖  Bombi IA", 7, true)
+        item("◉  Perfil e comunidade", 8, true)
+        item("🎡  Roleta diária", 9, true)
+        item("⚙  Configurações", 11)
+        item("✦  Personalização", 12)
+        if (betaRole == "creator_admin") item("✧  Creator Studio", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
     }
@@ -401,9 +405,8 @@ class MainActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(166), MATCH).apply { rightMargin = dp(10) })
-                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = dp(10) })
-                addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(210), MATCH))
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(190), MATCH).apply { rightMargin = dp(12) })
+                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
             }
         } else sv
         pageContainer = container
@@ -1781,35 +1784,49 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         controls.addView(pair, lp(MATCH, WRAP, top = 12))
         root.addView(controls, lp(MATCH, WRAP, top = 16))
 
-        val community = card()
-        community.addView(txt("CONTA E COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
-        community.addView(listRow("🤖", "Bombi IA", "Converse com o assistente do aplicativo") {
-            loadBombiProfile { p -> aiProfile = p; go(7) }
-        })
-        community.addView(divider(54))
-        community.addView(listRow("🎡", "Roleta diária", "Gire e receba recompensas") {
-            loadBombiProfile { p -> aiProfile = p; go(9) }
-        })
-        community.addView(divider(54))
-        community.addView(listRow("👤", "Perfil e publicações", "Gerencie sua conta e compartilhe com amigos") {
-            loadBombiProfile { p -> aiProfile = p; go(8) }
-        })
-        root.addView(community, lp(MATCH, WRAP, top = 16))
 
-        sectionTitle(root, "Bongo Cat • aparência")
-        val looks = card()
-        looks.addView(txt("Personalize as imagens usadas pelo teclado e pelo mouse.", 13.5f, GlassUi.muted, 400, 0f, 3),
-            lp(MATCH, WRAP, top = 14, bottom = 8))
-        looks.addView(divider())
-        looks.addView(listRow("⌨️", "Escolher imagem do teclado", "Escolha uma foto da galeria") { chooseTexture("keyboard") })
-        looks.addView(divider(54))
-        looks.addView(listRow("🖱️", "Escolher imagem do mouse", "Escolha uma foto da galeria") { chooseTexture("mouse") })
-        looks.addView(divider(54))
-        looks.addView(listRow("▰", "Escolher imagem do mousepad", "Personalize a área do apoio do mouse") { chooseTexture("mousepad") })
-        root.addView(looks, lp(MATCH, WRAP))
 
         root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
             lp(MATCH, WRAP, top = 26))
+    }
+
+    private fun buildDesktopSettingsPage(root: LinearLayout) {
+        root.addView(chip("CONFIGURAÇÕES", GlassUi.accent))
+        root.addView(heading("Configurações", "Controles gerais do aplicativo e do Bombi."), lp(MATCH, WRAP, top = 16))
+        val service = card()
+        service.addView(txt("CONTROLE DO BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
+        service.addView(txt("Ligue ou desligue a janela do personagem sem alterar seus movimentos ou animações.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
+        service.addView(btn("🐾  Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() }, lp(MATCH, WRAP, top = 14))
+        service.addView(btn("Desligar Bombi", Look.GLASS) {
+            stopService(Intent(this, OverlayService::class.java))
+            Toast.makeText(this, "Bombi desligado", Toast.LENGTH_SHORT).show()
+        }, lp(MATCH, WRAP, top = 8))
+        root.addView(service, lp(MATCH, WRAP, top = 18))
+        val permissions = card()
+        permissions.addView(txt("PERMISSÕES E SERVIÇOS", 11.5f, GlassUi.accent, 700, 0.08f))
+        permissions.addView(txt("Abra a configuração do Shizuku pelo fluxo já existente no aplicativo.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
+        permissions.addView(btn("Configurar Shizuku", Look.GLASS) { configureShizuku() }, lp(MATCH, WRAP, top = 12))
+        root.addView(permissions, lp(MATCH, WRAP, top = 14))
+    }
+
+    private fun buildDesktopCustomizationPage(root: LinearLayout) {
+        root.addView(chip("PERSONALIZAÇÃO", GlassUi.accent))
+        root.addView(heading("Personalização", "Escolha separadamente as imagens de cada acessório."), lp(MATCH, WRAP, top = 16))
+        val keyboard = card()
+        keyboard.addView(txt("TECLADO", 11.5f, GlassUi.accent, 700, 0.08f))
+        keyboard.addView(txt("Imagem usada na área do teclado.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        keyboard.addView(btn("Escolher imagem do teclado", Look.GLASS) { chooseTexture("keyboard") }, lp(MATCH, WRAP, top = 10))
+        root.addView(keyboard, lp(MATCH, WRAP, top = 18))
+        val mouse = card()
+        mouse.addView(txt("MOUSE", 11.5f, GlassUi.accent, 700, 0.08f))
+        mouse.addView(txt("Imagem usada na área do mouse.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        mouse.addView(btn("Escolher imagem do mouse", Look.GLASS) { chooseTexture("mouse") }, lp(MATCH, WRAP, top = 10))
+        root.addView(mouse, lp(MATCH, WRAP, top = 12))
+        val pad = card()
+        pad.addView(txt("MOUSEPAD", 11.5f, GlassUi.accent, 700, 0.08f))
+        pad.addView(txt("Imagem usada na área do apoio do mouse.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        pad.addView(btn("Escolher imagem do mousepad", Look.GLASS) { chooseTexture("mousepad") }, lp(MATCH, WRAP, top = 10))
+        root.addView(pad, lp(MATCH, WRAP, top = 12))
     }
 
     // ───────────────────────── Lógica (inalterada) ─────────────────────────
