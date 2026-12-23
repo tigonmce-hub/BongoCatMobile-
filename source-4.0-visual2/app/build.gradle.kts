@@ -32,6 +32,11 @@ android {
             applicationIdSuffix = ".creator"
             manifestPlaceholders["appLabel"] = "Bombi Cat Creator"
         }
+        create("user") {
+            dimension = "edition"
+            applicationIdSuffix = ".user"
+            manifestPlaceholders["appLabel"] = "Bombi Cat User"
+        }
     }
 
     buildTypes {
