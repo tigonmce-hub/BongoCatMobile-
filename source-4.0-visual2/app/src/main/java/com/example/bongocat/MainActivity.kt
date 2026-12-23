@@ -1592,7 +1592,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         })
         root.addView(png, lp(MATCH, WRAP, top = 14))
 
-        if (betaRole == "creator_admin") {
+        if (betaRole == "creator_admin" && packageName.endsWith(".creator")) {
             val admin = card()
             admin.addView(chip("ACESSO ESPECIAL", GlassUi.accent))
             admin.addView(txt("Bombi Creator Studio", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 10))
@@ -1622,6 +1622,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildCreatorPanel(root: LinearLayout) {
+        if (betaRole != "creator_admin" || !packageName.endsWith(".creator")) {
+            root.addView(txt("Este painel está disponível somente no aplicativo Creator com uma conta Creator Admin.", 13f, GlassUi.warning))
+            return
+        }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(8) })
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
