@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -39,6 +41,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
 import java.security.KeyStore
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.UUID
 
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
@@ -341,6 +346,128 @@ class MainActivity : Activity() {
 
     private var bottomNav: View? = null
     private var profileLoading = false
+    private val deviceHeartbeatHandler = Handler(Looper.getMainLooper())
+    @Volatile private var deviceHeartbeatActive = false
+    private val deviceHeartbeatTask = object : Runnable {
+        override fun run() {
+            if (!deviceHeartbeatActive) return
+            sendDeviceHeartbeat()
+            deviceHeartbeatHandler.postDelayed(this, 45_000L)
+        }
+    }
+
+    private fun deviceInstallationId(): String {
+        val existing = prefs.getString("device_installation_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = UUID.randomUUID().toString()
+        prefs.edit().putString("device_installation_id", created).apply()
+        return created
+    }
+
+    private fun currentDeviceName(): String {
+        val model = Build.MODEL?.trim().orEmpty()
+        val manufacturer = Build.MANUFACTURER?.trim().orEmpty()
+        return if (manufacturer.isNotBlank() && !model.startsWith(manufacturer, ignoreCase = true))
+            (manufacturer + " " + model).take(100) else model.ifBlank { "Dispositivo Android" }
+    }
+
+    private fun currentAppVersion(): String = try {
+        if (Build.VERSION.SDK_INT >= 33) packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).versionName ?: "Desconhecida"
+        else packageManager.getPackageInfo(packageName, 0).versionName ?: "Desconhecida"
+    } catch (_: Exception) { "Desconhecida" }
+
+    private fun sendDeviceHeartbeat() {
+        val token = betaSessionToken ?: return
+        val payload = JSONObject()
+            .put("action", "device-heartbeat")
+            .put("token", token)
+            .put("device_installation_id", deviceInstallationId())
+            .put("device_model", Build.MODEL ?: "Desconhecido")
+            .put("device_name", currentDeviceName())
+            .put("android_version", "Android " + (Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT.toString()))
+            .put("app_version", currentAppVersion())
+        Thread {
+            try { betaRequest(payload) } catch (_: Exception) { /* próxima batida tenta novamente */ }
+        }.start()
+    }
+
+    private fun startDeviceHeartbeat() {
+        if (betaSessionToken == null) return
+        deviceHeartbeatActive = true
+        deviceHeartbeatHandler.removeCallbacks(deviceHeartbeatTask)
+        sendDeviceHeartbeat()
+        deviceHeartbeatHandler.postDelayed(deviceHeartbeatTask, 45_000L)
+    }
+
+    private fun stopDeviceHeartbeat() {
+        deviceHeartbeatActive = false
+        deviceHeartbeatHandler.removeCallbacks(deviceHeartbeatTask)
+    }
+
+    private fun formatDeviceTimestamp(value: String): String {
+        if (value.isBlank() || value == "null") return "Sem registro"
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+            val date = parser.parse(value.substringBefore('.').removeSuffix("Z")) ?: return value
+            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(date)
+        } catch (_: Exception) { value }
+    }
+
+    private fun loadCreatorDeviceManagement(root: LinearLayout) {
+        val panel = card()
+        panel.addView(txt("DISPOSITIVOS E SESSÕES", 11.5f, GlassUi.accent, 700, 0.08f))
+        panel.addView(txt("Veja em quais aparelhos cada conta autorizada entrou, quantas vezes acessou e se ainda está ativa.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
+        val status = txt("Carregando dispositivos...", 13f, GlassUi.muted)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(status, lp(MATCH, WRAP, top = 12))
+        panel.addView(list, lp(MATCH, WRAP, top = 8))
+        panel.addView(btn("↻ Atualizar dispositivos", Look.GLASS) {
+            loadCreatorDeviceUsage(status, list)
+        }, lp(MATCH, WRAP, top = 10))
+        root.addView(panel, lp(MATCH, WRAP, top = 18))
+        loadCreatorDeviceUsage(status, list)
+    }
+
+    private fun loadCreatorDeviceUsage(status: TextView, list: LinearLayout) {
+        status.text = "Atualizando dados do Supabase..."
+        list.removeAllViews()
+        creatorRequest(JSONObject().put("action", "creator-device-usage")) { result ->
+            val accounts = result.optJSONArray("accounts")
+            if (accounts == null) {
+                status.text = result.optString("error", "Não foi possível carregar os dispositivos.")
+                return@creatorRequest
+            }
+            list.removeAllViews()
+            var deviceTotal = 0
+            var onlineTotal = 0
+            for (i in 0 until accounts.length()) {
+                val account = accounts.optJSONObject(i) ?: continue
+                val devices = account.optJSONArray("devices") ?: org.json.JSONArray()
+                deviceTotal += devices.length()
+                val accountCard = card(padding = 14, radius = 20f)
+                accountCard.addView(txt("@" + account.optString("username", "conta"), 16f, GlassUi.ink, 800))
+                accountCard.addView(txt(account.optInt("login_count").toString() + " acessos registrados • Último acesso: " + formatDeviceTimestamp(account.optString("last_access_at")), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
+                if (devices.length() == 0) {
+                    accountCard.addView(txt("Nenhum dispositivo registrado.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 10))
+                }
+                for (j in 0 until devices.length()) {
+                    val device = devices.optJSONObject(j) ?: continue
+                    val online = device.optBoolean("is_online")
+                    if (online) onlineTotal++
+                    accountCard.addView(divider(), lp(MATCH, 1, top = 12, bottom = 10))
+                    accountCard.addView(chip(if (online) "● ONLINE" else "○ OFFLINE", if (online) GlassUi.success else GlassUi.muted), lp(WRAP, WRAP))
+                    accountCard.addView(txt(device.optString("device_name", "Dispositivo"), 14.5f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 7))
+                    accountCard.addView(txt("Modelo: " + device.optString("device_model", "Desconhecido") + " • " + device.optString("android_version", "Android desconhecido"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
+                    accountCard.addView(txt("Logins neste aparelho: " + device.optInt("login_count") + " • App: " + device.optString("app_version", "—"), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
+                    accountCard.addView(txt("Último login: " + formatDeviceTimestamp(device.optString("last_access_at")), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
+                    if (device.has("last_seen_at")) accountCard.addView(txt("Última presença: " + formatDeviceTimestamp(device.optString("last_seen_at")), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
+                }
+                list.addView(accountCard, lp(MATCH, WRAP, top = 8))
+            }
+            status.text = if (accounts.length() == 0) "Nenhuma conta ou dispositivo registrado ainda."
+                else accounts.length().toString() + " contas • " + deviceTotal + " dispositivos • " + onlineTotal + " online agora"
+        }
+    }
 
     private fun openTab(target: Int) {
         if (screen == target) return
@@ -740,7 +867,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             .put("action", "login")
                             .put("username", userValue)
                             .put("password", passValue)
-                            .put("device_model", android.os.Build.MODEL ?: "Desconhecido"))
+                            .put("device_model", Build.MODEL ?: "Desconhecido")
+                            .put("device_name", currentDeviceName())
+                            .put("android_version", "Android " + (Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT.toString()))
+                            .put("device_installation_id", deviceInstallationId()))
                         val status = result.optInt("_http_status", 500)
                         val token = result.optString("token", "")
                         runOnUiThread {
@@ -749,6 +879,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                                 betaSessionToken = token
                                 saveBetaSessionToken(token)
                                 betaRole = result.optString("role", "beta")
+                                startDeviceHeartbeat()
                                 password.text?.clear()
                                 loginStatus = null
                                 screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
@@ -1498,6 +1629,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(top, lp(MATCH, WRAP))
         root.addView(heading("Bombi Creator Studio", "Crie e organize os itens oficiais do Bombi Cat."), lp(MATCH, WRAP, top = 18))
         root.addView(txt("Gerencie molduras, fontes e acessórios. Defina nome, descrição, arquivo, ordem e publicação.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
+        loadCreatorDeviceManagement(root)
         root.addView(btn("＋ Criar nova moldura", Look.PRIMARY) { showCatalogEditor("frame", null) }, lp(MATCH, WRAP, top = 18))
         root.addView(btn("＋ Criar nova fonte", Look.GLASS) { showCatalogEditor("font", null) }, lp(MATCH, WRAP, top = 8))
         root.addView(btn("＋ Cadastrar acessório", Look.GLASS) { showCatalogEditor("accessory", null) }, lp(MATCH, WRAP, top = 8))
@@ -2051,9 +2183,21 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     override fun onResume() {
         super.onResume()
-        if (skipResumeRefresh) { skipResumeRefresh = false; return }
-        if (betaSessionToken != null) validateBetaSession()
+        if (skipResumeRefresh) {
+            skipResumeRefresh = false
+            if (betaSessionToken != null) startDeviceHeartbeat()
+            return
+        }
+        if (betaSessionToken != null) {
+            validateBetaSession()
+            startDeviceHeartbeat()
+        }
         if (screen in 1..5) refresh()
+    }
+
+    override fun onPause() {
+        stopDeviceHeartbeat()
+        super.onPause()
     }
 
     private fun startBombiService(action: String? = null) {
