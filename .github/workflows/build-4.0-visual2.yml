@@ -59,6 +59,7 @@ jobs:
           name: Bombi-Cat-Mobile-Normal-4.0.0-Visual2
           path: source-4.0-visual2/app/build/outputs/apk/normal/debug/*.apk
           if-no-files-found: error
+          compression-level: 0
 
       - name: Publicar APK Creator
         uses: actions/upload-artifact@v4
@@ -66,6 +67,7 @@ jobs:
           name: Bombi-Cat-Mobile-Creator-4.0.0-Visual2
           path: source-4.0-visual2/app/build/outputs/apk/creator/debug/*.apk
           if-no-files-found: error
+          compression-level: 0
 
       - name: Publicar APK User
         uses: actions/upload-artifact@v4
@@ -73,6 +75,7 @@ jobs:
           name: Bombi-Cat-Mobile-User-4.0.0-Visual2
           path: source-4.0-visual2/app/build/outputs/apk/user/debug/*.apk
           if-no-files-found: error
+          compression-level: 0
 
       - name: Publicar log de compilação
         if: always()
@@ -81,3 +84,4 @@ jobs:
           name: Bombi-Cat-Mobile-4.0.0-Visual2-Build-Log
           path: build-4.0-visual2.log
           if-no-files-found: warn
+          compression-level: 0
