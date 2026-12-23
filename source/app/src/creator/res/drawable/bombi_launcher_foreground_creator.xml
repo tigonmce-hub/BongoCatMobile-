@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/bombi_launcher_foreground" />
+    <item
+        android:drawable="@drawable/bombi_creator_badge"
+        android:width="38dp"
+        android:height="38dp"
+        android:gravity="top|end" />
+</layer-list>
