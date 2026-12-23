@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -60,6 +62,15 @@ class MainActivity : Activity() {
     private var animating = false
     private var skipResumeRefresh = false
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
+    private val heartbeatHandler = Handler(Looper.getMainLooper())
+    @Volatile private var heartbeatInFlight = false
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            if (betaSessionToken.isNullOrBlank()) return
+            sendDeviceHeartbeat()
+            heartbeatHandler.postDelayed(this, 5 * 60 * 1000L)
+        }
+    }
 
     // O mesmo contrato de identificação de instalação é usado na versão Beta.
     /** Identificador aleatório por instalação; não usa IMEI, serial ou localização. */
@@ -755,6 +766,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                                 betaSessionToken = token
                                 saveBetaSessionToken(token)
                                 betaRole = result.optString("role", "beta")
+                                startDeviceHeartbeat()
                                 password.text?.clear()
                                 loginStatus = null
                                 screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
@@ -817,6 +829,50 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             prefs.edit().remove("beta_session_token_enc").apply()
             null
         }
+    }
+
+    /**
+     * Mantém a presença do aparelho atualizada no Supabase enquanto o app está
+     * em primeiro plano. Os dados ficam apenas no backend; nenhuma tela do app
+     * consulta ou exibe a lista privada de dispositivos.
+     */
+    private fun sendDeviceHeartbeat() {
+        val token = betaSessionToken ?: return
+        if (heartbeatInFlight) return
+        heartbeatInFlight = true
+        Thread {
+            var rejected = false
+            try {
+                val result = betaRequest(JSONObject()
+                    .put("action", "device-heartbeat")
+                    .put("token", token)
+                    .put("device_installation_id", deviceInstallationId())
+                    .put("device_model", deviceModelForRegistration())
+                    .put("device_name", readableDeviceName())
+                    .put("android_version", Build.VERSION.RELEASE.orEmpty().ifBlank { "Android API ${Build.VERSION.SDK_INT}" })
+                    .put("app_version", BuildConfig.VERSION_NAME))
+                val status = result.optInt("_http_status", 500)
+                rejected = status == 401 || status == 403
+            } catch (_: Exception) {
+                // Falhas temporárias de rede não encerram a sessão.
+            } finally {
+                heartbeatInFlight = false
+            }
+            if (rejected) runOnUiThread {
+                if (!isFinishing && !isDestroyed) validateBetaSession()
+            }
+        }.start()
+    }
+
+    private fun startDeviceHeartbeat() {
+        heartbeatHandler.removeCallbacks(heartbeatRunnable)
+        if (betaSessionToken.isNullOrBlank()) return
+        sendDeviceHeartbeat()
+        heartbeatHandler.postDelayed(heartbeatRunnable, 5 * 60 * 1000L)
+    }
+
+    private fun stopDeviceHeartbeat() {
+        heartbeatHandler.removeCallbacks(heartbeatRunnable)
     }
 
     private fun validateBetaSession() {
@@ -1493,9 +1549,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(top, lp(MATCH, WRAP))
         root.addView(heading("Bombi Creator Studio", "Crie e organize os itens oficiais do Bombi Cat."), lp(MATCH, WRAP, top = 18))
         root.addView(txt("Gerencie molduras, fontes e acessórios. Defina nome, descrição, arquivo, ordem e publicação.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
-        val devicesPanel = card()
-        root.addView(devicesPanel, lp(MATCH, WRAP, top = 18))
-        loadCreatorDeviceUsage(devicesPanel)
         root.addView(btn("＋ Criar nova moldura", Look.PRIMARY) { showCatalogEditor("frame", null) }, lp(MATCH, WRAP, top = 18))
         root.addView(btn("＋ Criar nova fonte", Look.GLASS) { showCatalogEditor("font", null) }, lp(MATCH, WRAP, top = 8))
         root.addView(btn("＋ Cadastrar acessório", Look.GLASS) { showCatalogEditor("accessory", null) }, lp(MATCH, WRAP, top = 8))
@@ -1531,50 +1584,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                         }.show()
                 }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(5) })
                 listing.addView(actions, lp(MATCH, WRAP, top = 8))
-            }
-        }
-    }
-
-    private fun loadCreatorDeviceUsage(target: LinearLayout) {
-        target.removeAllViews()
-        target.addView(txt("DISPOSITIVOS E ACESSOS", 11.5f, GlassUi.accent, 700, 0.08f))
-        target.addView(txt("Veja em quais aparelhos as contas da Beta foram utilizadas.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
-        val loading = txt("Carregando dispositivos...", 13f, GlassUi.muted)
-        target.addView(loading, lp(MATCH, WRAP, top = 12))
-        target.addView(btn("↻ Atualizar lista", Look.GLASS) { loadCreatorDeviceUsage(target) }, lp(MATCH, WRAP, top = 10))
-        creatorRequest(JSONObject().put("action", "creator-device-usage")) { result ->
-            if (!isFinishing && !isDestroyed) {
-                target.removeView(loading)
-                val accounts = result.optJSONArray("accounts")
-                if (accounts == null) {
-                    target.addView(txt(result.optString("error", "Não foi possível carregar os acessos."), 13f, GlassUi.muted), lp(MATCH, WRAP, top = 10))
-                    return@creatorRequest
-                }
-                if (accounts.length() == 0) {
-                    target.addView(txt("Ainda não existem registros de login.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 12))
-                }
-                for (i in 0 until accounts.length()) {
-                    val account = accounts.optJSONObject(i) ?: continue
-                    target.addView(divider(), lp(MATCH, 1, top = 14, bottom = 12))
-                    target.addView(txt("@" + account.optString("username", "conta"), 15f, GlassUi.ink, 700))
-                    target.addView(txt(account.optInt("login_count").toString() + " acessos • último: " + account.optString("last_access_at", "—").replace("T", " ").take(16), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
-                    val devices = account.optJSONArray("devices") ?: org.json.JSONArray()
-                    if (devices.length() == 0) {
-                        target.addView(txt("Nenhum aparelho identificado.", 12f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
-                    }
-                    for (j in 0 until devices.length()) {
-                        val device = devices.optJSONObject(j) ?: continue
-                        val deviceCard = LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(dp(12), dp(10), dp(12), dp(10))
-                            background = GlassUi.glass(context, 16f, strong = true)
-                        }
-                        deviceCard.addView(txt("▣  " + device.optString("device_name", "Dispositivo desconhecido"), 14f, GlassUi.ink, 700))
-                        deviceCard.addView(txt("Modelo: " + device.optString("device_model", "—") + " • Android " + device.optString("android_version", "—"), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
-                        deviceCard.addView(txt(device.optInt("login_count").toString() + " logins • último acesso: " + device.optString("last_access_at", "—").replace("T", " ").take(16), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
-                        target.addView(deviceCard, lp(MATCH, WRAP, top = 8))
-                    }
-                }
             }
         }
     }
@@ -2115,8 +2124,16 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     override fun onResume() {
         super.onResume()
         if (skipResumeRefresh) { skipResumeRefresh = false; return }
-        if (betaSessionToken != null) validateBetaSession()
+        if (betaSessionToken != null) {
+            validateBetaSession()
+            startDeviceHeartbeat()
+        }
         if (screen in 1..5) refresh()
+    }
+
+    override fun onPause() {
+        stopDeviceHeartbeat()
+        super.onPause()
     }
 
     private fun startBombiService(action: String? = null) {
