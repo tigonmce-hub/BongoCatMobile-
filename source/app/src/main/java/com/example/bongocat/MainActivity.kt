@@ -53,7 +53,7 @@ class MainActivity : Activity() {
     private var betaSessionToken: String? = null
     private var betaRole: String = "beta"
     // IA, perfil/comunidade e roleta existem somente na edição Creator.
-    private val isCreatorEdition: Boolean get() = BuildConfig.FLAVOR == "creator"
+    private val isCreatorEdition: Boolean get() = applicationInfo.packageName.endsWith(".creator")
     private var creatorCatalog = org.json.JSONArray()
     private var loginBusy = false
     private var aiBusy = false
