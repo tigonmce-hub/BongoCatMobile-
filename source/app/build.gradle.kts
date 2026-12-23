@@ -17,8 +17,22 @@ android {
         applicationId = "com.example.bongocat.beta"
         minSdk = 26
         targetSdk = 34
-        versionCode = 37
-        versionName = "3.1.9-natal-beta"
+        versionCode = 38
+        versionName = "3.1.9-natal-beta-device"
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        create("creator") {
+            dimension = "edition"
+            applicationIdSuffix = ".creator"
+            manifestPlaceholders["appLabel"] = "Bombi Cat Beta for Creators"
+        }
+        create("user") {
+            dimension = "edition"
+            applicationIdSuffix = ".user"
+            manifestPlaceholders["appLabel"] = "Bombi Cat Beta for Users"
+        }
     }
 
     buildTypes {
