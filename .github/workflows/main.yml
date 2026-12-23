@@ -99,7 +99,7 @@ jobs:
               }
           }
           EOF
-          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleRelease --stacktrace 2>&1 | tee build.log
+          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleCreatorRelease assembleUserRelease --stacktrace 2>&1 | tee build.log
 
       - name: Publicar log
         if: always()
@@ -109,11 +109,18 @@ jobs:
           path: build.log
           if-no-files-found: warn
 
-      - name: Publicar APK protegido e mapa R8
+      - name: Publicar Bombi Cat Beta for Creators (C)
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-Cat-Mobile-Natal-3.1.9
-          path: |
-            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
-            ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/release/mapping.txt
+          name: Bombi-Cat-Beta-for-Creators-C
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/creator/release/*.apk
           if-no-files-found: error
+          compression-level: 0
+
+      - name: Publicar Bombi Cat Beta for Users (U)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-Cat-Beta-for-Users-U
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/user/release/*.apk
+          if-no-files-found: error
+          compression-level: 0
