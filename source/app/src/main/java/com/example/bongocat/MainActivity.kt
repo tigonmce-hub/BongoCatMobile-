@@ -836,6 +836,15 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
      * em primeiro plano. Os dados ficam apenas no backend; nenhuma tela do app
      * consulta ou exibe a lista privada de dispositivos.
      */
+    @Suppress("DEPRECATION")
+    private fun appVersionForHeartbeat(): String {
+        return try {
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty().ifBlank { "4.0.0" }
+        } catch (_: Exception) {
+            "4.0.0"
+        }
+    }
+
     private fun sendDeviceHeartbeat() {
         val token = betaSessionToken ?: return
         if (heartbeatInFlight) return
@@ -850,7 +859,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                     .put("device_model", deviceModelForRegistration())
                     .put("device_name", readableDeviceName())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty().ifBlank { "Android API ${Build.VERSION.SDK_INT}" })
-                    .put("app_version", BuildConfig.VERSION_NAME))
+                    .put("app_version", appVersionForHeartbeat()))
                 val status = result.optInt("_http_status", 500)
                 rejected = status == 401 || status == 403
             } catch (_: Exception) {
