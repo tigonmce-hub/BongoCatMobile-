@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><bitmap android:src="@drawable/bombi_launcher_photo" android:gravity="center" /></item>
+    <item android:drawable="@drawable/user_u_badge" />
+</layer-list>

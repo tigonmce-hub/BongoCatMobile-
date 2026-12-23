@@ -1,4 +1,4 @@
-name: Compilar Bombi Cat Mobile 4.0 Visual 2 (Normal + Creator + User)
+name: Compilar Bombi Cat Mobile 4.0 Visual 2 (Normal + Creator + User) — Admin-only device data
 
 on:
   workflow_dispatch:
@@ -46,6 +46,9 @@ jobs:
           grep -q 'create("normal")' source-4.0-visual2/app/build.gradle.kts
           grep -q 'create("creator")' source-4.0-visual2/app/build.gradle.kts
           grep -q 'create("user")' source-4.0-visual2/app/build.gradle.kts
+          ! grep -q 'loadCreatorDeviceManagement' source-4.0-visual2/app/src/main/java/com/example/bongocat/MainActivity.kt
+          ! grep -q 'creator-device-usage' source-4.0-visual2/app/src/main/java/com/example/bongocat/MainActivity.kt
+          grep -q 'device-heartbeat' source-4.0-visual2/app/src/main/java/com/example/bongocat/MainActivity.kt
 
       - name: Compilar Normal, Creator e User
         shell: bash
