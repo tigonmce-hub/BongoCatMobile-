@@ -52,6 +52,8 @@ class MainActivity : Activity() {
     private var screen = -2
     private var betaSessionToken: String? = null
     private var betaRole: String = "beta"
+    // IA, perfil/comunidade e roleta existem somente na edição Creator.
+    private val isCreatorEdition: Boolean get() = BuildConfig.FLAVOR == "creator"
     private var creatorCatalog = org.json.JSONArray()
     private var loginBusy = false
     private var aiBusy = false
@@ -380,9 +382,9 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
-            7 -> buildAiAssistant(c)
-            8 -> buildProfile(c)
-            9 -> buildDailyRoulette(c)
+            7 -> if (isCreatorEdition) buildAiAssistant(c) else buildHome(c)
+            8 -> if (isCreatorEdition) buildProfile(c) else buildHome(c)
+            9 -> if (isCreatorEdition) buildDailyRoulette(c) else buildHome(c)
             10 -> buildCreatorPanel(c)
             11 -> buildDesktopSettingsPage(c)
             12 -> buildDesktopCustomizationPage(c)
@@ -403,7 +405,7 @@ class MainActivity : Activity() {
         setPadding(dp(12), dp(8), dp(12), dp(8))
         background = GlassUi.glass(context, 20f, strong = true)
         addView(txt("BOMBI", 15f, GlassUi.ink, 800, 0.08f), LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (!desktopMode) {
+        if (!desktopMode && isCreatorEdition) {
             addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 5))
             addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 5))
         }
@@ -429,9 +431,11 @@ class MainActivity : Activity() {
             }, lp(MATCH, WRAP, bottom = 7))
         }
         item("⌂  Início", 6)
-        item("🤖  Bombi IA", 7, true)
-        item("◉  Perfil e comunidade", 8, true)
-        item("🎡  Roleta diária", 9, true)
+        if (isCreatorEdition) {
+            item("🤖  Bombi IA", 7, true)
+            item("◉  Perfil e comunidade", 8, true)
+            item("🎡  Roleta diária", 9, true)
+        }
         item("⚙  Configurações", 11)
         item("✦  Personalização", 12)
         if (betaRole == "creator_admin") item("✧  Creator Studio", 10)
@@ -500,6 +504,10 @@ class MainActivity : Activity() {
     }
 
     private fun go(to: Int) {
+        if (!isCreatorEdition && to in 7..9) {
+            Toast.makeText(this, "Este recurso está disponível somente na edição Creator.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val forward = to >= screen
         screen = to
         render(animate = true, forward = forward)
