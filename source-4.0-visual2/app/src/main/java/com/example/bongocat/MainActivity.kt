@@ -405,61 +405,6 @@ class MainActivity : Activity() {
     }
 
 
-    private fun loadCreatorDeviceManagement(root: LinearLayout) {
-        val panel = card()
-        panel.addView(txt("DISPOSITIVOS E SESSÕES", 11.5f, GlassUi.accent, 700, 0.08f))
-        panel.addView(txt("Veja em quais aparelhos cada conta autorizada entrou, quantas vezes acessou e se ainda está ativa.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
-        val status = txt("Carregando dispositivos...", 13f, GlassUi.muted)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        panel.addView(status, lp(MATCH, WRAP, top = 12))
-        panel.addView(list, lp(MATCH, WRAP, top = 8))
-        panel.addView(btn("↻ Atualizar dispositivos", Look.GLASS) {
-            loadCreatorDeviceUsage(status, list)
-        }, lp(MATCH, WRAP, top = 10))
-        root.addView(panel, lp(MATCH, WRAP, top = 18))
-        loadCreatorDeviceUsage(status, list)
-    }
-
-    private fun loadCreatorDeviceUsage(status: TextView, list: LinearLayout) {
-        status.text = "Atualizando dados do Supabase..."
-        list.removeAllViews()
-        creatorRequest(JSONObject().put("action", "creator-device-usage")) { result ->
-            val accounts = result.optJSONArray("accounts")
-            if (accounts == null) {
-                status.text = result.optString("error", "Não foi possível carregar os dispositivos.")
-                return@creatorRequest
-            }
-            list.removeAllViews()
-            var deviceTotal = 0
-            var onlineTotal = 0
-            for (i in 0 until accounts.length()) {
-                val account = accounts.optJSONObject(i) ?: continue
-                val devices = account.optJSONArray("devices") ?: org.json.JSONArray()
-                deviceTotal += devices.length()
-                val accountCard = card(padding = 14, radius = 20f)
-                accountCard.addView(txt("@" + account.optString("username", "conta"), 16f, GlassUi.ink, 800))
-                accountCard.addView(txt(account.optInt("login_count").toString() + " acessos registrados • Último acesso: " + formatDeviceTimestamp(account.optString("last_access_at")), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
-                if (devices.length() == 0) {
-                    accountCard.addView(txt("Nenhum dispositivo registrado.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 10))
-                }
-                for (j in 0 until devices.length()) {
-                    val device = devices.optJSONObject(j) ?: continue
-                    val online = device.optBoolean("is_online")
-                    if (online) onlineTotal++
-                    accountCard.addView(divider(), lp(MATCH, 1, top = 12, bottom = 10))
-                    accountCard.addView(chip(if (online) "● ONLINE" else "○ OFFLINE", if (online) GlassUi.success else GlassUi.muted), lp(WRAP, WRAP))
-                    accountCard.addView(txt(device.optString("device_name", "Dispositivo"), 14.5f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 7))
-                    accountCard.addView(txt("Modelo: " + device.optString("device_model", "Desconhecido") + " • " + device.optString("android_version", "Android desconhecido"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
-                    accountCard.addView(txt("Logins neste aparelho: " + device.optInt("login_count") + " • App: " + device.optString("app_version", "—"), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
-                    accountCard.addView(txt("Último login: " + formatDeviceTimestamp(device.optString("last_access_at")), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
-                    if (device.has("last_seen_at")) accountCard.addView(txt("Última presença: " + formatDeviceTimestamp(device.optString("last_seen_at")), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 3))
-                }
-                list.addView(accountCard, lp(MATCH, WRAP, top = 8))
-            }
-            status.text = if (accounts.length() == 0) "Nenhuma conta ou dispositivo registrado ainda."
-                else accounts.length().toString() + " contas • " + deviceTotal + " dispositivos • " + onlineTotal + " online agora"
-        }
-    }
 
     private fun openTab(target: Int) {
         if (screen == target) return
