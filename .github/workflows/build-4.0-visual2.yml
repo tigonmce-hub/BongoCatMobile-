@@ -1,4 +1,4 @@
-name: Compilar Bombi Cat Mobile 4.0 Visual 2 (Normal + Creator)
+name: Compilar Bombi Cat Mobile 4.0 Visual 2 (Normal + Creator + User)
 
 on:
   workflow_dispatch:
@@ -45,12 +45,13 @@ jobs:
           grep -q 'versionCode = 40' source-4.0-visual2/app/build.gradle.kts
           grep -q 'create("normal")' source-4.0-visual2/app/build.gradle.kts
           grep -q 'create("creator")' source-4.0-visual2/app/build.gradle.kts
+          grep -q 'create("user")' source-4.0-visual2/app/build.gradle.kts
 
-      - name: Compilar Normal e Creator
+      - name: Compilar Normal, Creator e User
         shell: bash
         run: |
           set -o pipefail
-          gradle -p source-4.0-visual2 assembleNormalDebug assembleCreatorDebug --stacktrace 2>&1 | tee build-4.0-visual2.log
+          gradle -p source-4.0-visual2 assembleNormalDebug assembleCreatorDebug assembleUserDebug --stacktrace 2>&1 | tee build-4.0-visual2.log
 
       - name: Publicar APK Normal
         uses: actions/upload-artifact@v4
@@ -64,6 +65,13 @@ jobs:
         with:
           name: Bombi-Cat-Mobile-Creator-4.0.0-Visual2
           path: source-4.0-visual2/app/build/outputs/apk/creator/debug/*.apk
+          if-no-files-found: error
+
+      - name: Publicar APK User
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bombi-Cat-Mobile-User-4.0.0-Visual2
+          path: source-4.0-visual2/app/build/outputs/apk/user/debug/*.apk
           if-no-files-found: error
 
       - name: Publicar log de compilação
