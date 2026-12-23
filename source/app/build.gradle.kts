@@ -21,6 +21,23 @@ android {
         versionName = "4.0.0-dual-ui"
     }
 
+    // Creator e User são variantes separadas do mesmo código completo.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("creator") {
+            dimension = "edition"
+            applicationIdSuffix = ".creator"
+            versionNameSuffix = "-creator"
+            resValue("string", "app_name", "Bombi Cat Creator")
+        }
+        create("user") {
+            dimension = "edition"
+            applicationIdSuffix = ".user"
+            versionNameSuffix = "-user"
+            resValue("string", "app_name", "Bombi Cat User")
+        }
+    }
+
     buildTypes {
         debug {
             // Debug build kept for local development only.
