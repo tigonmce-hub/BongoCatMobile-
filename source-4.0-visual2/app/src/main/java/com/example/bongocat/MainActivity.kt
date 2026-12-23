@@ -404,14 +404,6 @@ class MainActivity : Activity() {
         deviceHeartbeatHandler.removeCallbacks(deviceHeartbeatTask)
     }
 
-    private fun formatDeviceTimestamp(value: String): String {
-        if (value.isBlank() || value == "null") return "Sem registro"
-        return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-            val date = parser.parse(value.substringBefore('.').removeSuffix("Z")) ?: return value
-            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(date)
-        } catch (_: Exception) { value }
-    }
 
     private fun loadCreatorDeviceManagement(root: LinearLayout) {
         val panel = card()
@@ -1592,7 +1584,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         })
         root.addView(png, lp(MATCH, WRAP, top = 14))
 
-        if (betaRole == "creator_admin" && packageName.endsWith(".creator")) {
+        if (betaRole == "creator_admin") {
             val admin = card()
             admin.addView(chip("ACESSO ESPECIAL", GlassUi.accent))
             admin.addView(txt("Bombi Creator Studio", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 10))
@@ -1622,10 +1614,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildCreatorPanel(root: LinearLayout) {
-        if (betaRole != "creator_admin" || !packageName.endsWith(".creator")) {
-            root.addView(txt("Este painel está disponível somente no aplicativo Creator com uma conta Creator Admin.", 13f, GlassUi.warning))
-            return
-        }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(backButton { go(8) })
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -1633,7 +1621,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(top, lp(MATCH, WRAP))
         root.addView(heading("Bombi Creator Studio", "Crie e organize os itens oficiais do Bombi Cat."), lp(MATCH, WRAP, top = 18))
         root.addView(txt("Gerencie molduras, fontes e acessórios. Defina nome, descrição, arquivo, ordem e publicação.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
-        loadCreatorDeviceManagement(root)
         root.addView(btn("＋ Criar nova moldura", Look.PRIMARY) { showCatalogEditor("frame", null) }, lp(MATCH, WRAP, top = 18))
         root.addView(btn("＋ Criar nova fonte", Look.GLASS) { showCatalogEditor("font", null) }, lp(MATCH, WRAP, top = 8))
         root.addView(btn("＋ Cadastrar acessório", Look.GLASS) { showCatalogEditor("accessory", null) }, lp(MATCH, WRAP, top = 8))
