@@ -1,0 +1,45 @@
+name: Extrair fonte Bombi Cat 4.0 Visual 2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/extract-4.0.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extrair ZIP 4.0 Visual 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="BombiCatMobile-4.0-visual2-projeto.zip"
+          test -f "$ZIP"
+          rm -rf "$RUNNER_TEMP/bombi40" source-4.0-visual2
+          mkdir -p "$RUNNER_TEMP/bombi40" source-4.0-visual2
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/bombi40"
+          SETTINGS="$(find "$RUNNER_TEMP/bombi40" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          test -n "$SETTINGS" || { echo "settings.gradle(.kts) não encontrado no ZIP"; find "$RUNNER_TEMP/bombi40" -maxdepth 4 -type f | head -100; exit 1; }
+          ROOT="$(dirname "$SETTINGS")"
+          cp -a "$ROOT"/. source-4.0-visual2/
+          find source-4.0-visual2 -type f | sort
+      - name: Publicar fonte extraída
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source-4.0-visual2
+          git commit -m "Extract Bombi Cat 4.0 Visual 2 source"
+          git push
+      - name: Guardar ZIP extraído como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: BombiCat-4.0-Visual2-Source
+          path: source-4.0-visual2/
+          if-no-files-found: error
