@@ -21,14 +21,24 @@ android {
         versionName = "4.0.0-dual-ui"
     }
 
+    flavorDimensions += "edition"
+    productFlavors {
+        create("normal") {
+            dimension = "edition"
+            manifestPlaceholders["appLabel"] = "Bombi Cat Mobile"
+        }
+        create("creator") {
+            dimension = "edition"
+            applicationIdSuffix = ".creator"
+            manifestPlaceholders["appLabel"] = "Bombi Cat Creator"
+        }
+    }
+
     buildTypes {
         debug {
             // Debug build kept for local development only.
         }
         release {
-            // Test release: signed with the standard debug key so the tester
-            // can install it. Replace with a private release keystore before
-            // public distribution.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
