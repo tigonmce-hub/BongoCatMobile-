@@ -58,6 +58,15 @@ class MainActivity : Activity() {
     private var loginStatus: TextView? = null
     private var animating = false
     private var skipResumeRefresh = false
+    private val heartbeatHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            if (betaSessionToken != null && !isFinishing && !isDestroyed) {
+                sendDeviceHeartbeat()
+                heartbeatHandler.postDelayed(this, 5 * 60 * 1000L)
+            }
+        }
+    }
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
 
     private lateinit var rootFrame: FrameLayout
@@ -618,7 +627,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             .put("action", "login")
                             .put("username", userValue)
                             .put("password", passValue)
-                            .put("device_model", android.os.Build.MODEL ?: "Desconhecido"))
+                            .put("device_model", Build.MODEL ?: "Desconhecido")
+                            .put("device_name", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(100))
+                            .put("android_version", "Android " + (Build.VERSION.RELEASE ?: "Desconhecido"))
+                            .put("device_installation_id", deviceInstallationId()))
                         val status = result.optInt("_http_status", 500)
                         val token = result.optString("token", "")
                         runOnUiThread {
@@ -626,6 +638,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                             if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
                                 betaSessionToken = token
                                 saveBetaSessionToken(token)
+                                sendDeviceHeartbeat()
                                 betaRole = result.optString("role", "beta")
                                 password.text?.clear()
                                 loginStatus = null
@@ -689,6 +702,35 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             prefs.edit().remove("beta_session_token_enc").apply()
             null
         }
+    }
+
+    private fun deviceInstallationId(): String {
+        val existing = prefs.getString("device_installation_id", null)
+        if (!existing.isNullOrBlank() && existing.matches(Regex("[a-fA-F0-9-]{36}"))) return existing
+        val created = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString("device_installation_id", created).apply()
+        return created
+    }
+
+    // Envio silencioso ao backend; nenhum painel de dispositivos aparece no app.
+    private fun sendDeviceHeartbeat() {
+        val token = betaSessionToken ?: return
+        Thread {
+            try {
+                val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "desconhecida"
+                val deviceName = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(100)
+                betaRequest(JSONObject()
+                    .put("action", "device-heartbeat")
+                    .put("token", token)
+                    .put("device_installation_id", deviceInstallationId())
+                    .put("device_model", Build.MODEL ?: "Desconhecido")
+                    .put("device_name", deviceName)
+                    .put("android_version", "Android " + (Build.VERSION.RELEASE ?: "Desconhecido"))
+                    .put("app_version", appVersion))
+            } catch (_: Exception) {
+                // A próxima tentativa atualiza a presença após falha temporária de rede.
+            }
+        }.start()
     }
 
     private fun validateBetaSession() {
@@ -1888,8 +1930,18 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     override fun onResume() {
         super.onResume()
         if (skipResumeRefresh) { skipResumeRefresh = false; return }
-        if (betaSessionToken != null) validateBetaSession()
+        if (betaSessionToken != null) {
+            validateBetaSession()
+            heartbeatHandler.removeCallbacks(heartbeatRunnable)
+            sendDeviceHeartbeat()
+            heartbeatHandler.postDelayed(heartbeatRunnable, 5 * 60 * 1000L)
+        }
         if (screen in 1..5) refresh()
+    }
+
+    override fun onPause() {
+        heartbeatHandler.removeCallbacks(heartbeatRunnable)
+        super.onPause()
     }
 
     private fun startBombiService(action: String? = null) {
