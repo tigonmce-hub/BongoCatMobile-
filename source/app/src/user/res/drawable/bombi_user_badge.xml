@@ -3,8 +3,7 @@
     android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#2878D0" android:strokeColor="#FFFFFF"
         android:strokeWidth="2.5" android:pathData="M86,7a17,17 0,1 0,0.1 0Z" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF"
-        android:strokeWidth="5" android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M80,14 L80,24 C80,34 92,34 92,24 L92,14" />
+    <!-- U preenchido, com abertura superior bem definida para não parecer um C. -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M77,14 L82,14 L82,24 C82,30 85,33 89,33 C93,33 96,30 96,24 L96,14 L101,14 L101,24 C101,33 96,38 89,38 C82,38 77,33 77,24 Z" />
 </vector>
