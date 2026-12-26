@@ -36,6 +36,7 @@ class BombiIconDrawable(
         canvas.scale(b.width() / 100f, b.height() / 100f)
         when (kind) {
             "logo" -> drawLogo(canvas)
+            "google" -> drawGoogle(canvas)
             "paw" -> drawPaw(canvas)
             "store" -> {
                 canvas.drawRoundRect(RectF(22f, 36f, 78f, 84f), 9f, 9f, line)
@@ -134,6 +135,41 @@ class BombiIconDrawable(
         canvas.restoreToCount(save)
     }
 
+    private fun drawGoogle(canvas: Canvas) {
+        val colors = intArrayOf(
+            Color.rgb(66, 133, 244),
+            Color.rgb(234, 67, 53),
+            Color.rgb(251, 188, 5),
+            Color.rgb(52, 168, 83)
+        )
+        val rect = RectF(18f, 18f, 82f, 82f)
+        val starts = floatArrayOf(-45f, 45f, 135f, 225f)
+        val sweeps = floatArrayOf(90f, 90f, 90f, 90f)
+        colors.forEachIndexed { index, color ->
+            val segment = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = Paint.Style.STROKE
+                strokeWidth = 13f
+                strokeCap = Paint.Cap.BUTT
+            }
+            canvas.drawArc(rect, starts[index], sweeps[index], false, segment)
+        }
+        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 13f
+            strokeCap = Paint.Cap.BUTT
+        }
+        canvas.drawLine(52f, 50f, 81f, 50f, cut)
+        val blue = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colors[0]
+            style = Paint.Style.STROKE
+            strokeWidth = 13f
+            strokeCap = Paint.Cap.BUTT
+        }
+        canvas.drawLine(51f, 50f, 81f, 50f, blue)
+    }
+
     private fun drawLogo(canvas: Canvas) {
         canvas.drawPath(Path().apply {
             moveTo(17f,43f); lineTo(19f,12f); lineTo(41f,29f)
@@ -188,6 +224,7 @@ class BombiIconDrawable(
             symbol.contains("🖱") -> "mouse"
             symbol.contains("⌂") -> "home"
             symbol.contains("🐾") -> "paw"
+            symbol.contains("Google", ignoreCase = true) -> "google"
             else -> "sparkle"
         }
 
