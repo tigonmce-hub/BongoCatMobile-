@@ -25,6 +25,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -464,6 +465,7 @@ class MainActivity : Activity() {
         }
         item("Configurações", "⚙", 11)
         item("Personalização", "✦", 12)
+        item("Tutorial da roupa", "🎀", 15)
         if (betaRole == "creator_admin") item("Creator Studio", "♛", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
@@ -513,8 +515,7 @@ class MainActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(buildDesktopIconRail(), LinearLayout.LayoutParams(dp(58), MATCH).apply { rightMargin = dp(8) })
-                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(218), MATCH).apply { rightMargin = dp(12) })
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(232), MATCH).apply { rightMargin = dp(12) })
                 addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
                 if (showContextPanel) {
                     addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(220), MATCH).apply {
@@ -2168,6 +2169,77 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(txt("Bombi Cat Mobile • experiência oficial", 11.5f, GlassUi.muted).apply {
             gravity = Gravity.CENTER
         }, lp(MATCH, WRAP, top = 24, bottom = 12))
+    }
+
+    private fun buildDesktopHome(root: LinearLayout) {
+        root.addView(chip("BOMBI CAT  •  DESKTOP WORKSPACE", GlassUi.accent), lp(WRAP, WRAP, top = 8))
+        val hero = card(padding = 20, radius = 30f).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(GlassUi.accentDeep, GlassUi.accent, GlassUi.accentLight)
+            ).apply { cornerRadius = dp(30).toFloat() }
+            addView(txt("BOMBI CAT MOBILE", 11f, Color.WHITE, 800, 0.14f))
+            addView(txt("Seu espaço de trabalho com o Bombi.", 25f, Color.WHITE, 800, -0.02f, 3), lp(MATCH, WRAP, top = 8))
+            addView(txt("Interface ampla, atalhos rápidos e personalização em um só lugar.",
+                13.5f, Color.argb(238,255,255,255), 500, 0f, 3), lp(MATCH, WRAP, top = 8))
+        }
+        root.addView(hero, lp(MATCH, WRAP, top = 14))
+
+        val columns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        left.addView(stage(listOf(R.drawable.bombi_scene), "Bombi Cat", 210, "BOMBI CAT MOBILE"),
+            lp(MATCH, WRAP, top = 12))
+        val controls = card()
+        controls.addView(txt("CONTROLE DO COMPANHEIRO", 11.5f, GlassUi.accent, 800, 0.10f))
+        controls.addView(btn("Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() }, lp(MATCH, WRAP, top = 12))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(btn("Configurar", Look.GLASS) { go(0) }, lp(0, WRAP, end = 5).also { it.weight = 1f })
+        row.addView(btn("Desligar", Look.GLASS) {
+            stopService(Intent(this@MainActivity, OverlayService::class.java))
+            Toast.makeText(this@MainActivity, "Bombi desligado", Toast.LENGTH_SHORT).show()
+        }, lp(0, WRAP, start = 5).also { it.weight = 1f })
+        controls.addView(row, lp(MATCH, WRAP, top = 8))
+        left.addView(controls, lp(MATCH, WRAP, top = 12))
+
+        val keystrokes = card()
+        keystrokes.addView(txt("KEYSTROKES", 11.5f, GlassUi.accent, 800, 0.10f))
+        keystrokes.addView(txt("Visualização das teclas físicas em tempo real.", 12.5f, GlassUi.muted, 500),
+            lp(MATCH, WRAP, top = 5))
+        val keyboardHud = BombiKeyboardHudView(this)
+        bindKeyboardHud(keyboardHud)
+        keystrokes.addView(keyboardHud, lp(MATCH, dp(166), top = 12))
+        right.addView(keystrokes, lp(MATCH, WRAP, top = 12))
+
+        val shortcuts = card()
+        shortcuts.addView(txt("ACESSO RÁPIDO", 11.5f, GlassUi.accent, 800, 0.10f))
+        shortcuts.addView(btn("Bombi IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 10))
+        shortcuts.addView(btn("Perfil e comunidade", Look.GLASS) {
+            loadBombiProfile { p -> aiProfile = p; go(8) }
+        }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Tutorial da roupa do Bombi", Look.GLASS) { go(15) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Personalização", Look.GLASS) { go(12) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn(if (prefs.getBoolean("music_enabled", true)) "♫ Música ativada" else "♫ Música desativada", Look.GLASS) {
+            val enabled = !prefs.getBoolean("music_enabled", true)
+            prefs.edit().putBoolean("music_enabled", enabled).apply()
+            bombiMusic.setEnabled(enabled)
+            if (enabled) bombiMusic.playForScreen(screen)
+            refresh()
+        }, lp(MATCH, WRAP, top = 8))
+        right.addView(shortcuts, lp(MATCH, WRAP, top = 12))
+
+        columns.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(8) })
+        columns.addView(right, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(8) })
+        root.addView(columns, lp(MATCH, WRAP, top = 6))
+        root.addView(txt("Bombi Cat Mobile  •  Desktop Workspace", 11.5f, GlassUi.muted).apply {
+            gravity = Gravity.CENTER
+        }, lp(MATCH, WRAP, top = 22, bottom = 12))
     }
 
     private fun buildOutfitTutorial(root: LinearLayout) {
