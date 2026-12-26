@@ -1978,6 +1978,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             if (enabled) bombiMusic.playForScreen(screen)
             refresh()
         }, lp(MATCH, WRAP, top = 8))
+        extras.addView(
+            txt("Trilhas lo-fi: Music by Purrple Cat • licença CC BY 4.0.", 11.5f, GlassUi.muted, 500, 0f, 2),
+            lp(MATCH, WRAP, top = 12)
+        )
         root.addView(extras, lp(MATCH, WRAP, top = 14))
 
         root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
@@ -2273,7 +2277,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
-        bombiMusic = BombiMusic()
+        bombiMusic = BombiMusic(applicationContext)
         bombiMusic.setEnabled(prefs.getBoolean("music_enabled", true))
         skipResumeRefresh = true
         render(animate = true)
