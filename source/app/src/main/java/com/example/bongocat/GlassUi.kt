@@ -469,18 +469,56 @@ class AuroraBackground(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        basePaint.shader = LinearGradient(
-            0f, 0f, 0f, h.toFloat(),
-            intArrayOf(Color.rgb(248, 250, 244), Color.rgb(238, 246, 237), Color.rgb(255, 247, 237)),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
-        )
-        val big = max(w, h).toFloat()
-        orbs.forEachIndexed { i, o ->
-            val r = o.fr * big * 0.55f
-            orbPaints[i].shader = RadialGradient(
-                0f, 0f, r, intArrayOf(o.color, o.color and 0x00FFFFFF), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        applyCurrentPalette()
+    }
+
+    /** Recalcula o fundo sempre que o tema muda, sem recriar a janela. */
+    fun applyCurrentPalette() {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w > 0f && h > 0f) {
+            basePaint.shader = LinearGradient(
+                0f, 0f, 0f, h,
+                intArrayOf(
+                    GlassUi.pageBase,
+                    blend(GlassUi.pageBase, GlassUi.accent, 0.13f),
+                    blend(GlassUi.pageBase, GlassUi.accentLight, 0.10f)
+                ),
+                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
             )
+            val big = max(w, h)
+            val colors = intArrayOf(
+                alpha(GlassUi.accent, 118),
+                alpha(GlassUi.accentLight, 112),
+                alpha(GlassUi.lavender, 92),
+                alpha(GlassUi.success, 72),
+                alpha(GlassUi.accentDeep, 82)
+            )
+            orbs.forEachIndexed { i, orb ->
+                val radius = orb.fr * big * 0.55f
+                val color = colors[i % colors.size]
+                orbPaints[i].shader = RadialGradient(
+                    0f, 0f, radius,
+                    intArrayOf(color, color and 0x00FFFFFF),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                )
+            }
         }
+        pawPaint.color = alpha(GlassUi.accent, 28)
+        invalidate()
+    }
+
+    private fun alpha(color: Int, value: Int): Int =
+        Color.argb(value.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
+    private fun blend(from: Int, to: Int, amount: Float): Int {
+        val t = amount.coerceIn(0f, 1f)
+        return Color.rgb(
+            (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
+            (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
+            (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt()
+        )
+
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -509,21 +547,18 @@ class AuroraBackground(context: Context) : View(context) {
             canvas.restore()
         }
 
-        // Cordão de luzes natalinas no topo, com lâmpadas pulsando suavemente.
-        val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f * density; color = Color.argb(105, 45, 75, 55) }
-        val cord = Path().apply { moveTo(0f, 12f * density); quadTo(w * 0.5f, 42f * density, w, 12f * density) }
-        canvas.drawPath(cord, lightPaint)
-        val bulbColors = intArrayOf(Color.rgb(190,38,54), Color.rgb(232,190,94), Color.rgb(35,125,77), Color.rgb(190,38,54), Color.rgb(232,190,94), Color.rgb(35,125,77))
+        // Pontos de luz usam a paleta ativa, em vez das cores fixas da edição de Natal.
+        val bulbColors = intArrayOf(GlassUi.accent, GlassUi.accentLight, GlassUi.lavender, GlassUi.success)
         bulbColors.forEachIndexed { i, color ->
             val x = w * (i + 0.5f) / bulbColors.size
-            val y = (12f + 30f * (1f - 4f * (x / w - 0.5f) * (x / w - 0.5f))) * density
-            val glow = 0.65f + 0.35f * sin(ang * 2.5f + i)
-            val bulb = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; alpha = (150 + 105 * glow).toInt().coerceAtMost(255) }
-            canvas.drawCircle(x, y, (3.4f + glow) * density, bulb)
+            val y = (16f + 24f * (1f - 4f * (x / w - 0.5f) * (x / w - 0.5f))) * density
+            val glow = 0.55f + 0.35f * sin(ang * 2.2f + i)
+            val bulb = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; alpha = (42 + 52 * glow).toInt().coerceAtMost(110) }
+            canvas.drawCircle(x, y, (2.4f + glow) * density, bulb)
         }
 
-        // Neve leve em movimento, apenas como decoração visual.
-        val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 255, 255, 255) }
+        // Partículas suaves e discretas; não interferem na leitura do conteúdo.
+        val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(58, 255, 255, 255) }
         for (i in 0 until 34) {
             val phase = (progress * (0.42f + (i % 5) * 0.08f) + i * 0.137f) % 1f
             val x = ((i * 73.7f + sin(ang + i) * 12f) % w.coerceAtLeast(1f))
@@ -532,10 +567,16 @@ class AuroraBackground(context: Context) : View(context) {
             canvas.drawCircle(x, y, radius, snowPaint)
         }
 
-        sparks.forEach { s ->
+        sparks.forEachIndexed { index, s ->
             val twinkle = 0.5f + 0.5f * sin(ang * 3f + s.phase)
             val r = s.sizeDp * density * (0.7f + 0.5f * twinkle)
-            sparkPaint.color = (s.color and 0x00FFFFFF) or ((60 + (110 * twinkle).toInt()) shl 24)
+            val color = when (index % 4) {
+                0 -> GlassUi.accent
+                1 -> GlassUi.accentLight
+                2 -> GlassUi.lavender
+                else -> GlassUi.success
+            }
+            sparkPaint.color = (color and 0x00FFFFFF) or ((35 + (65 * twinkle).toInt()) shl 24)
             canvas.save()
             canvas.translate(s.fx * w, s.fy * h)
             sparkPath.reset()
