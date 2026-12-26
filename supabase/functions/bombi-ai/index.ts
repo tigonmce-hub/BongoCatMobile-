@@ -50,6 +50,14 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = String(body.action ?? "chat");
 
+    if (action === "status") {
+      return json(200, {
+        ok: true,
+        provider: "OpenRouter",
+        ai_configured: Boolean(Deno.env.get("OPENROUTER_API_KEY")),
+      });
+    }
+
     async function signedAvatar(path: string | null) {
       if (!path) return null;
       const signed = await fetch(`${supabaseUrl}/storage/v1/object/sign/bombi-avatars/${path}`, {
