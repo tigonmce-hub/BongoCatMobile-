@@ -149,6 +149,7 @@ SET search_path TO ''
 AS $function$
 declare
   v_account_id uuid;
+  today_local date := (timezone('America/Bahia', now()))::date;
 begin
   select s.account_id into v_account_id
   from public.bombi_beta_sessions s
@@ -160,7 +161,11 @@ begin
 
   if v_account_id is not null then
     update public.bombi_ai_profiles
-    set messages_balance = least(10, messages_balance + 1),
+    set messages_balance = case
+          when last_daily_reset is distinct from today_local then 10
+          else messages_balance + 1
+        end,
+        last_daily_reset = today_local,
         updated_at = now()
     where account_id = v_account_id;
   end if;
