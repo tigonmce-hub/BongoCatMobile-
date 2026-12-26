@@ -65,6 +65,60 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(issued) || issued.length === 0) {
         return json(403, { error: "Esta conta não está autorizada." });
       }
+      const cleanDeviceField = (value: unknown, fallback: string, max: number) =>
+        String(value ?? "").replace(/[\x00-\x1F\x7F]/g, "").trim().slice(0, max) || fallback;
+      // Fallback confiável: o Android inclui versão e modelo no User-Agent HTTP.
+      // Assim, um cliente antigo ou com payload incompleto ainda registra o aparelho real.
+      const userAgent = req.headers.get("user-agent") ?? "";
+      const uaMatch = userAgent.match(/Android\s+([0-9.]+)[^;]*;\s*([^;)]+?)\s+Build\//i);
+      const uaAndroid = uaMatch?.[1] ?? "";
+      const uaModel = uaMatch?.[2]?.trim() ?? "";
+      const valid = (value: unknown) => {
+        const v = String(value ?? "").trim();
+        return v.length > 0 && !/^(desconhecido|unknown|null|undefined|ad)$/i.test(v);
+      };
+      const bodyModel = cleanDeviceField(body.device_model, "", 80);
+      const deviceModel = valid(bodyModel) ? bodyModel : (uaModel || "Modelo não informado");
+      const bodyAndroid = cleanDeviceField(body.android_version, "", 40);
+      const androidVersion = valid(bodyAndroid) ? bodyAndroid : (uaAndroid ? "Android " + uaAndroid : "Versão não informada");
+      const knownNames: Record<string, string> = {
+        "2405CPCFBG": "POCO Pad",
+        "SM-A105M": "Samsung Galaxy A10", "SM-A105F": "Samsung Galaxy A10",
+        "SM-A105G": "Samsung Galaxy A10", "SM-A105FN": "Samsung Galaxy A10",
+        "SM-A125M": "Samsung Galaxy A12", "SM-A127M": "Samsung Galaxy A12",
+        "SM-A145M": "Samsung Galaxy A14", "SM-A155M": "Samsung Galaxy A15",
+        "SM-A165M": "Samsung Galaxy A16", "SM-A205M": "Samsung Galaxy A20",
+        "SM-A305G": "Samsung Galaxy A30", "SM-A505G": "Samsung Galaxy A50",
+        "SM-G973F": "Samsung Galaxy S10", "SM-G991B": "Samsung Galaxy S21",
+        "SM-G996B": "Samsung Galaxy S21+", "SM-G998B": "Samsung Galaxy S21 Ultra"
+      };
+      const suppliedName = cleanDeviceField(body.device_name, "", 100);
+      const deviceName = valid(suppliedName) && suppliedName !== "ad"
+        ? suppliedName
+        : (knownNames[deviceModel.toUpperCase()] ?? deviceModel);
+      const installationIdRaw = cleanDeviceField(body.device_installation_id, "", 80);
+      let installationId = /^[a-f0-9-]{36}$/i.test(installationIdRaw) ? installationIdRaw : null;
+      // Fallback estável por User-Agent quando versões antigas não enviam UUID.
+      // O UUID gerado pelo app continua sendo a fonte preferida.
+      if (!installationId && userAgent) {
+        const fingerprint = (await sha256("bombi-install:" + userAgent)).slice(0, 32);
+        installationId = fingerprint.slice(0, 8) + "-" + fingerprint.slice(8, 12) + "-5" +
+          fingerprint.slice(13, 16) + "-a" + fingerprint.slice(17, 20) + "-" + fingerprint.slice(20, 32);
+      }
+      const eventHeaders: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json", Prefer: "return=minimal" };
+      if (!serviceKey.startsWith("sb_secret_")) eventHeaders.Authorization = `Bearer ${serviceKey}`;
+      const eventResponse = await fetch(`${url}/rest/v1/bombi_beta_login_events`, {
+        method: "POST",
+        headers: eventHeaders,
+        body: JSON.stringify({
+          account_id: issued[0].account_id,
+          device_model: deviceModel,
+          device_name: deviceName,
+          android_version: androidVersion,
+          device_installation_id: installationId
+        })
+      });
+      if (!eventResponse.ok) throw new Error("Não foi possível registrar o acesso beta.");
       return json(200, { ok: true, token, expires_at: issued[0].expires_at, role: rows[0].role ?? "beta", entitlements: rows[0].entitlements ?? {} });
     }
 
@@ -87,21 +141,17 @@ Deno.serve(async (req: Request) => {
     }
 
 
+
     if (action === "catalog-public-list") {
       const token = String(body.token ?? "");
       if (!/^[a-f0-9]{64}$/.test(token)) return json(401, { error: "Sessão inválida." });
       const sessions = await rpc("bombi_beta_validate_session", { p_token_hash: await sha256(token) });
-      if (!Array.isArray(sessions) || sessions.length === 0 || sessions[0].is_active !== true) {
-        return json(401, { error: "Sua sessão beta expirou. Entre novamente." });
-      }
-      const headers: Record<string, string> = { apikey: serviceKey };
+      if (!Array.isArray(sessions) || sessions.length === 0 || sessions[0].is_active !== true) return json(401, { error: "Sessão inválida." });
+      const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
       if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
-      const response = await fetch(
-        `${url}/rest/v1/bombi_beta_catalog?select=id,kind,slug,title,description,asset_uri,sort_order,is_published&is_published=eq.true&order=sort_order.asc,created_at.asc`,
-        { headers }
-      );
+      const response = await fetch(`${url}/rest/v1/bombi_beta_catalog?select=id,kind,slug,title,description,asset_uri,sort_order&is_published=eq.true&order=sort_order.asc,title.asc`, { headers });
       const data = await response.json();
-      if (!response.ok) throw new Error("Falha ao listar catálogo público");
+      if (!response.ok) throw new Error("Falha ao carregar catálogo público");
       return json(200, { items: data });
     }
 
@@ -153,6 +203,79 @@ Deno.serve(async (req: Request) => {
       return json(200, { ok: true });
     }
 
+    if (action === "device-heartbeat") {
+      const token = String(body.token ?? "");
+      if (!/^[a-f0-9]{64}$/.test(token)) return json(401, { error: "Sessão inválida." });
+      const sessions = await rpc("bombi_beta_validate_session", { p_token_hash: await sha256(token) });
+      if (!Array.isArray(sessions) || sessions.length === 0 || sessions[0].is_active !== true) return json(401, { error: "Sessão inválida." });
+      const installationId = String(body.device_installation_id ?? "").trim();
+      if (!/^[a-f0-9-]{36}$/i.test(installationId)) return json(400, { error: "Identificador do dispositivo inválido." });
+      const clean = (value: unknown, fallback: string, max: number) =>
+        String(value ?? "").replace(/[\\x00-\\x1F\\x7F]/g, "").trim().slice(0, max) || fallback;
+      const deviceModel = clean(body.device_model, "Desconhecido", 80);
+      const deviceName = clean(body.device_name, deviceModel, 100);
+      const androidVersion = clean(body.android_version, "Desconhecido", 40);
+      const appVersion = clean(body.app_version, "Desconhecida", 40);
+      const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" };
+      if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+      const now = new Date().toISOString();
+      const response = await fetch(`${url}/rest/v1/bombi_beta_device_presence?on_conflict=account_id,device_installation_id`, {
+        method: "POST", headers,
+        body: JSON.stringify({
+          account_id: sessions[0].account_id, device_installation_id: installationId,
+          device_model: deviceModel, device_name: deviceName, android_version: androidVersion,
+          app_version: appVersion, last_seen_at: now, updated_at: now
+        })
+      });
+      if (!response.ok) throw new Error("Não foi possível atualizar a presença do dispositivo.");
+      return json(200, { ok: true, last_seen_at: now });
+    }
+
+    if (action === "admin-usage") {
+      if (!adminKey || req.headers.get("x-bombi-admin-key") !== adminKey) {
+        return json(403, { error: "Ação administrativa não autorizada." });
+      }
+      const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
+      if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+      const response = await fetch(`${url}/rest/v1/bombi_beta_login_events?select=account_id,device_model,device_name,android_version,device_installation_id,logged_in_at,bombi_beta_accounts(username)&order=logged_in_at.desc&limit=10000`, { headers });
+      const events = await response.json();
+      if (!response.ok || !Array.isArray(events)) throw new Error("Falha ao consultar acessos beta.");
+      const grouped = new Map<string, { username: string; login_count: number; last_access_at: string; devices: Map<string, { device_name: string; device_model: string; android_version: string; device_installation_id: string | null; login_count: number; last_access_at: string }> }>();
+      for (const event of events) {
+        const accountId = String(event.account_id);
+        const username = String(event.bombi_beta_accounts?.username ?? "Conta");
+        let item = grouped.get(accountId);
+        if (!item) {
+          item = { username, login_count: 0, last_access_at: String(event.logged_in_at), devices: new Map() };
+          grouped.set(accountId, item);
+        }
+        item.login_count += 1;
+        if (String(event.logged_in_at) > item.last_access_at) item.last_access_at = String(event.logged_in_at);
+        const installationId = event.device_installation_id ? String(event.device_installation_id) : null;
+        const deviceKey = installationId ?? `legacy:${String(event.device_name ?? event.device_model ?? "Desconhecido")}`;
+        let device = item.devices.get(deviceKey);
+        if (!device) {
+          device = {
+            device_name: String(event.device_name ?? event.device_model ?? "Desconhecido"),
+            device_model: String(event.device_model ?? "Desconhecido"),
+            android_version: String(event.android_version ?? "Desconhecido"),
+            device_installation_id: installationId,
+            login_count: 0,
+            last_access_at: String(event.logged_in_at)
+          };
+          item.devices.set(deviceKey, device);
+        }
+        device.login_count += 1;
+        if (String(event.logged_in_at) > device.last_access_at) device.last_access_at = String(event.logged_in_at);
+      }
+      return json(200, { accounts: Array.from(grouped.values()).map((item) => ({
+        username: item.username,
+        login_count: item.login_count,
+        last_access_at: item.last_access_at,
+        devices: Array.from(item.devices.values())
+      })) });
+    }
+
     if (action === "admin-create" || action === "admin-set-active") {
       if (!adminKey || req.headers.get("x-bombi-admin-key") !== adminKey) {
         return json(403, { error: "Ação administrativa não autorizada." });
@@ -175,6 +298,7 @@ Deno.serve(async (req: Request) => {
 
     return json(400, { error: "Ação desconhecida." });
   } catch (_error) {
+    console.error("bombi-beta-auth processing error:", _error instanceof Error ? _error.message : String(_error));
     return json(400, { error: "Não foi possível processar a solicitação." });
   }
 });
