@@ -1449,7 +1449,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
         quota.addView(txt("$balance mensagens disponíveis", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
-        quota.addView(btn("Girar roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
+        val aiStatus = txt("Verificando conexão com a IA…", 12f, GlassUi.muted, 500)
+        quota.addView(aiStatus, lp(MATCH, WRAP, top = 9))
+        accountRequest("status") { result ->
+            val configured = result.optBoolean("ai_configured", false)
+            aiStatus.text = if (configured) "Serviço de IA configurado • OpenRouter" else "Serviço de IA sem chave configurada no servidor"
+            aiStatus.setTextColor(if (configured) GlassUi.success else GlassUi.warning)
+        }
+        quota.addView(btn("Ver saldo diário", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 10))
         root.addView(quota, lp(MATCH, WRAP, top = 12))
         val intro = card()
         intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
