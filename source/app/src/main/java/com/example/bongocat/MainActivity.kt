@@ -656,7 +656,7 @@ class MainActivity : Activity() {
                 .appendQueryParameter("provider", "google")
                 .appendQueryParameter("redirect_to", "bombi://auth/callback")
                 .appendQueryParameter("code_challenge", challenge)
-                .appendQueryParameter("code_challenge_method", "s256")
+                .appendQueryParameter("code_challenge_method", "S256")
                 .build()
             startActivity(Intent(Intent.ACTION_VIEW, authUri))
         } catch (_: Exception) {
