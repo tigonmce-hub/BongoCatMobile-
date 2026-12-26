@@ -135,6 +135,7 @@ class MainActivity : Activity() {
     private var pageContainer: View? = null
     private var desktopMode = false
     private lateinit var bombiMusic: BombiMusic
+    private var musicStatusLabel: TextView? = null
     private var content: LinearLayout? = null
     private var insetTop = 0
     private var insetBottom = 0
@@ -2217,7 +2218,24 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(permissions, lp(MATCH, WRAP, top = 14))
         val audio = card()
         audio.addView(txt("MÚSICA POR SEÇÃO", 11.5f, GlassUi.accent, 700, 0.08f))
-        audio.addView(txt("Trilhas originais diferentes para Início, Loja, Tutorial, Perfil e outras áreas.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 7))
+        audio.addView(txt("Lo-fi de Purrple Cat, transmitido pela internet. As faixas mudam conforme a seção do aplicativo.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 7))
+        val musicStatus = txt("Preparando reprodução…", 12f, GlassUi.muted, 600)
+        musicStatusLabel = musicStatus
+        audio.addView(musicStatus, lp(MATCH, WRAP, top = 8))
+        if (::bombiMusic.isInitialized) {
+            bombiMusic.onStatusChanged = { message ->
+                runOnUiThread {
+                    musicStatusLabel?.text = message
+                    musicStatusLabel?.setTextColor(
+                        if (message.startsWith("Tocando")) GlassUi.success
+                        else if (message.startsWith("Não foi possível") || message.startsWith("Falha")) GlassUi.warning
+                        else GlassUi.muted
+                    )
+                }
+            }
+            musicStatus.text = "Faixa: ${bombiMusic.currentTrackTitle}"
+        }
+        audio.addView(txt("Crédito: Music by Purrple Cat • CC BY 4.0.", 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
         audio.addView(btn(if (prefs.getBoolean("music_enabled", true)) "♫ Música ativada" else "♫ Música desativada", Look.GLASS) {
             val enabled = !prefs.getBoolean("music_enabled", true)
             prefs.edit().putBoolean("music_enabled", enabled).apply()
@@ -2504,6 +2522,16 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
         bombiMusic = BombiMusic(applicationContext)
+        bombiMusic.onStatusChanged = { message ->
+            runOnUiThread {
+                musicStatusLabel?.text = message
+                musicStatusLabel?.setTextColor(
+                    if (message.startsWith("Tocando")) GlassUi.success
+                    else if (message.startsWith("Não foi possível") || message.startsWith("Falha")) GlassUi.warning
+                    else GlassUi.muted
+                )
+            }
+        }
         bombiMusic.setEnabled(prefs.getBoolean("music_enabled", true))
         skipResumeRefresh = true
         render(animate = true)
