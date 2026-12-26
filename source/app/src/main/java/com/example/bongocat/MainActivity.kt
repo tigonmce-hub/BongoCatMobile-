@@ -252,12 +252,12 @@ class MainActivity : Activity() {
     private fun heading(title: String, subtitle: String, titleSize: Float = 32f): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(txt(title, titleSize, GlassUi.ink, 800, -0.025f, 2))
-            addView(txt(subtitle, 15.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 10))
+            addView(txt(BombiIconDrawable.cleanLabel(title), titleSize, GlassUi.ink, 800, -0.025f, 2))
+            addView(txt(BombiIconDrawable.cleanLabel(subtitle), 15.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 10))
         }
 
     private fun sectionTitle(root: LinearLayout, text: String) {
-        root.addView(txt(text.uppercase(), 11.5f, GlassUi.accent, 700, 0.08f),
+        root.addView(txt(BombiIconDrawable.cleanLabel(text).uppercase(), 11.5f, GlassUi.accent, 700, 0.08f),
             lp(MATCH, WRAP, top = 26, bottom = 10, start = 6))
     }
 
@@ -307,7 +307,7 @@ class MainActivity : Activity() {
         }
         column.addView(row, lp(MATCH, WRAP))
         if (caption != null) {
-            column.addView(txt(caption, 19f, GlassUi.ink, 700).apply { gravity = Gravity.CENTER },
+            column.addView(txt(BombiIconDrawable.cleanLabel(caption), 19f, GlassUi.ink, 700).apply { gravity = Gravity.CENTER },
                 lp(MATCH, WRAP, top = 12))
         }
         card.addView(column, FrameLayout.LayoutParams(MATCH, WRAP))
