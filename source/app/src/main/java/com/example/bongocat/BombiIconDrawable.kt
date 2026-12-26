@@ -69,14 +69,6 @@ class BombiIconDrawable(
                 canvas.drawPath(Path().apply { moveTo(50f,25f); lineTo(50f,51f); lineTo(69f,62f) },line)
                 canvas.drawCircle(50f,50f,3.5f,fill)
             }
-            "compass" -> {
-                canvas.drawCircle(50f,50f,38f,line)
-                canvas.drawPath(Path().apply {
-                    moveTo(64f,29f); lineTo(55f,55f); lineTo(29f,68f)
-                    lineTo(42f,42f); close()
-                },line)
-                canvas.drawCircle(50f,50f,3.5f,fill)
-            }
             "shield" -> {
                 canvas.drawPath(Path().apply {
                     moveTo(50f,10f); lineTo(83f,23f); lineTo(80f,57f)
@@ -102,6 +94,37 @@ class BombiIconDrawable(
                     val y2 = 50f + (39f*kotlin.math.sin(angle)).toFloat()
                     canvas.drawLine(x1,y1,x2,y2,line)
                 }
+            }
+            "document" -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(28f,10f); lineTo(62f,10f); lineTo(78f,26f)
+                    lineTo(78f,90f); lineTo(28f,90f); close()
+                    moveTo(62f,10f); lineTo(62f,27f); lineTo(78f,27f)
+                },line)
+                canvas.drawLine(39f,48f,67f,48f,line)
+                canvas.drawLine(39f,61f,67f,61f,line)
+                canvas.drawLine(39f,74f,61f,74f,line)
+            }
+            "scales" -> {
+                canvas.drawLine(50f,17f,50f,85f,line)
+                canvas.drawLine(26f,31f,74f,31f,line)
+                canvas.drawPath(Path().apply { moveTo(26f,31f); lineTo(13f,58f); quadTo(26f,70f,39f,58f); close() },line)
+                canvas.drawPath(Path().apply { moveTo(74f,31f); lineTo(61f,58f); quadTo(74f,70f,87f,58f); close() },line)
+                canvas.drawLine(35f,86f,65f,86f,line)
+            }
+            "move" -> {
+                canvas.drawLine(50f,18f,50f,82f,line)
+                canvas.drawLine(18f,50f,82f,50f,line)
+                canvas.drawPath(Path().apply {
+                    moveTo(50f,8f); lineTo(40f,21f); moveTo(50f,8f); lineTo(60f,21f)
+                    moveTo(50f,92f); lineTo(40f,79f); moveTo(50f,92f); lineTo(60f,79f)
+                    moveTo(8f,50f); lineTo(21f,40f); moveTo(8f,50f); lineTo(21f,60f)
+                    moveTo(92f,50f); lineTo(79f,40f); moveTo(92f,50f); lineTo(79f,60f)
+                },line)
+            }
+            "close" -> {
+                canvas.drawLine(23f,23f,77f,77f,line)
+                canvas.drawLine(77f,23f,23f,77f,line)
             }
             "robot", "ai" -> {
                 canvas.drawRoundRect(RectF(18f,27f,82f,78f),14f,14f,line)
@@ -268,6 +291,10 @@ class BombiIconDrawable(
     companion object {
         fun kindForSymbol(symbol: String): String = when {
             symbol.contains("Discord", ignoreCase = true) -> "discord"
+            symbol.contains("📄") -> "document"
+            symbol.contains("⚖") -> "scales"
+            symbol.contains("↕") || symbol.contains("↔") -> "move"
+            symbol.contains("✕") || symbol.contains("×") -> "close"
             symbol.contains("🛍") -> "store"
             symbol.contains("🏆") -> "trophy"
             symbol.contains("🤖") -> "robot"
@@ -299,7 +326,7 @@ class BombiIconDrawable(
         }
 
         fun cleanLabel(label: String): String {
-            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "📱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨", "🎵", "♫", "💬", "🎨", "📷")
+            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "📱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨", "🎵", "♫", "💬", "🎨", "📷", "📄", "⚖️", "⚖", "↕️", "↕", "↔", "✕", "×")
             var result = label.trim()
             for (prefix in prefixes) if (result.startsWith(prefix)) {
                 result = result.removePrefix(prefix).trimStart()
