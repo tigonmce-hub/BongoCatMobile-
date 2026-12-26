@@ -49,6 +49,52 @@ class BombiIconDrawable(
                 canvas.drawLine(50f,68f,50f,82f,line)
                 canvas.drawLine(34f,84f,66f,84f,line)
             }
+            "compass" -> {
+                canvas.drawCircle(50f,50f,38f,line)
+                canvas.drawCircle(50f,50f,4f,fill)
+                canvas.drawPath(Path().apply { moveTo(64f,24f); lineTo(55f,55f); lineTo(24f,68f); lineTo(39f,39f); close() },line)
+            }
+            "heart" -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(50f,82f)
+                    cubicTo(40f,72f,13f,54f,13f,34f)
+                    cubicTo(13f,10f,42f,8f,50f,29f)
+                    cubicTo(58f,8f,87f,10f,87f,34f)
+                    cubicTo(87f,54f,60f,72f,50f,82f)
+                    close()
+                },line)
+            }
+            "clock" -> {
+                canvas.drawCircle(50f,50f,37f,line)
+                canvas.drawPath(Path().apply { moveTo(50f,25f); lineTo(50f,51f); lineTo(69f,62f) },line)
+                canvas.drawCircle(50f,50f,3.5f,fill)
+            }
+            "shield" -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(50f,10f); lineTo(83f,23f); lineTo(80f,57f)
+                    quadTo(74f,78f,50f,91f); quadTo(26f,78f,20f,57f)
+                    lineTo(17f,23f); close()
+                },line)
+                canvas.drawPath(Path().apply { moveTo(34f,51f); lineTo(45f,62f); lineTo(67f,38f },line)
+            }
+            "calendar" -> {
+                canvas.drawRoundRect(RectF(15f,20f,85f,86f),9f,9f,line)
+                canvas.drawLine(15f,39f,85f,39f,line)
+                canvas.drawLine(33f,11f,33f,29f,line)
+                canvas.drawLine(67f,11f,67f,29f,line)
+                for (r in 0..1) for (c in 0..2) canvas.drawCircle(31f+c*19f,53f+r*17f,3.2f,fill)
+            }
+            "sun" -> {
+                canvas.drawCircle(50f,50f,18f,line)
+                for (a in 0..7) {
+                    val angle = Math.toRadians(a*45.0)
+                    val x1 = 50f + (27f*kotlin.math.cos(angle)).toFloat()
+                    val y1 = 50f + (27f*kotlin.math.sin(angle)).toFloat()
+                    val x2 = 50f + (39f*kotlin.math.cos(angle)).toFloat()
+                    val y2 = 50f + (39f*kotlin.math.sin(angle)).toFloat()
+                    canvas.drawLine(x1,y1,x2,y2,line)
+                }
+            }
             "robot", "ai" -> {
                 canvas.drawRoundRect(RectF(18f,27f,82f,78f),14f,14f,line)
                 canvas.drawLine(50f,12f,50f,27f,line)
