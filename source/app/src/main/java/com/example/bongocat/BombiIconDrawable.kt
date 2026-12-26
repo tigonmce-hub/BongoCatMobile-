@@ -69,6 +69,14 @@ class BombiIconDrawable(
                 canvas.drawPath(Path().apply { moveTo(50f,25f); lineTo(50f,51f); lineTo(69f,62f) },line)
                 canvas.drawCircle(50f,50f,3.5f,fill)
             }
+            "compass" -> {
+                canvas.drawCircle(50f,50f,38f,line)
+                canvas.drawPath(Path().apply {
+                    moveTo(64f,29f); lineTo(55f,55f); lineTo(29f,68f)
+                    lineTo(42f,42f); close()
+                },line)
+                canvas.drawCircle(50f,50f,3.5f,fill)
+            }
             "shield" -> {
                 canvas.drawPath(Path().apply {
                     moveTo(50f,10f); lineTo(83f,23f); lineTo(80f,57f)
