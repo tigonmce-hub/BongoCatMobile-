@@ -117,7 +117,24 @@ class BombiIconDrawable(
                     canvas.drawLine(x1,y1,x2,y2,line)
                 }
             }
-            "music" -> {\n                canvas.drawPath(Path().apply { moveTo(62f,18f); lineTo(62f,69f); cubicTo(62f,83f,43f,87f,37f,77f); cubicTo(31f,66f,45f,59f,58f,64f) },line)\n            }\n            "chat" -> {\n                canvas.drawRoundRect(RectF(12f,17f,88f,73f),15f,15f,line)\n                canvas.drawPath(Path().apply { moveTo(31f,73f); lineTo(25f,88f); lineTo(50f,73f) },line)\n                canvas.drawCircle(35f,45f,3f,fill); canvas.drawCircle(50f,45f,3f,fill); canvas.drawCircle(65f,45f,3f,fill)\n            }\n            "palette" -> {\n                canvas.drawOval(RectF(12f,15f,88f,85f),line)\n                canvas.drawCircle(35f,37f,5f,fill); canvas.drawCircle(54f,29f,5f,fill); canvas.drawCircle(71f,43f,5f,fill); canvas.drawCircle(39f,62f,5f,fill)\n            }\n            "camera" -> {\n                canvas.drawRoundRect(RectF(12f,28f,88f,80f),10f,10f,line)\n                canvas.drawRoundRect(RectF(31f,17f,52f,30f),4f,4f,line)\n                canvas.drawCircle(52f,54f,16f,line)\n            }\n            "bell" -> {
+            "music" -> {
+                canvas.drawPath(Path().apply { moveTo(62f,18f); lineTo(62f,69f); cubicTo(62f,83f,43f,87f,37f,77f); cubicTo(31f,66f,45f,59f,58f,64f) },line)
+            }
+            "chat" -> {
+                canvas.drawRoundRect(RectF(12f,17f,88f,73f),15f,15f,line)
+                canvas.drawPath(Path().apply { moveTo(31f,73f); lineTo(25f,88f); lineTo(50f,73f) },line)
+                canvas.drawCircle(35f,45f,3f,fill); canvas.drawCircle(50f,45f,3f,fill); canvas.drawCircle(65f,45f,3f,fill)
+            }
+            "palette" -> {
+                canvas.drawOval(RectF(12f,15f,88f,85f),line)
+                canvas.drawCircle(35f,37f,5f,fill); canvas.drawCircle(54f,29f,5f,fill); canvas.drawCircle(71f,43f,5f,fill); canvas.drawCircle(39f,62f,5f,fill)
+            }
+            "camera" -> {
+                canvas.drawRoundRect(RectF(12f,28f,88f,80f),10f,10f,line)
+                canvas.drawRoundRect(RectF(31f,17f,52f,30f),4f,4f,line)
+                canvas.drawCircle(52f,54f,16f,line)
+            }
+            "bell" -> {
                 canvas.drawPath(Path().apply { moveTo(23f,69f); quadTo(32f,57f,32f,39f); quadTo(32f,18f,50f,18f); quadTo(68f,18f,68f,39f); quadTo(68f,57f,77f,69f); close() },line)
                 canvas.drawLine(18f,70f,82f,70f,line)
                 canvas.drawArc(RectF(42f,73f,58f,89f),0f,180f,false,line)
@@ -191,7 +208,8 @@ class BombiIconDrawable(
 
     companion object {
         fun kindForSymbol(symbol: String): String = when {
-            symbol.contains("Discord", ignoreCase = true) -> "discord"\n            symbol.contains("🛍") -> "store"
+            symbol.contains("Discord", ignoreCase = true) -> "discord"
+            symbol.contains("🛍") -> "store"
             symbol.contains("🏆") -> "trophy"
             symbol.contains("🤖") -> "robot"
             symbol.contains("👤") -> "profile"
@@ -205,11 +223,14 @@ class BombiIconDrawable(
             symbol.contains("👑") -> "crown"
             symbol.contains("⌨") -> "keyboard"
             symbol.contains("⚙") -> "settings"
-            symbol.contains("🔔") -> "bell"\n            symbol.contains("🎵") || symbol.contains("♫") -> "music"\n            symbol.contains("💬") -> "chat"\n            symbol.contains("🎨") -> "palette"\n            symbol.contains("📷") -> "camera"
+            symbol.contains("🔔") -> "bell"
+            symbol.contains("🎵") || symbol.contains("♫") -> "music"
+            symbol.contains("💬") -> "chat"
+            symbol.contains("🎨") -> "palette"
+            symbol.contains("📷") -> "camera"
             symbol.contains("🖱") -> "mouse"
             symbol.contains("⌂") -> "home"
             symbol.contains("🐾") -> "paw"
-            symbol.contains("Google", ignoreCase = true) -> "google"
             symbol.contains("♛") || symbol.contains("👑") -> "crown"
             symbol.contains("◉") || symbol.contains("👤") -> "profile"
             symbol.contains("✧") || symbol.contains("✦") -> "sparkle"
@@ -218,7 +239,7 @@ class BombiIconDrawable(
         }
 
         fun cleanLabel(label: String): String {
-            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨")
+            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨", "🎵", "♫", "💬", "🎨", "📷")
             var result = label.trim()
             for (prefix in prefixes) if (result.startsWith(prefix)) {
                 result = result.removePrefix(prefix).trimStart()
