@@ -1,16 +1,34 @@
 package com.example.bongocat
 
+import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
-import kotlin.math.PI
-import kotlin.math.sin
+import android.media.MediaPlayer
 
-/** Trilhas chiptune originais geradas localmente; cada seção tem uma melodia própria. */
-class BombiMusic {
-    private var track: AudioTrack? = null
+/**
+ * Trilhas lo-fi licenciadas para uso no aplicativo.
+ * As faixas são reproduzidas diretamente da hospedagem oficial do artista.
+ * Crédito obrigatório: Music by Purrple Cat — CC BY 4.0.
+ */
+class BombiMusic(context: Context) {
+    private val appContext = context.applicationContext
+    private var player: MediaPlayer? = null
     private var activeSection = ""
     private var enabled = true
+
+    private data class Track(val id: String, val url: String)
+
+    private val forest = Track(
+        "endless-forest",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/01-endless-forest.mp3"
+    )
+    private val ancient = Track(
+        "ancient-trees",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/02-ancient-trees.mp3"
+    )
+    private val silence = Track(
+        "where-silence-grows",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/06-where-silence-grows.mp3"
+    )
 
     fun setEnabled(value: Boolean) {
         enabled = value
@@ -19,64 +37,59 @@ class BombiMusic {
 
     fun playForScreen(screen: Int) {
         if (!enabled) return
-        val section = when (screen) {
-            in 0..5 -> "tutorial"
-            6 -> "home"
-            7 -> "ai"
-            8 -> "profile"
-            9 -> "rewards"
-            10 -> "creator"
-            11, 12 -> "settings"
-            13 -> "store"
-            14 -> "achievements"
+        val track = when (screen) {
+            in 0..5, 6 -> forest
+            7, 8 -> ancient
+            9, 13, 14 -> silence
+            10, 11, 12 -> ancient
             else -> return
         }
-        if (section == activeSection && track?.playState == AudioTrack.PLAYSTATE_PLAYING) return
+        if (track.id == activeSection && player != null) return
+
         stop()
-        val melodies = mapOf(
-            "tutorial" to intArrayOf(523,659,784,659,587,698,880,698,523,659,784,988,784,659,587,523),
-            "home" to intArrayOf(392,494,587,784,659,587,494,440,392,494,587,659,784,659,587,494),
-            "ai" to intArrayOf(440,554,659,880,784,659,554,494,440,554,659,740,880,740,659,554),
-            "profile" to intArrayOf(587,698,784,988,880,784,698,659,587,698,784,880,988,880,784,698),
-            "rewards" to intArrayOf(659,784,988,784,880,1046,1175,1046,988,880,784,659,784,880,988,1175),
-            "creator" to intArrayOf(330,440,554,659,554,440,494,587,740,587,494,440,330,440,554,659),
-            "settings" to intArrayOf(392,440,494,587,494,440,392,330,392,494,587,659,587,494,440,392),
-            "store" to intArrayOf(523,659,784,1046,988,784,659,587,523,659,784,880,1046,880,784,659),
-            "achievements" to intArrayOf(523,659,784,1046,1175,1046,880,784,659,784,880,1046,1318,1175,1046,880)
-        )
-        val notes = melodies[section] ?: return
-        runCatching {
-            val sampleRate = 22050
-            val noteSamples = (sampleRate * 0.145f).toInt()
-            val samples = ShortArray(noteSamples * notes.size)
-            notes.forEachIndexed { noteIndex, frequency ->
-                for (i in 0 until noteSamples) {
-                    val t = i.toDouble() / sampleRate
-                    val edge = minOf(1.0, i / 180.0, (noteSamples - i) / 260.0).coerceAtLeast(0.0)
-                    samples[noteIndex * noteSamples + i] = (sin(2.0 * PI * frequency * t) * edge * 1800.0).toInt().toShort()
+        val next = MediaPlayer()
+        player = next
+        activeSection = track.id
+
+        try {
+            next.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            next.isLooping = true
+            next.setVolume(0.22f, 0.22f)
+            next.setOnPreparedListener { ready ->
+                if (player === ready && enabled) {
+                    runCatching { ready.start() }
+                } else {
+                    runCatching { ready.release() }
                 }
             }
-            val audioFormat = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
-            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-            val player = AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(audioFormat)
-                .setBufferSizeInBytes(samples.size * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
-            player.setVolume(0.10f)
-            player.write(samples, 0, samples.size)
-            player.setLoopPoints(0, samples.size, -1)
-            player.play()
-            track = player
-            activeSection = section
-        }.onFailure { stop() }
+            next.setOnErrorListener { failed, _, _ ->
+                if (player === failed) {
+                    player = null
+                    activeSection = ""
+                }
+                runCatching { failed.release() }
+                true
+            }
+            next.setDataSource(track.url)
+            next.prepareAsync()
+        } catch (_: Exception) {
+            if (player === next) {
+                player = null
+                activeSection = ""
+            }
+            runCatching { next.release() }
+        }
     }
 
     fun stop() {
-        val old = track
-        track = null
+        val old = player
+        player = null
         activeSection = ""
-        runCatching { old?.pause() }
-        runCatching { old?.flush() }
         runCatching { old?.release() }
     }
 
