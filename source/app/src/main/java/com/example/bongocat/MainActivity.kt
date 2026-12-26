@@ -2194,9 +2194,9 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             lp(MATCH, WRAP, top = 18))
 
         val steps = listOf(
-            Triple("01", "Abra seu perfil", "Entre em Perfil e comunidade. A área de personalização fica abaixo das informações da conta."),
-            Triple("02", "Escolha um item", "Veja as molduras, fontes e acessórios publicados na loja. Toque no item para conferir a prévia."),
-            Triple("03", "Aplique e confira", "Confirme a seleção e volte à tela principal para conferir o resultado no Bombi.")
+            Triple("01", "Abra Perfil e comunidade", "Na tela inicial, toque em Perfil e comunidade. Role a página até encontrar as seções de personalização."),
+            Triple("02", "Escolha o acessório", "Em Acessórios da comunidade, toque em um item publicado. Para usar um PNG seu, abra Acessórios PNG e escolha uma imagem transparente da galeria."),
+            Triple("03", "Ajuste a aparência", "Use Ajustar acessório para posicionar e dimensionar o PNG. A alteração é enviada ao overlay do Bombi sem trocar o personagem.")
         )
         steps.forEach { (number, title, description) ->
             val item = card()
@@ -2213,6 +2213,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(btn("Abrir perfil e acessórios", Look.PRIMARY) {
             loadBombiProfile { profile -> aiProfile = profile; go(8) }
         }, lp(MATCH, WRAP, top = 16))
+        root.addView(txt("Dica: use PNG com fundo transparente. O acessório fica em uma camada separada e pode ser removido sem alterar os sprites originais.",
+            12f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
         root.addView(btn("Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
     }
 
