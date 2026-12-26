@@ -459,7 +459,7 @@ class MainActivity : Activity() {
         if (hasCommunityFeatures) {
             item("Bombi IA", "✧", 7, true)
             item("Perfil e comunidade", "◉", 8, true)
-            item("Roleta diária", "🎡", 9, true)
+            item("Saldo diário", "🔔", 9, true)
         }
         item("Configurações", "⚙", 11)
         item("Personalização", "✦", 12)
