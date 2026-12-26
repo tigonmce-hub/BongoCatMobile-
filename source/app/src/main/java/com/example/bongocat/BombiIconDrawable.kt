@@ -95,6 +95,17 @@ class BombiIconDrawable(
                     canvas.drawLine(x1,y1,x2,y2,line)
                 }
             }
+            "moon" -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(69f,15f)
+                    cubicTo(45f,19f,31f,39f,35f,60f)
+                    cubicTo(39f,81f,59f,91f,78f,80f)
+                    cubicTo(67f,81f,55f,73f,51f,61f)
+                    cubicTo(45f,43f,53f,25f,69f,15f)
+                    close()
+                }, line)
+                canvas.drawCircle(77f,25f,3f,fill)
+            }
             "document" -> {
                 canvas.drawPath(Path().apply {
                     moveTo(28f,10f); lineTo(62f,10f); lineTo(78f,26f)
