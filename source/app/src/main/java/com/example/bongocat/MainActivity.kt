@@ -130,6 +130,7 @@ class MainActivity : Activity() {
     private var scroll: ScrollView? = null
     private var pageContainer: View? = null
     private var desktopMode = false
+    private lateinit var bombiMusic: BombiMusic
     private var content: LinearLayout? = null
     private var insetTop = 0
     private var insetBottom = 0
@@ -388,6 +389,8 @@ class MainActivity : Activity() {
             10 -> buildCreatorPanel(c)
             11 -> buildDesktopSettingsPage(c)
             12 -> buildDesktopCustomizationPage(c)
+            13 -> buildStorePage(c)
+            14 -> buildAchievementsPage(c)
             else -> buildHome(c)
         }
         if (screen >= 6) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
@@ -405,9 +408,13 @@ class MainActivity : Activity() {
         setPadding(dp(12), dp(8), dp(12), dp(8))
         background = GlassUi.glass(context, 20f, strong = true)
         addView(txt("BOMBI", 15f, GlassUi.ink, 800, 0.08f), LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (!desktopMode && isCreatorEdition) {
-            addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 5))
-            addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 5))
+        if (!desktopMode) {
+            addView(btn("🛍", Look.GLASS) { go(13) }, lp(WRAP, WRAP, end = 4))
+            addView(btn("🏆", Look.GLASS) { go(14) }, lp(WRAP, WRAP, end = 4))
+            if (isCreatorEdition) {
+                addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 4))
+                addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 4))
+            }
         }
         addView(btn(if (desktopMode) "▣ Mobile" else "▣ Desktop", Look.PRIMARY) { toggleInterfaceMode() }, lp(WRAP, WRAP))
     }
@@ -431,6 +438,8 @@ class MainActivity : Activity() {
             }, lp(MATCH, WRAP, bottom = 7))
         }
         item("⌂  Início", 6)
+        item("🛍  Loja de temas", 13)
+        item("🏆  Conquistas", 14)
         if (isCreatorEdition) {
             item("🤖  Bombi IA", 7, true)
             item("◉  Perfil e comunidade", 8, true)
@@ -480,6 +489,8 @@ class MainActivity : Activity() {
         rootFrame.addView(container, FrameLayout.LayoutParams(MATCH, MATCH))
 
         applyInsets()
+        applyBombiTheme()
+        if (screen >= 0) bombiMusic.playForScreen(screen)
         if (animate) {
             val c = content ?: return
             val views = (0 until c.childCount).map { c.getChildAt(it) }
@@ -510,7 +521,14 @@ class MainActivity : Activity() {
         }
         val forward = to >= screen
         screen = to
-        render(animate = true, forward = forward)
+        if (to in listOf(7, 8, 9, 13, 14)) {
+            pageContainer?.let { rootFrame.removeView(it) }
+            val label = when (to) { 7 -> "Bombi IA"; 8 -> "perfil"; 9 -> "recompensas"; 13 -> "loja"; else -> "conquistas" }
+            val splash = BombiLoadingSplash(this, label)
+            pageContainer = splash
+            rootFrame.addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
+            Handler(Looper.getMainLooper()).postDelayed({ if (screen == to) render(animate = true, forward = forward) }, 420L)
+        } else render(animate = true, forward = forward)
     }
 
     @Suppress("DEPRECATION")
@@ -1911,8 +1929,18 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(0, WRAP, start = 5).also { it.weight = 1f })
         controls.addView(pair, lp(MATCH, WRAP, top = 12))
         root.addView(controls, lp(MATCH, WRAP, top = 16))
-
-
+        val extras = card()
+        extras.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
+        extras.addView(btn("🛍  Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 10))
+        extras.addView(btn("🏆  Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        extras.addView(btn(if (prefs.getBoolean("music_enabled", true)) "♫ Desativar música" else "♫ Ativar música", Look.GLASS) {
+            val enabled = !prefs.getBoolean("music_enabled", true)
+            prefs.edit().putBoolean("music_enabled", enabled).apply()
+            bombiMusic.setEnabled(enabled)
+            if (enabled) bombiMusic.playForScreen(screen)
+            refresh()
+        }, lp(MATCH, WRAP, top = 8))
+        root.addView(extras, lp(MATCH, WRAP, top = 14))
 
         root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
             lp(MATCH, WRAP, top = 26))
@@ -1935,6 +1963,71 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         permissions.addView(txt("Abra a configuração do Shizuku pelo fluxo já existente no aplicativo.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
         permissions.addView(btn("Configurar Shizuku", Look.GLASS) { configureShizuku() }, lp(MATCH, WRAP, top = 12))
         root.addView(permissions, lp(MATCH, WRAP, top = 14))
+        val audio = card()
+        audio.addView(txt("MÚSICA POR SEÇÃO", 11.5f, GlassUi.accent, 700, 0.08f))
+        audio.addView(txt("Trilhas originais diferentes para Início, Loja, Tutorial, Perfil e outras áreas.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 7))
+        audio.addView(btn(if (prefs.getBoolean("music_enabled", true)) "♫ Música ativada" else "♫ Música desativada", Look.GLASS) {
+            val enabled = !prefs.getBoolean("music_enabled", true)
+            prefs.edit().putBoolean("music_enabled", enabled).apply()
+            bombiMusic.setEnabled(enabled)
+            if (enabled) bombiMusic.playForScreen(screen)
+            refresh()
+        }, lp(MATCH, WRAP, top = 10))
+        root.addView(audio, lp(MATCH, WRAP, top = 14))
+    }
+
+    private fun applyBombiTheme() {
+        val palette = when (prefs.getString("bombi_ui_theme", "aurora")) {
+            "lavender" -> intArrayOf(Color.rgb(244, 238, 255), Color.rgb(224, 214, 255), Color.rgb(250, 241, 255))
+            "ocean" -> intArrayOf(Color.rgb(226, 244, 255), Color.rgb(205, 230, 250), Color.rgb(236, 249, 255))
+            "rose" -> intArrayOf(Color.rgb(255, 239, 246), Color.rgb(255, 220, 235), Color.rgb(255, 247, 250))
+            "midnight" -> intArrayOf(Color.rgb(25, 28, 44), Color.rgb(40, 34, 62), Color.rgb(27, 38, 55))
+            else -> intArrayOf(Color.rgb(239, 246, 255), Color.rgb(236, 231, 255), Color.rgb(255, 240, 247))
+        }
+        rootFrame.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR, palette).apply { cornerRadius = dp(0).toFloat() })
+    }
+
+    private fun buildStorePage(root: LinearLayout) {
+        root.addView(chip("🛍  BOMBI STORE", GlassUi.accent))
+        root.addView(heading("Loja de temas", "Escolha uma identidade visual para a interface do Bombi."), lp(MATCH, WRAP, top = 16))
+        val themes = listOf(
+            Triple("aurora", "🌌 Aurora", "Luzes suaves em tons de azul, violeta e rosa."),
+            Triple("lavender", "💜 Lavanda", "Uma aparência lilás clara e delicada."),
+            Triple("ocean", "🌊 Oceano", "Tons frios de azul e céu."),
+            Triple("rose", "🌸 Rosa", "Uma paleta rosada e clara."),
+            Triple("midnight", "🌙 Meia-noite", "Uma interface escura em azul e violeta.")
+        )
+        themes.forEach { (id, name, detail) ->
+            val selected = prefs.getString("bombi_ui_theme", "aurora") == id
+            val item = card(padding = 16, radius = 22f)
+            item.addView(txt(name + if (selected) "  ✓" else "", 17f, GlassUi.ink, 700))
+            item.addView(txt(detail, 13f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
+            item.addView(btn(if (selected) "Tema selecionado" else "Aplicar tema", if (selected) Look.SUCCESS else Look.GLASS) {
+                prefs.edit().putString("bombi_ui_theme", id).apply()
+                applyBombiTheme()
+                refresh()
+            }, lp(MATCH, WRAP, top = 10))
+            root.addView(item, lp(MATCH, WRAP, top = 12))
+        }
+        root.addView(txt("Os temas alteram somente a interface do aplicativo. As artes, os sprites e os movimentos do Bombi permanecem intactos.", 12f, GlassUi.muted), lp(MATCH, WRAP, top = 16))
+    }
+
+    private fun buildAchievementsPage(root: LinearLayout) {
+        root.addView(chip("🏆  CONQUISTAS", GlassUi.accent))
+        root.addView(heading("Suas conquistas", "O progresso considera o tempo real de uso do aplicativo e da janela do Bombi."), lp(MATCH, WRAP, top = 16))
+        val achievements = BombiProgress.achievements(this, betaRole)
+        val unlocked = achievements.count { it.unlocked }
+        val summary = card(padding = 16)
+        summary.addView(txt("$unlocked / ${achievements.size} desbloqueadas", 21f, GlassUi.ink, 800))
+        summary.addView(txt("Continue usando o Bombi para registrar seu progresso.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
+        root.addView(summary, lp(MATCH, WRAP, top = 14))
+        achievements.forEachIndexed { index, achievement ->
+            val item = card(padding = 16, radius = 20f)
+            item.addView(txt((if (achievement.unlocked) "🏅  " else "🔒  ") + achievement.title, 16f, if (achievement.unlocked) GlassUi.success else GlassUi.ink, 700))
+            item.addView(txt(achievement.detail, 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
+            item.addView(txt(achievement.progress, 11.5f, GlassUi.accent, 700), lp(MATCH, WRAP, top = 8))
+            root.addView(item, lp(MATCH, WRAP, top = 10))
+        }
     }
 
     private fun buildDesktopCustomizationPage(root: LinearLayout) {
@@ -2086,6 +2179,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
+        bombiMusic = BombiMusic()
+        bombiMusic.setEnabled(prefs.getBoolean("music_enabled", true))
         skipResumeRefresh = true
         render(animate = true)
         handlePendingTexturePicker(intent)
@@ -2119,7 +2214,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             screen == -2 -> super.onBackPressed()
             screen == -1 -> go(-2)
             screen == 10 -> go(8)
-            screen == 8 || screen == 9 || screen == 7 -> go(6)
+            screen == 8 || screen == 9 || screen == 7 || screen == 13 || screen == 14 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
@@ -2140,6 +2235,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     override fun onResume() {
         super.onResume()
+        BombiProgress.appForeground(this)
+        if (::bombiMusic.isInitialized) bombiMusic.playForScreen(screen)
         if (skipResumeRefresh) { skipResumeRefresh = false; return }
         if (betaSessionToken != null) {
             validateBetaSession()
@@ -2150,7 +2247,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     override fun onPause() {
         stopDeviceHeartbeat()
+        BombiProgress.appBackground(this)
+        if (::bombiMusic.isInitialized) bombiMusic.stop()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::bombiMusic.isInitialized) bombiMusic.release()
+        super.onDestroy()
     }
 
     private fun startBombiService(action: String? = null) {
