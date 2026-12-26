@@ -198,6 +198,11 @@ class BombiIconDrawable(
                 result = result.removePrefix(prefix).trimStart()
                 break
             }
+            val suffixes = listOf("🐾", "🤖", "🏆", "🛍", "🔔", "🎀", "👑", "✨", "🌊")
+            for (suffix in suffixes) if (result.endsWith(suffix)) {
+                result = result.removeSuffix(suffix).trimEnd()
+                break
+            }
             return result
         }
     }
