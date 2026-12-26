@@ -2468,7 +2468,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 setImageDrawable(
                     BombiIconDrawable(
                         resources.displayMetrics.density,
-                        if (achievement.unlocked) "medal" else "lock",
+                        if (achievement.unlocked) achievement.icon else "lock",
                         if (achievement.unlocked) GlassUi.success else GlassUi.muted
                     )
                 )
