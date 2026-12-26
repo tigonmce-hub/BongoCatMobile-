@@ -52,8 +52,9 @@ class MainActivity : Activity() {
     private var screen = -2
     private var betaSessionToken: String? = null
     private var betaRole: String = "beta"
-    // IA, perfil/comunidade e roleta existem somente na edição Creator.
-    private val isCreatorEdition: Boolean get() = applicationInfo.packageName.endsWith(".creator")
+    // IA, perfil/comunidade e roleta são recursos de usuário nas duas variantes.
+    // A autorização administrativa continua sendo validada separadamente por betaRole.
+    private val hasCommunityFeatures: Boolean get() = true
     private var creatorCatalog = org.json.JSONArray()
     private var loginBusy = false
     private var aiBusy = false
@@ -383,7 +384,7 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
-            7 -> if (isCreatorEdition) buildAiAssistant(c) else buildHome(c)
+            7 -> if (hasCommunityFeatures) buildAiAssistant(c) else buildHome(c)
             8 -> if (isCreatorEdition) buildProfile(c) else buildHome(c)
             9 -> if (isCreatorEdition) buildDailyRoulette(c) else buildHome(c)
             10 -> buildCreatorPanel(c)
