@@ -697,6 +697,7 @@ class MainActivity : Activity() {
                 betaRequest(JSONObject()
                     .put("action", "discord_login")
                     .put("discord_access_token", accessToken)
+                    .put("existing_session_token", betaSessionToken.orEmpty())
                     .put("device_model", deviceModelForRegistration())
                     .put("device_name", readableDeviceName())
                     .put("android_version", Build.VERSION.RELEASE.orEmpty().ifBlank { "Android API ${Build.VERSION.SDK_INT}" })
@@ -1609,9 +1610,12 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             profilePreview.addView(discordIdentity, lp(MATCH, WRAP, top = 12))
         } else {
             profilePreview.addView(txt(
-                "Sessão antiga: entre novamente com Discord para confirmar o vínculo.",
+                "Sua sessão atual ainda não está vinculada ao Discord.",
                 11.5f, GlassUi.warning, 600, 0f, 3
             ), lp(MATCH, WRAP, top = 12))
+            profilePreview.addView(btn("Vincular esta conta ao Discord", Look.PRIMARY) {
+                startDiscordOAuth()
+            }, lp(MATCH, WRAP, top = 8))
         }
         profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() },
             lp(MATCH, WRAP, top = 12))
