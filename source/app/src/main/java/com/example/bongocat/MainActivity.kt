@@ -1318,7 +1318,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(WRAP, WRAP, end = 6))
         top.addView(chip("ASSISTENTE", GlassUi.accent))
         root.addView(top, lp(MATCH, WRAP))
-        root.addView(heading("Bombi AI 🤖", "Uma IA feita exclusivamente para o Bombi Cat Mobile."), lp(MATCH, WRAP, top = 18))
+        val aiHeading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(iconTile("🤖", 48), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+            addView(heading("Bombi AI", "Uma IA feita exclusivamente para o Bombi Cat Mobile."),
+                LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        root.addView(aiHeading, lp(MATCH, WRAP, top = 18))
         val balance = aiProfile.optInt("messages", 0)
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -2152,13 +2159,13 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
         val shortcuts = card()
         shortcuts.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 800, 0.10f))
-        shortcuts.addView(btn("Bombi IA", Look.GLASS) { go(7) }, lp(MATCH, WRAP, top = 10))
-        shortcuts.addView(btn("Perfil e comunidade", Look.GLASS) {
+        shortcuts.addView(btn("🤖 Bombi IA", Look.GLASS) { go(7) }, lp(MATCH, WRAP, top = 10))
+        shortcuts.addView(btn("👤 Perfil e comunidade", Look.GLASS) {
             loadBombiProfile { profile -> aiProfile = profile; go(8) }
         }, lp(MATCH, WRAP, top = 8))
-        shortcuts.addView(btn("Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
-        shortcuts.addView(btn("Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
-        shortcuts.addView(btn("Tutorial da roupa do Bombi", Look.GLASS) { go(15) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("🛍 Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("🏆 Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("🎀 Tutorial da roupa do Bombi", Look.GLASS) { go(15) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn(if (prefs.getBoolean("music_enabled", true)) "Desativar música" else "Ativar música", Look.GLASS) {
             val enabled = !prefs.getBoolean("music_enabled", true)
             prefs.edit().putBoolean("music_enabled", enabled).apply()
@@ -2225,7 +2232,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             loadBombiProfile { p -> aiProfile = p; go(8) }
         }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
-        shortcuts.addView(btn("Conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("🏆 Conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("Tutorial da roupa do Bombi", Look.GLASS) { go(15) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("Personalização", Look.GLASS) { go(12) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn(if (prefs.getBoolean("music_enabled", true)) "♫ Música ativada" else "♫ Música desativada", Look.GLASS) {
