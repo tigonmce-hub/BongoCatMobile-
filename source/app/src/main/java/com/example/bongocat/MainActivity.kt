@@ -1393,7 +1393,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val balance = aiProfile.optInt("messages", 0)
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
-        quota.addView(txt("$balance de 10 mensagens disponíveis hoje", 18f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        quota.addView(txt("$balance mensagens disponíveis", 18f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        quota.addView(txt("Limite diário: 10 mensagens • renovação à meia-noite (horário de Brasília).", 11.5f, GlassUi.muted, 500), lp(MATCH, WRAP, top = 5))
         quota.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 10
             progress = balance.coerceIn(0, 10)
