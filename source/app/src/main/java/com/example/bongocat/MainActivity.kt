@@ -417,6 +417,7 @@ class MainActivity : Activity() {
             12 -> buildDesktopCustomizationPage(c)
             13 -> buildStorePage(c)
             14 -> buildAchievementsPage(c)
+            15 -> buildOutfitTutorial(c)
             else -> buildHome(c)
         }
         if (screen >= 6) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
@@ -486,6 +487,7 @@ class MainActivity : Activity() {
         rail("👤", 8, "Perfil", true)
         rail("🛍", 13, "Loja")
         rail("🏆", 14, "Conquistas")
+        rail("🎀", 15, "Tutorial de roupas")
         View(context).also { addView(it, LinearLayout.LayoutParams(1, 0, 1f)) }
         rail("⚙", 11, "Configurações")
     }
@@ -613,7 +615,7 @@ class MainActivity : Activity() {
         }
         val forward = to >= screen
         screen = to
-        if (to in 1..14) {
+        if (to in 1..15) {
             pageContainer?.let { rootFrame.removeView(it) }
             val label = when (to) {
                 in 1..5 -> "tutorial"
@@ -625,7 +627,8 @@ class MainActivity : Activity() {
                 11 -> "configurações"
                 12 -> "personalização"
                 13 -> "loja"
-                else -> "conquistas"
+                14 -> "conquistas"
+                else -> "tutorial de roupas"
             }
             val splash = BombiLoadingSplash(this, label)
             pageContainer = splash
@@ -2218,6 +2221,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Tutorial da roupa do Bombi", Look.GLASS) { go(15) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn(if (prefs.getBoolean("music_enabled", true)) "Desativar música" else "Ativar música", Look.GLASS) {
             val enabled = !prefs.getBoolean("music_enabled", true)
             prefs.edit().putBoolean("music_enabled", enabled).apply()
@@ -2231,6 +2235,36 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(txt("Bombi Cat Mobile • experiência oficial", 11.5f, GlassUi.muted).apply {
             gravity = Gravity.CENTER
         }, lp(MATCH, WRAP, top = 24, bottom = 12))
+    }
+
+    private fun buildOutfitTutorial(root: LinearLayout) {
+        root.addView(chip("GUIA DE PERSONALIZAÇÃO", GlassUi.accent))
+        root.addView(heading("Como vestir o Bombi", "Um passo a passo para escolher, visualizar e aplicar os itens disponíveis."),
+            lp(MATCH, WRAP, top = 16))
+        root.addView(stage(listOf(R.drawable.bombi_character), "Bombi pronto para personalizar", 178, "A aparência do personagem é preservada."),
+            lp(MATCH, WRAP, top = 18))
+
+        val steps = listOf(
+            Triple("01", "Abra seu perfil", "Entre em Perfil e comunidade. A área de personalização fica abaixo das informações da conta."),
+            Triple("02", "Escolha um item", "Veja as molduras, fontes e acessórios publicados na loja. Toque no item para conferir a prévia."),
+            Triple("03", "Aplique e confira", "Confirme a seleção e volte à tela principal para conferir o resultado no Bombi.")
+        )
+        steps.forEach { (number, title, description) ->
+            val item = card()
+            item.addView(txt(number, 11f, GlassUi.accent, 800, 0.12f))
+            item.addView(txt(title, 17f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 5))
+            item.addView(txt(description, 13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
+            root.addView(item, lp(MATCH, WRAP, top = 10))
+        }
+        val note = card()
+        note.addView(txt("IMPORTANTE", 11f, GlassUi.accent, 800, 0.10f))
+        note.addView(txt("Os itens visuais não devem alterar os sprites, os movimentos, as animações ou a captura do mouse e do teclado.",
+            13f, GlassUi.inkSoft, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
+        root.addView(note, lp(MATCH, WRAP, top = 12))
+        root.addView(btn("Abrir perfil e acessórios", Look.PRIMARY) {
+            loadBombiProfile { profile -> aiProfile = profile; go(8) }
+        }, lp(MATCH, WRAP, top = 16))
+        root.addView(btn("Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
     }
 
     private fun buildDesktopSettingsPage(root: LinearLayout) {
@@ -2558,7 +2592,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             screen == -2 -> super.onBackPressed()
             screen == -1 -> go(-2)
             screen == 10 -> go(8)
-            screen == 8 || screen == 9 || screen == 7 || screen == 13 || screen == 14 -> go(6)
+            screen == 8 || screen == 9 || screen == 7 || screen == 13 || screen == 14 || screen == 15 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
