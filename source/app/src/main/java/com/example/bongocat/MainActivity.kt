@@ -433,22 +433,36 @@ class MainActivity : Activity() {
         addView(txt("🐾  BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
         addView(txt("DESKTOP WORKSPACE", 10f, GlassUi.accent, 700, 0.12f), lp(MATCH, WRAP, bottom = 18))
         addView(divider(), lp(MATCH, 1, bottom = 14))
-        fun item(label: String, target: Int, loadProfile: Boolean = false) {
-            addView(btn(label, if (screen == target) Look.PRIMARY else Look.GLASS) {
-                if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
-            }, lp(MATCH, WRAP, bottom = 7))
+        fun item(label: String, symbol: String, target: Int, loadProfile: Boolean = false) {
+            val selected = screen == target
+            val row = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                background = if (selected) GlassUi.tinted(context, GlassUi.accent, strong = true) else GlassUi.glass(context, 14f)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
+                }
+            }
+            row.addView(iconTile(symbol, 38, if (selected) Color.WHITE else GlassUi.accent),
+                LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(9) })
+            row.addView(txt(label, 12.5f, if (selected) GlassUi.accent else GlassUi.ink, if (selected) 800 else 600),
+                LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(row, lp(MATCH, WRAP, bottom = 8))
         }
-        item("⌂  Início", 6)
-        item("🛍  Loja de temas", 13)
-        item("🏆  Conquistas", 14)
+        item("Início", "⌂", 6)
+        item("Loja de temas", "🛍", 13)
+        item("Conquistas", "🏆", 14)
         if (isCreatorEdition) {
-            item("🤖  Bombi IA", 7, true)
-            item("◉  Perfil e comunidade", 8, true)
-            item("🎡  Roleta diária", 9, true)
+            item("Bombi IA", "✧", 7, true)
+            item("Perfil e comunidade", "◉", 8, true)
+            item("Roleta diária", "🎡", 9, true)
         }
-        item("⚙  Configurações", 11)
-        item("✦  Personalização", 12)
-        if (betaRole == "creator_admin") item("✧  Creator Studio", 10)
+        item("Configurações", "⚙", 11)
+        item("Personalização", "✦", 12)
+        if (betaRole == "creator_admin") item("Creator Studio", "♛", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
     }
@@ -533,13 +547,24 @@ class MainActivity : Activity() {
         }
         val forward = to >= screen
         screen = to
-        if (to in listOf(7, 8, 9, 13, 14)) {
+        if (to in 1..14) {
             pageContainer?.let { rootFrame.removeView(it) }
-            val label = when (to) { 7 -> "Bombi IA"; 8 -> "perfil"; 9 -> "recompensas"; 13 -> "loja"; else -> "conquistas" }
+            val label = when (to) {
+                in 1..5 -> "tutorial"
+                6 -> "início"
+                7 -> "Bombi IA"
+                8 -> "perfil e comunidade"
+                9 -> "recompensas"
+                10 -> "Creator Studio"
+                11 -> "configurações"
+                12 -> "personalização"
+                13 -> "loja"
+                else -> "conquistas"
+            }
             val splash = BombiLoadingSplash(this, label)
             pageContainer = splash
             rootFrame.addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
-            Handler(Looper.getMainLooper()).postDelayed({ if (screen == to) render(animate = true, forward = forward) }, 420L)
+            Handler(Looper.getMainLooper()).postDelayed({ if (screen == to) render(animate = true, forward = forward) }, 760L)
         } else render(animate = true, forward = forward)
     }
 
