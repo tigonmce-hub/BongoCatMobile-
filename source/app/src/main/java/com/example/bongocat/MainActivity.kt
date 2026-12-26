@@ -213,7 +213,7 @@ class MainActivity : Activity() {
         return TextView(this).apply {
             val cleanTitle = BombiIconDrawable.cleanLabel(title)
             text = cleanTitle
-            if (cleanTitle != title.trim()) {
+            if (cleanTitle != title.trim() || title.contains("Google", ignoreCase = true)) {
                 val glyph = BombiIconDrawable(
                     resources.displayMetrics.density,
                     BombiIconDrawable.kindForSymbol(title),
