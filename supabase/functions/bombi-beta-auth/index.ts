@@ -73,34 +73,59 @@ Deno.serve(async (req: Request) => {
       let accountId = Array.isArray(links) && links.length ? String(links[0].account_id) : "";
 
       if (!accountId) {
-        const username = `dc_${identity.id}`.slice(0, 32);
-        const randomPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)))
-          .map((b) => b.toString(16).padStart(2, "0")).join("");
-        const created = await fetch(`${url}/rest/v1/bombi_beta_accounts?select=id,username`, {
-          method: "POST",
-          headers: { ...headers, Prefer: "return=representation" },
-          body: JSON.stringify({
-            username,
-            password_hash: await sha256(randomPassword),
-            is_active: true,
-            role: "beta",
-            entitlements: {},
-          }),
-        });
-        const createdRows = await created.json().catch(() => []);
-        if (created.ok && Array.isArray(createdRows) && createdRows.length) {
-          accountId = String(createdRows[0].id);
-        } else {
-          // A retry after a concurrent first login may find the account already created.
-          const accountLookup = await fetch(
-            `${url}/rest/v1/bombi_beta_accounts?select=id&username=eq.${encodeURIComponent(username)}&limit=1`,
+        const legacyToken = String(body.existing_session_token ?? "");
+        if (legacyToken) {
+          if (!/^[a-f0-9]{64}$/.test(legacyToken)) {
+            return json(401, { error: "A sessão anterior do Bombi é inválida. Entre novamente." });
+          }
+          const legacySessions = await rpc("bombi_beta_validate_session", {
+            p_token_hash: await sha256(legacyToken),
+          });
+          if (!Array.isArray(legacySessions) || !legacySessions.length || legacySessions[0].is_active !== true) {
+            return json(401, { error: "A sessão anterior expirou. Não foi possível preservar o perfil." });
+          }
+          accountId = String(legacySessions[0].account_id);
+
+          const accountLinkResponse = await fetch(
+            `${url}/rest/v1/bombi_beta_discord_links?select=discord_id&account_id=eq.${encodeURIComponent(accountId)}&limit=1`,
             { headers },
           );
-          const accountRows = await accountLookup.json().catch(() => []);
-          if (!accountLookup.ok || !Array.isArray(accountRows) || !accountRows.length) {
-            throw new Error("Não foi possível criar a conta Bombi para este Discord.");
+          const accountLinks = await accountLinkResponse.json();
+          if (!accountLinkResponse.ok) throw new Error("Falha ao consultar vínculo atual da conta.");
+          if (Array.isArray(accountLinks) && accountLinks.length &&
+              String(accountLinks[0].discord_id) !== identity.id) {
+            return json(409, { error: "Esta conta Bombi já está vinculada a outro Discord." });
           }
-          accountId = String(accountRows[0].id);
+        } else {
+          const username = `dc_${identity.id}`.slice(0, 32);
+          const randomPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+            .map((b) => b.toString(16).padStart(2, "0")).join("");
+          const created = await fetch(`${url}/rest/v1/bombi_beta_accounts?select=id,username`, {
+            method: "POST",
+            headers: { ...headers, Prefer: "return=representation" },
+            body: JSON.stringify({
+              username,
+              password_hash: await sha256(randomPassword),
+              is_active: true,
+              role: "beta",
+              entitlements: {},
+            }),
+          });
+          const createdRows = await created.json().catch(() => []);
+          if (created.ok && Array.isArray(createdRows) && createdRows.length) {
+            accountId = String(createdRows[0].id);
+          } else {
+            // Uma tentativa simultânea de primeiro login pode já ter criado a conta.
+            const accountLookup = await fetch(
+              `${url}/rest/v1/bombi_beta_accounts?select=id&username=eq.${encodeURIComponent(username)}&limit=1`,
+              { headers },
+            );
+            const accountRows = await accountLookup.json().catch(() => []);
+            if (!accountLookup.ok || !Array.isArray(accountRows) || !accountRows.length) {
+              throw new Error("Não foi possível criar a conta Bombi para este Discord.");
+            }
+            accountId = String(accountRows[0].id);
+          }
         }
 
         const linkInsert = await fetch(`${url}/rest/v1/bombi_beta_discord_links`, {
@@ -112,7 +137,10 @@ Deno.serve(async (req: Request) => {
             email: identity.email || null,
           }),
         });
-        if (!linkInsert.ok) throw new Error("Não foi possível salvar o vínculo Discord.");
+        if (!linkInsert.ok) {
+          const detail = await linkInsert.text().catch(() => "");
+          throw new Error("Não foi possível salvar o vínculo Discord." + (detail ? " " + detail.slice(0, 180) : ""));
+        }
         linkResponse = await fetch(
           `${url}/rest/v1/bombi_beta_discord_links?select=account_id&discord_id=eq.${encodeURIComponent(identity.id)}&limit=1`,
           { headers },
