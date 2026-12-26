@@ -628,19 +628,25 @@ class MainActivity : Activity() {
                 MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
                 Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
             )
-            prefs.edit().putString("bombi_discord_pkce_verifier", verifier).apply()
+            val stateBytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            val state = Base64.encodeToString(stateBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            prefs.edit()
+                .putString("bombi_discord_pkce_verifier", verifier)
+                .putString("bombi_discord_oauth_state", state)
+                .apply()
             val authUri = Uri.parse("https://bezpwrwxbfooujnzpnhc.supabase.co/auth/v1/authorize")
                 .buildUpon()
                 .appendQueryParameter("apikey", BETA_PUBLISHABLE_KEY)
                 .appendQueryParameter("provider", "discord")
                 .appendQueryParameter("scopes", "identify email")
                 .appendQueryParameter("redirect_to", "bombi://auth/callback")
+                .appendQueryParameter("state", state)
                 .appendQueryParameter("code_challenge", challenge)
                 .appendQueryParameter("code_challenge_method", "S256")
                 .build()
             startActivity(Intent(Intent.ACTION_VIEW, authUri))
         } catch (_: Exception) {
-            prefs.edit().remove("bombi_discord_pkce_verifier").apply()
+            prefs.edit().remove("bombi_discord_pkce_verifier").remove("bombi_discord_oauth_state").apply()
             Toast.makeText(this, "Não foi possível iniciar o Discord.", Toast.LENGTH_LONG).show()
         }
     }
@@ -651,7 +657,13 @@ class MainActivity : Activity() {
         val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
         val code = uri.getQueryParameter("code")
         val verifier = prefs.getString("bombi_discord_pkce_verifier", null)
-        prefs.edit().remove("bombi_discord_pkce_verifier").apply()
+        val expectedState = prefs.getString("bombi_discord_oauth_state", null)
+        val returnedState = uri.getQueryParameter("state")
+        prefs.edit().remove("bombi_discord_pkce_verifier").remove("bombi_discord_oauth_state").apply()
+        if (expectedState.isNullOrBlank() || returnedState != expectedState) {
+            Toast.makeText(this, "Retorno de autenticação inválido. Inicie o login novamente.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (!error.isNullOrBlank() || code.isNullOrBlank() || verifier.isNullOrBlank()) {
             Toast.makeText(this, error ?: "O Discord não retornou um código válido.", Toast.LENGTH_LONG).show()
             return
