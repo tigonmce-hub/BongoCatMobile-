@@ -13,6 +13,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 
 /** Tela completa de carregamento com identidade própria, usada nas transições principais. */
+// Mascote com animação contínua durante o carregamento.
 class BombiLoadingSplash(context: Context, section: String) : FrameLayout(context) {
     init {
         val density = resources.displayMetrics.density
