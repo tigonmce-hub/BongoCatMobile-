@@ -458,6 +458,36 @@ class MainActivity : Activity() {
         Toast.makeText(this, if (desktopMode) "Modo Desktop ativado" else "Modo Mobile ativado", Toast.LENGTH_SHORT).show()
     }
 
+    private fun buildDesktopIconRail(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        setPadding(dp(8), dp(12), dp(8), dp(12))
+        background = GlassUi.glass(context, 22f, strong = true)
+
+        addView(ImageView(context).apply {
+            setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "logo", GlassUi.accent))
+            contentDescription = "Bombi Cat"
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { bottomMargin = dp(22) })
+
+        fun rail(symbol: String, target: Int, description: String, loadProfile: Boolean = false) {
+            val tile = iconTile(symbol, 44)
+            tile.contentDescription = description
+            tile.setOnClickListener {
+                if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
+            }
+            GlassUi.pressable(tile, scale = 0.94f)
+            addView(tile, LinearLayout.LayoutParams(dp(44), dp(44)).apply { bottomMargin = dp(10) })
+        }
+        rail("⌂", 6, "Início")
+        rail("⌨", 0, "Configurar")
+        rail("🤖", 7, "Bombi IA", true)
+        rail("👤", 8, "Perfil", true)
+        rail("🛍", 13, "Loja")
+        rail("🏆", 14, "Conquistas")
+        View(context).also { addView(it, LinearLayout.LayoutParams(1, 0, 1f)) }
+        rail("⚙", 11, "Configurações")
+    }
+
     private fun buildDesktopRail(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(16), dp(10), dp(16))
@@ -539,9 +569,9 @@ class MainActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(190), MATCH).apply { rightMargin = dp(12) })
-                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = dp(12) })
-                addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(218), MATCH))
+                addView(buildDesktopIconRail(), LinearLayout.LayoutParams(dp(66), MATCH).apply { rightMargin = dp(8) })
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(204), MATCH).apply { rightMargin = dp(12) })
+                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
             }
         } else sv
         pageContainer = container
