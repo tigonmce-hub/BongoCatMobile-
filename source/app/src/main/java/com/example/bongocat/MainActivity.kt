@@ -1464,7 +1464,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(chip("MEU PERFIL", GlassUi.accent))
         root.addView(top, lp(MATCH, WRAP))
-        root.addView(heading("Seu perfil 🐾", "Escolha como você aparece na comunidade Bombi."), lp(MATCH, WRAP, top = 18))
+        root.addView(heading("Seu perfil", "Seu espaço pessoal na comunidade Bombi."), lp(MATCH, WRAP, top = 18))
         val selectedFrame = prefs.getString("profile_frame", "") ?: ""
         val frameColor = when (selectedFrame) {
             "frame_blue" -> Color.rgb(65, 150, 255)
@@ -1474,34 +1474,72 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         val profilePreview = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(16))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(35, 255, 255, 255))
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(if (selectedFrame.isEmpty()) 1 else 3), frameColor)
-            }
+            setPadding(dp(14), dp(14), dp(14), dp(18))
+            clipChildren = false
+            clipToPadding = false
+            background = GlassUi.glass(context, 26f, strong = true)
+            GlassUi.elevate(this, 8f)
+        }
+        val profileHero = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
         }
         val profileBanner = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(31, 76, 150), Color.rgb(92, 76, 190), Color.rgb(35, 145, 190))).apply { cornerRadius = dp(18).toFloat() }
-            addView(txt("BOMBI COMMUNITY  ✦", 11f, Color.WHITE, 800, 0.12f),
-                FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.START).apply { leftMargin = dp(14); bottomMargin = dp(12) })
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(GlassUi.accentDeep, GlassUi.accent, GlassUi.accentLight)
+            ).apply { cornerRadius = dp(22).toFloat() }
+            addView(txt("BOMBI COMMUNITY", 11f, Color.WHITE, 800, 0.14f),
+                FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP or Gravity.START).apply {
+                    leftMargin = dp(18); topMargin = dp(16)
+                })
+            addView(txt("Seu perfil, suas conquistas.", 13f, Color.WHITE, 600),
+                FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.START).apply {
+                    leftMargin = dp(18); bottomMargin = dp(17)
+                })
         }
-        profilePreview.addView(profileBanner, lp(MATCH, dp(88), bottom = 14))
+        profileHero.addView(profileBanner, FrameLayout.LayoutParams(MATCH, dp(132)))
         val avatar = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(3), frameColor) }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+                setStroke(dp(4), frameColor)
+            }
             clipToOutline = true
-            setImageResource(android.R.drawable.sym_def_app_icon)
+            setImageResource(R.drawable.bombi_character)
         }
         loadAvatarInto(avatar, aiProfile.optString("avatar_url").takeIf { it.isNotBlank() })
-        profilePreview.addView(avatar, lp(dp(92), dp(92), bottom = 10))
-        profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() }, lp(MATCH, WRAP, bottom = 10))
-        profilePreview.addView(txt("${aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover"))}", 18f, GlassUi.ink, 700))
-        profilePreview.addView(txt("@${aiProfile.optString("username", "seu_usuario")}", 12f, GlassUi.accent, 600), lp(MATCH, WRAP, top = 3))
-        profilePreview.addView(txt("${aiProfile.optInt("posts_count", 0)} publicações  •  ${aiProfile.optInt("friends_count", 0)} amigos", 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
-        profilePreview.addView(txt(aiProfile.optString("bio", prefs.getString("profile_bio", "Sua bio aparece aqui.")), 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
-        root.addView(profilePreview, lp(MATCH, WRAP, top = 14))
+        profileHero.addView(avatar, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = dp(18)
+            bottomMargin = -dp(28)
+        })
+        profilePreview.addView(profileHero, lp(MATCH, dp(132)))
+        val profileIdentity = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(40), dp(6), 0)
+        }
+        profileIdentity.addView(txt(
+            aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover")),
+            21f, GlassUi.ink, 800
+        ))
+        profileIdentity.addView(txt("@${aiProfile.optString("username", "seu_usuario")}", 13f, GlassUi.accent, 700),
+            lp(MATCH, WRAP, top = 3))
+        profileIdentity.addView(txt(
+            "${aiProfile.optInt("posts_count", 0)} publicações   •   ${aiProfile.optInt("friends_count", 0)} amigos",
+            12f, GlassUi.muted, 600
+        ), lp(MATCH, WRAP, top = 9))
+        profileIdentity.addView(txt(
+            aiProfile.optString("bio", prefs.getString("profile_bio", "Sua bio aparece aqui.")),
+            13.5f, GlassUi.inkSoft, 400, 0f, 4
+        ), lp(MATCH, WRAP, top = 8))
+        if (betaRole == "creator_admin") {
+            profileIdentity.addView(chip("CREATOR • ADMIN", GlassUi.accent), lp(WRAP, WRAP, top = 10))
+        }
+        profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
+        profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() },
+            lp(MATCH, WRAP, top = 14))
+
         val profileCard = card()
         profileCard.addView(txt("NOME", 11.5f, GlassUi.accent, 700, 0.08f))
         val name = EditText(this).apply {
