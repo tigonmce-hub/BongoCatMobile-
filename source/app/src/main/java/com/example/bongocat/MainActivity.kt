@@ -1399,7 +1399,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             max = 10
             progress = balance.coerceIn(0, 10)
             progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.line)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.accentLight)
         }, lp(MATCH, dp(5), top = 10))
         val aiStatus = txt("Verificando conexão com a IA…", 12f, GlassUi.muted, 500)
         quota.addView(aiStatus, lp(MATCH, WRAP, top = 9))
@@ -2126,7 +2126,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             max = 10
             progress = aiProfile.optInt("messages", 0).coerceIn(0, 10)
             progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.line)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.accentLight)
         }, lp(MATCH, dp(6), top = 12))
         root.addView(balance, lp(MATCH, WRAP, top = 16))
         root.addView(btn("Atualizar saldo", Look.GLASS) {
