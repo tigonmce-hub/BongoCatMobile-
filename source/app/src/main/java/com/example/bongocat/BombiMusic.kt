@@ -68,16 +68,17 @@ class BombiMusic(context: Context) {
     fun playForScreen(screen: Int) {
         if (!enabled) return
         val track = when (screen) {
-            in 0..5 -> silence // Tutorial: trilha mais calma, sem a faixa principal do app.\n            6 -> forest
-            7 -> goingInCircles
-            8 -> middleOfNowhere
-            9 -> silence
-            10 -> paranormal
-            11 -> turnBack
-            12 -> ancient
-            13 -> tricks
-            14 -> untilDawn
-            15 -> spirits
+            in 0..5 -> silence       // Tutorial: faixa mais suave.
+            6 -> forest              // Início.
+            7 -> middleOfNowhere     // IA.
+            8 -> ancient             // Perfil.
+            9 -> silence             // Saldo diário.
+            10 -> goingInCircles     // Creator Studio.
+            11 -> ancient            // Configurações.
+            12 -> middleOfNowhere    // Personalização.
+            13 -> untilDawn          // Loja: faixa ambiente.
+            14 -> spirits            // Conquistas.
+            15 -> silence            // Tutorial de roupas.
             else -> return
         }
         if (track.id == activeSection && player != null) return
@@ -97,7 +98,7 @@ class BombiMusic(context: Context) {
                     .build()
             )
             next.isLooping = true
-            next.setVolume(0.42f, 0.42f)
+            next.setVolume(0.28f, 0.28f)
             next.setOnPreparedListener { ready ->
                 if (player === ready && enabled) {
                     runCatching {
