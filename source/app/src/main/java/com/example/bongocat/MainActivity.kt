@@ -41,6 +41,8 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
 import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
@@ -683,6 +685,104 @@ class MainActivity : Activity() {
     }
 
 
+    private fun startGoogleOAuth(linking: Boolean) {
+        if (linking && betaSessionToken.isNullOrBlank()) {
+            Toast.makeText(this, "Entre na conta Bombi antes de vincular o Google.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val random = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            val verifier = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            val challenge = Base64.encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
+                Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+            )
+            prefs.edit()
+                .putString("bombi_google_pkce_verifier", verifier)
+                .putBoolean("bombi_google_linking", linking)
+                .apply()
+            val authUri = Uri.parse("https://bezpwrwxbfooujnzpnhc.supabase.co/auth/v1/authorize")
+                .buildUpon()
+                .appendQueryParameter("provider", "google")
+                .appendQueryParameter("redirect_to", "bombi://auth/callback")
+                .appendQueryParameter("code_challenge", challenge)
+                .appendQueryParameter("code_challenge_method", "s256")
+                .build()
+            startActivity(Intent(Intent.ACTION_VIEW, authUri))
+        } catch (_: Exception) {
+            prefs.edit().remove("bombi_google_pkce_verifier").remove("bombi_google_linking").apply()
+            Toast.makeText(this, "Não foi possível iniciar o login Google.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun handleGoogleOAuthCallback(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "bombi" || uri.host != "auth" || uri.path != "/callback") return
+        val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+        val code = uri.getQueryParameter("code")
+        val verifier = prefs.getString("bombi_google_pkce_verifier", null)
+        val linking = prefs.getBoolean("bombi_google_linking", false)
+        prefs.edit().remove("bombi_google_pkce_verifier").remove("bombi_google_linking").apply()
+        if (!error.isNullOrBlank() || code.isNullOrBlank() || verifier.isNullOrBlank()) {
+            Toast.makeText(this, error ?: "O login Google não retornou um código válido.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (linking && betaSessionToken.isNullOrBlank()) {
+            Toast.makeText(this, "A sessão Bombi expirou. Entre novamente e tente vincular.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Thread {
+            val result = try {
+                val exchange = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/auth/v1/token?grant_type=pkce").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("apikey", BETA_PUBLISHABLE_KEY)
+                }
+                val exchangeBody = JSONObject().put("auth_code", code).put("code_verifier", verifier)
+                exchange.outputStream.use { it.write(exchangeBody.toString().toByteArray(Charsets.UTF_8)) }
+                val exchangeStream = if (exchange.responseCode in 200..299) exchange.inputStream else exchange.errorStream
+                val exchangeText = exchangeStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val exchangeStatus = exchange.responseCode
+                exchange.disconnect()
+                val session = JSONObject(exchangeText.ifBlank { "{}" })
+                if (exchangeStatus !in 200..299) throw IllegalStateException(session.optString("msg", session.optString("error_description", "O provedor Google recusou o acesso.")))
+                val accessToken = session.optString("access_token", "")
+                if (accessToken.isBlank()) throw IllegalStateException("O Google não retornou uma sessão válida.")
+                val payload = JSONObject()
+                    .put("action", if (linking) "google_link" else "google_login")
+                    .put("google_access_token", accessToken)
+                if (linking) payload.put("token", betaSessionToken)
+                betaRequest(payload)
+            } catch (e: Exception) {
+                JSONObject().put("error", e.message ?: "Falha no login Google.").put("_http_status", 500)
+            }
+            runOnUiThread {
+                val status = result.optInt("_http_status", 500)
+                if (status in 200..299 && (linking || result.optString("token").matches(Regex("[a-f0-9]{64}")))) {
+                    if (linking) {
+                        prefs.edit().putBoolean("bombi_google_linked", true).apply()
+                        Toast.makeText(this, "Google vinculado à sua conta Bombi.", Toast.LENGTH_LONG).show()
+                        refresh()
+                    } else {
+                        val token = result.optString("token")
+                        betaSessionToken = token
+                        saveBetaSessionToken(token)
+                        betaRole = result.optString("role", "beta")
+                        startDeviceHeartbeat()
+                        screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
+                        Toast.makeText(this, "Login Google concluído.", Toast.LENGTH_SHORT).show()
+                        render(animate = true)
+                    }
+                } else {
+                    Toast.makeText(this, result.optString("error", "Não foi possível entrar com Google."), Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
     private fun hasCurrentLegalConsent(): Boolean =
         prefs.getBoolean("legal_accepted", false) &&
             prefs.getString("legal_terms_version", null) == TERMS_VERSION &&
@@ -911,8 +1011,11 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 }.start()
             }
         }, lp(MATCH, WRAP, top = 16))
+        panel.addView(btn("Continuar com Google", Look.GLASS) {
+            startGoogleOAuth(linking = false)
+        }, lp(MATCH, WRAP, top = 10))
         root.addView(panel, lp(MATCH, WRAP, top = 8))
-        root.addView(txt("Beta privada • sem cadastro público", 12f, GlassUi.muted).apply {
+        root.addView(txt("Google disponível para contas beta previamente vinculadas. Beta privada • sem cadastro público", 11.5f, GlassUi.muted).apply {
             gravity = Gravity.CENTER
         }, lp(MATCH, WRAP, top = 18))
     }
@@ -1569,6 +1672,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
         profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() },
             lp(MATCH, WRAP, top = 14))
+        profilePreview.addView(btn(
+            if (prefs.getBoolean("bombi_google_linked", false)) "Google vinculado" else "Vincular conta Google",
+            Look.GLASS
+        ) { startGoogleOAuth(linking = true) }, lp(MATCH, WRAP, top = 8))
 
         val profileCard = card()
         profileCard.addView(txt("NOME", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -2381,6 +2488,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         skipResumeRefresh = true
         render(animate = true)
         handlePendingTexturePicker(intent)
+        handleGoogleOAuthCallback(intent)
         val lastError = prefs.getString("overlay_start_error", null)
         val lastCrash = prefs.getString("last_fatal_crash", null)
         if (lastCrash != null) {
@@ -2422,6 +2530,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         super.onNewIntent(intent)
         setIntent(intent)
         handlePendingTexturePicker(intent)
+        handleGoogleOAuthCallback(intent)
     }
 
     private fun handlePendingTexturePicker(intent: Intent?) {
