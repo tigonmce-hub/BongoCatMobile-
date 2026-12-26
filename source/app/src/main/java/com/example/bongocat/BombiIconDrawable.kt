@@ -1,0 +1,184 @@
+package com.example.bongocat
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.graphics.Typeface
+
+/** Ícones vetoriais próprios do Bombi; não depende de emoji ou fonte externa. */
+class BombiIconDrawable(
+    private val density: Float,
+    private val kind: String,
+    color: Int
+) : Drawable() {
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        style = Paint.Style.STROKE
+        strokeWidth = 6.2f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        style = Paint.Style.FILL
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.width() <= 0 || b.height() <= 0) return
+        val save = canvas.save()
+        canvas.translate(b.left.toFloat(), b.top.toFloat())
+        canvas.scale(b.width() / 100f, b.height() / 100f)
+        when (kind) {
+            "logo", "paw" -> drawPaw(canvas)
+            "store" -> {
+                canvas.drawRoundRect(RectF(22f, 36f, 78f, 84f), 9f, 9f, line)
+                canvas.drawPath(Path().apply { moveTo(34f,36f); cubicTo(34f,14f,66f,14f,66f,36f) }, line)
+                canvas.drawLine(22f,51f,78f,51f,line)
+            }
+            "trophy" -> {
+                canvas.drawPath(Path().apply { moveTo(30f,18f); lineTo(70f,18f); lineTo(66f,56f); quadTo(50f,72f,34f,56f); close() }, line)
+                canvas.drawPath(Path().apply { moveTo(30f,27f); lineTo(14f,27f); lineTo(14f,42f); quadTo(18f,56f,35f,56f); moveTo(70f,27f); lineTo(86f,27f); lineTo(86f,42f); quadTo(82f,56f,65f,56f) }, line)
+                canvas.drawLine(50f,68f,50f,82f,line)
+                canvas.drawLine(34f,84f,66f,84f,line)
+            }
+            "robot", "ai" -> {
+                canvas.drawRoundRect(RectF(18f,27f,82f,78f),14f,14f,line)
+                canvas.drawLine(50f,12f,50f,27f,line)
+                canvas.drawCircle(50f,10f,4f,fill)
+                canvas.drawCircle(36f,49f,5f,fill)
+                canvas.drawCircle(64f,49f,5f,fill)
+                canvas.drawPath(Path().apply { moveTo(37f,65f); quadTo(50f,74f,63f,65f) },line)
+            }
+            "profile", "user" -> {
+                canvas.drawCircle(50f,32f,16f,line)
+                canvas.drawPath(Path().apply { moveTo(18f,86f); quadTo(20f,57f,50f,57f); quadTo(80f,57f,82f,86f) },line)
+            }
+            "sparkle" -> {
+                canvas.drawPath(Path().apply { moveTo(50f,8f); lineTo(59f,40f); lineTo(91f,50f); lineTo(59f,60f); lineTo(50f,92f); lineTo(41f,60f); lineTo(9f,50f); lineTo(41f,40f); close() },line)
+                canvas.drawCircle(80f,18f,4f,fill)
+            }
+            "waves" -> {
+                canvas.drawPath(Path().apply { moveTo(10f,38f); cubicTo(24f,22f,36f,22f,50f,38f); cubicTo(64f,54f,76f,54f,90f,38f) },line)
+                canvas.drawPath(Path().apply { moveTo(10f,62f); cubicTo(24f,46f,36f,46f,50f,62f); cubicTo(64f,78f,76f,78f,90f,62f) },line)
+            }
+            "lock" -> {
+                canvas.drawRoundRect(RectF(22f,43f,78f,86f),9f,9f,line)
+                canvas.drawPath(Path().apply { moveTo(33f,43f); lineTo(33f,30f); quadTo(33f,10f,50f,10f); quadTo(67f,10f,67f,30f); lineTo(67f,43f) },line)
+                canvas.drawCircle(50f,62f,4f,fill)
+                canvas.drawLine(50f,66f,50f,75f,line)
+            }
+            "medal" -> {
+                canvas.drawPath(Path().apply { moveTo(31f,10f); lineTo(44f,10f); lineTo(50f,40f); lineTo(36f,31f); close(); moveTo(69f,10f); lineTo(56f,10f); lineTo(50f,40f); lineTo(64f,31f); close() },line)
+                canvas.drawCircle(50f,63f,22f,line)
+                canvas.drawPath(Path().apply { moveTo(50f,47f); lineTo(55f,58f); lineTo(67f,59f); lineTo(58f,67f); lineTo(61f,79f); lineTo(50f,73f); lineTo(39f,79f); lineTo(42f,67f); lineTo(33f,59f); lineTo(45f,58f); close() },line)
+            }
+            "image" -> {
+                canvas.drawRoundRect(RectF(12f,17f,88f,83f),9f,9f,line)
+                canvas.drawCircle(68f,36f,7f,line)
+                canvas.drawPath(Path().apply { moveTo(18f,73f); lineTo(39f,49f); lineTo(53f,64f); lineTo(66f,51f); lineTo(84f,74f) },line)
+            }
+            "text" -> {
+                canvas.drawPath(Path().apply { moveTo(22f,80f); lineTo(50f,18f); lineTo(78f,80f); moveTo(34f,58f); lineTo(66f,58f) },line)
+            }
+            "ribbon" -> {
+                canvas.drawPath(Path().apply { moveTo(50f,43f); cubicTo(13f,4f,10f,57f,44f,54f); moveTo(50f,43f); cubicTo(87f,4f,90f,57f,56f,54f); moveTo(44f,53f); lineTo(31f,88f); lineTo(50f,74f); lineTo(69f,88f); lineTo(56f,53f) },line)
+                canvas.drawCircle(50f,47f,7f,fill)
+            }
+            "crown" -> {
+                canvas.drawPath(Path().apply { moveTo(15f,33f); lineTo(31f,49f); lineTo(42f,20f); lineTo(58f,49f); lineTo(73f,22f); lineTo(85f,49f); lineTo(91f,33f); lineTo(82f,78f); lineTo(20f,78f); close() },line)
+                canvas.drawLine(22f,87f,80f,87f,line)
+            }
+            "keyboard" -> {
+                canvas.drawRoundRect(RectF(10f,23f,90f,77f),9f,9f,line)
+                for (row in 0..2) for (col in 0..5) {
+                    val x = 22f + col * 11.5f
+                    val y = 35f + row * 13f
+                    canvas.drawRoundRect(RectF(x,y,x+7f,y+6f),1.5f,1.5f,fill)
+                }
+                canvas.drawRoundRect(RectF(33f,68f,67f,72f),2f,2f,fill)
+            }
+            "settings" -> {
+                canvas.drawCircle(50f,50f,17f,line)
+                canvas.drawCircle(50f,50f,5f,line)
+                for (a in 0..7) {
+                    val angle = Math.toRadians(a * 45.0)
+                    val x1 = 50f + (22f * kotlin.math.cos(angle)).toFloat()
+                    val y1 = 50f + (22f * kotlin.math.sin(angle)).toFloat()
+                    val x2 = 50f + (34f * kotlin.math.cos(angle)).toFloat()
+                    val y2 = 50f + (34f * kotlin.math.sin(angle)).toFloat()
+                    canvas.drawLine(x1,y1,x2,y2,line)
+                }
+            }
+            "bell" -> {
+                canvas.drawPath(Path().apply { moveTo(23f,69f); quadTo(32f,57f,32f,39f); quadTo(32f,18f,50f,18f); quadTo(68f,18f,68f,39f); quadTo(68f,57f,77f,69f); close() },line)
+                canvas.drawLine(18f,70f,82f,70f,line)
+                canvas.drawArc(RectF(42f,73f,58f,89f),0f,180f,false,line)
+            }
+            "mouse" -> {
+                canvas.drawRoundRect(RectF(28f,10f,72f,90f),22f,22f,line)
+                canvas.drawLine(50f,12f,50f,38f,line)
+                canvas.drawLine(50f,18f,50f,34f,fill)
+            }
+            "home" -> {
+                canvas.drawPath(Path().apply { moveTo(12f,48f); lineTo(50f,15f); lineTo(88f,48f); moveTo(23f,43f); lineTo(23f,84f); lineTo(77f,84f); lineTo(77f,43f); moveTo(43f,84f); lineTo(43f,59f); lineTo(57f,59f); lineTo(57f,84f) },line)
+            }
+            else -> drawPaw(canvas)
+        }
+        canvas.restoreToCount(save)
+    }
+
+    private fun drawPaw(canvas: Canvas) {
+        canvas.drawOval(RectF(34f,49f,66f,77f),fill)
+        canvas.drawCircle(25f,39f,8f,fill)
+        canvas.drawCircle(43f,25f,8f,fill)
+        canvas.drawCircle(62f,27f,8f,fill)
+        canvas.drawCircle(77f,42f,8f,fill)
+    }
+
+    override fun setAlpha(alpha: Int) { line.alpha = alpha; fill.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(colorFilter: ColorFilter?) { line.colorFilter = colorFilter; fill.colorFilter = colorFilter; invalidateSelf() }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth(): Int = (22f * density).toInt()
+    override fun getIntrinsicHeight(): Int = (22f * density).toInt()
+
+    companion object {
+        fun kindForSymbol(symbol: String): String = when {
+            symbol.contains("🛍") -> "store"
+            symbol.contains("🏆") -> "trophy"
+            symbol.contains("🤖") -> "robot"
+            symbol.contains("👤") -> "profile"
+            symbol.contains("🌊") -> "waves"
+            symbol.contains("🌌") || symbol.contains("✨") -> "sparkle"
+            symbol.contains("🔒") -> "lock"
+            symbol.contains("🏅") -> "medal"
+            symbol.contains("🖼") -> "image"
+            symbol.contains("🔤") -> "text"
+            symbol.contains("🎀") -> "ribbon"
+            symbol.contains("👑") -> "crown"
+            symbol.contains("⌨") -> "keyboard"
+            symbol.contains("⚙") -> "settings"
+            symbol.contains("🔔") -> "bell"
+            symbol.contains("🖱") -> "mouse"
+            symbol.contains("⌂") -> "home"
+            symbol.contains("🐾") -> "paw"
+            else -> "sparkle"
+        }
+
+        fun cleanLabel(label: String): String {
+            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨")
+            var result = label.trim()
+            for (prefix in prefixes) if (result.startsWith(prefix)) {
+                result = result.removePrefix(prefix).trimStart()
+                break
+            }
+            return result
+        }
+    }
+}
