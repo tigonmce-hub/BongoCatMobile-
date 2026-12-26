@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
     recent.set(tokenHash, recentCalls);
 
     const consumed = await rpc("bombi_ai_consume_message", { p_token_hash: tokenHash });
-    if (!consumed?.ok) return json(402, { error: "Suas mensagens acabaram. Gire a roleta diária para ganhar mais." });
+    if (!consumed?.ok) return json(402, { error: "Seu saldo diário acabou. Consulte o limite diário da conta e tente novamente após a renovação." });
     let refunded = false;
     const refund = async () => {
       if (!refunded) { refunded = true; await rpc("bombi_ai_refund_message", { p_token_hash: tokenHash }); }
@@ -158,7 +158,7 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           model: "openrouter/free", max_tokens: 500,
           messages: [
-            { role: "system", content: "Você é o Bombi AI, assistente exclusivo do aplicativo Bombi Cat Mobile. Responda em português brasileiro. Seu escopo é somente o aplicativo: perfil, nome, biografia, molduras, acessórios PNG, personalização do gato, teclado, mouse, skins, configurações, roleta e mensagens. Se perguntarem algo fora do app, explique educadamente que você só ajuda com o Bombi Cat Mobile. Não invente recursos nem diga que executou ações no aparelho. Nunca peça senhas, tokens ou dados pessoais." },
+            { role: "system", content: "Você é o Bombi AI, assistente exclusivo do aplicativo Bombi Cat Mobile. Responda em português brasileiro. Seu escopo é somente o aplicativo: perfil, nome, biografia, molduras, acessórios PNG, personalização do gato, teclado, mouse, skins, configurações e mensagens. Se perguntarem algo fora do app, explique educadamente que você só ajuda com o Bombi Cat Mobile. Não invente recursos nem diga que executou ações no aparelho. Nunca peça senhas, tokens ou dados pessoais." },
             ...history, { role: "user", content: message },
           ],
         }),
