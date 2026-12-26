@@ -1,5 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <bitmap android:src="@drawable/bombi_launcher_photo" android:gravity="center" />
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#40366F"
+                android:centerColor="#7564D6"
+                android:endColor="#B77FB8" />
+        </shape>
+    </item>
+    <item>
+        <inset
+            android:drawable="@drawable/ic_bombi_logo_foreground"
+            android:insetLeft="13dp"
+            android:insetTop="13dp"
+            android:insetRight="13dp"
+            android:insetBottom="13dp" />
     </item>
 </layer-list>
