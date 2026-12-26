@@ -36,7 +36,7 @@ class BombiIconDrawable(
         canvas.scale(b.width() / 100f, b.height() / 100f)
         when (kind) {
             "logo" -> drawLogo(canvas)
-            "google" -> drawGoogle(canvas)
+            "discord" -> drawDiscord(canvas)
             "paw" -> drawPaw(canvas)
             "store" -> {
                 canvas.drawRoundRect(RectF(22f, 36f, 78f, 84f), 9f, 9f, line)
@@ -117,7 +117,7 @@ class BombiIconDrawable(
                     canvas.drawLine(x1,y1,x2,y2,line)
                 }
             }
-            "bell" -> {
+            "music" -> {\n                canvas.drawPath(Path().apply { moveTo(62f,18f); lineTo(62f,69f); cubicTo(62f,83f,43f,87f,37f,77f); cubicTo(31f,66f,45f,59f,58f,64f) },line)\n            }\n            "chat" -> {\n                canvas.drawRoundRect(RectF(12f,17f,88f,73f),15f,15f,line)\n                canvas.drawPath(Path().apply { moveTo(31f,73f); lineTo(25f,88f); lineTo(50f,73f) },line)\n                canvas.drawCircle(35f,45f,3f,fill); canvas.drawCircle(50f,45f,3f,fill); canvas.drawCircle(65f,45f,3f,fill)\n            }\n            "palette" -> {\n                canvas.drawOval(RectF(12f,15f,88f,85f),line)\n                canvas.drawCircle(35f,37f,5f,fill); canvas.drawCircle(54f,29f,5f,fill); canvas.drawCircle(71f,43f,5f,fill); canvas.drawCircle(39f,62f,5f,fill)\n            }\n            "camera" -> {\n                canvas.drawRoundRect(RectF(12f,28f,88f,80f),10f,10f,line)\n                canvas.drawRoundRect(RectF(31f,17f,52f,30f),4f,4f,line)\n                canvas.drawCircle(52f,54f,16f,line)\n            }\n            "bell" -> {
                 canvas.drawPath(Path().apply { moveTo(23f,69f); quadTo(32f,57f,32f,39f); quadTo(32f,18f,50f,18f); quadTo(68f,18f,68f,39f); quadTo(68f,57f,77f,69f); close() },line)
                 canvas.drawLine(18f,70f,82f,70f,line)
                 canvas.drawArc(RectF(42f,73f,58f,89f),0f,180f,false,line)
@@ -135,39 +135,24 @@ class BombiIconDrawable(
         canvas.restoreToCount(save)
     }
 
-    private fun drawGoogle(canvas: Canvas) {
-        val colors = intArrayOf(
-            Color.rgb(66, 133, 244),
-            Color.rgb(234, 67, 53),
-            Color.rgb(251, 188, 5),
-            Color.rgb(52, 168, 83)
-        )
-        val rect = RectF(18f, 18f, 82f, 82f)
-        val starts = floatArrayOf(-45f, 45f, 135f, 225f)
-        val sweeps = floatArrayOf(90f, 90f, 90f, 90f)
-        colors.forEachIndexed { index, color ->
-            val segment = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color
-                style = Paint.Style.STROKE
-                strokeWidth = 13f
-                strokeCap = Paint.Cap.BUTT
-            }
-            canvas.drawArc(rect, starts[index], sweeps[index], false, segment)
+    private fun drawDiscord(canvas: Canvas) {
+        val shell = Path().apply {
+            moveTo(23f, 27f)
+            quadTo(50f, 10f, 77f, 27f)
+            quadTo(91f, 45f, 84f, 75f)
+            quadTo(72f, 88f, 61f, 87f)
+            lineTo(56f, 78f)
+            quadTo(50f, 81f, 44f, 78f)
+            lineTo(39f, 87f)
+            quadTo(27f, 88f, 16f, 75f)
+            quadTo(9f, 45f, 23f, 27f)
+            close()
         }
-        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            style = Paint.Style.STROKE
-            strokeWidth = 13f
-            strokeCap = Paint.Cap.BUTT
-        }
-        canvas.drawLine(52f, 50f, 81f, 50f, cut)
-        val blue = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors[0]
-            style = Paint.Style.STROKE
-            strokeWidth = 13f
-            strokeCap = Paint.Cap.BUTT
-        }
-        canvas.drawLine(51f, 50f, 81f, 50f, blue)
+        canvas.drawPath(shell, line)
+        canvas.drawPath(Path().apply { moveTo(31f,40f); quadTo(50f,30f,69f,40f) }, line)
+        canvas.drawCircle(38f,55f,5f,fill)
+        canvas.drawCircle(62f,55f,5f,fill)
+        canvas.drawPath(Path().apply { moveTo(39f,69f); quadTo(50f,76f,61f,69f) },line)
     }
 
     private fun drawLogo(canvas: Canvas) {
@@ -206,7 +191,7 @@ class BombiIconDrawable(
 
     companion object {
         fun kindForSymbol(symbol: String): String = when {
-            symbol.contains("🛍") -> "store"
+            symbol.contains("Discord", ignoreCase = true) -> "discord"\n            symbol.contains("🛍") -> "store"
             symbol.contains("🏆") -> "trophy"
             symbol.contains("🤖") -> "robot"
             symbol.contains("👤") -> "profile"
@@ -220,7 +205,7 @@ class BombiIconDrawable(
             symbol.contains("👑") -> "crown"
             symbol.contains("⌨") -> "keyboard"
             symbol.contains("⚙") -> "settings"
-            symbol.contains("🔔") -> "bell"
+            symbol.contains("🔔") -> "bell"\n            symbol.contains("🎵") || symbol.contains("♫") -> "music"\n            symbol.contains("💬") -> "chat"\n            symbol.contains("🎨") -> "palette"\n            symbol.contains("📷") -> "camera"
             symbol.contains("🖱") -> "mouse"
             symbol.contains("⌂") -> "home"
             symbol.contains("🐾") -> "paw"
