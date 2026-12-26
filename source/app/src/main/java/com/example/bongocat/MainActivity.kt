@@ -1588,7 +1588,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                     leftMargin = dp(18); bottomMargin = dp(17)
                 })
         }
-        profileHero.addView(profileBanner, FrameLayout.LayoutParams(MATCH, dp(132)))
+        profileHero.addView(profileBanner, FrameLayout.LayoutParams(MATCH, dp(148)))
         val avatar = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
@@ -1600,14 +1600,14 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             setImageResource(R.drawable.bombi_character)
         }
         loadAvatarInto(avatar, aiProfile.optString("avatar_url").takeIf { it.isNotBlank() })
-        profileHero.addView(avatar, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.BOTTOM or Gravity.START).apply {
+        profileHero.addView(avatar, FrameLayout.LayoutParams(dp(108), dp(108), Gravity.BOTTOM or Gravity.START).apply {
             leftMargin = dp(18)
             bottomMargin = -dp(28)
         })
-        profilePreview.addView(profileHero, lp(MATCH, dp(132)))
+        profilePreview.addView(profileHero, lp(MATCH, dp(148)))
         val profileIdentity = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(40), dp(6), 0)
+            setPadding(dp(6), dp(48), dp(6), 0)
         }
         profileIdentity.addView(txt(
             aiProfile.optString("name", (prefs.getString("profile_name", "Bombi Lover") ?: "Bombi Lover")),
@@ -1615,10 +1615,27 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         ))
         profileIdentity.addView(txt("@${aiProfile.optString("username", "seu_usuario")}", 13f, GlassUi.accent, 700),
             lp(MATCH, WRAP, top = 3))
-        profileIdentity.addView(txt(
-            "${aiProfile.optInt("posts_count", 0)} publicações   •   ${aiProfile.optInt("friends_count", 0)} amigos",
-            12f, GlassUi.muted, 600
-        ), lp(MATCH, WRAP, top = 9))
+        val profileStats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun addProfileStat(value: String, label: String) {
+            val stat = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                background = GlassUi.tinted(context, GlassUi.accent, strong = true)
+                addView(txt(value, 19f, GlassUi.ink, 800))
+                addView(txt(label.uppercase(), 9.5f, GlassUi.muted, 700, 0.06f), lp(MATCH, WRAP, top = 2))
+            }
+            profileStats.addView(stat, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                marginEnd = dp(6)
+            })
+        }
+        addProfileStat(aiProfile.optInt("posts_count", 0).toString(), "Publicações")
+        addProfileStat(aiProfile.optInt("friends_count", 0).toString(), "Amigos")
+        addProfileStat(BombiProgress.achievements(this, betaRole).count { it.unlocked }.toString(), "Conquistas")
+        profileIdentity.addView(profileStats, lp(MATCH, WRAP, top = 12))
         profileIdentity.addView(txt(
             aiProfile.optString("bio", (prefs.getString("profile_bio", "Sua bio aparece aqui.") ?: "Sua bio aparece aqui.")),
             13.5f, GlassUi.inkSoft, 400, 0f, 4
