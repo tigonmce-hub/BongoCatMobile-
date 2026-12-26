@@ -651,6 +651,7 @@ class MainActivity : Activity() {
                 .apply()
             val authUri = Uri.parse("https://bezpwrwxbfooujnzpnhc.supabase.co/auth/v1/authorize")
                 .buildUpon()
+                .appendQueryParameter("apikey", BETA_PUBLISHABLE_KEY)
                 .appendQueryParameter("provider", "google")
                 .appendQueryParameter("redirect_to", "bombi://auth/callback")
                 .appendQueryParameter("code_challenge", challenge)
