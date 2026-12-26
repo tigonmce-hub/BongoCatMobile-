@@ -75,7 +75,7 @@ class BombiIconDrawable(
                     quadTo(74f,78f,50f,91f); quadTo(26f,78f,20f,57f)
                     lineTo(17f,23f); close()
                 },line)
-                canvas.drawPath(Path().apply { moveTo(34f,51f); lineTo(45f,62f); lineTo(67f,38f },line)
+                canvas.drawPath(Path().apply { moveTo(34f,51f); lineTo(45f,62f); lineTo(67f,38f) },line)
             }
             "calendar" -> {
                 canvas.drawRoundRect(RectF(15f,20f,85f,86f),9f,9f,line)
