@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private var aiProfile = JSONObject()
     @Volatile private var validatingSession = false
     private var loginStatus: TextView? = null
+    private var keyboardHudView: BombiKeyboardHudView? = null
     private var animating = false
     private var skipResumeRefresh = false
     private val prefs by lazy { getSharedPreferences("bongo_custom", MODE_PRIVATE) }
@@ -563,6 +564,8 @@ class MainActivity : Activity() {
 
     private fun render(animate: Boolean = false, forward: Boolean = true) {
         animating = animate
+        KeyCaptureService.additionalKeyStateListener = null
+        keyboardHudView = null
         applyBombiTheme()
         pageContainer?.let { rootFrame.removeView(it) }
         val sv = buildPage()
@@ -2143,6 +2146,13 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }.start()
     }
 
+    private fun bindKeyboardHud(view: BombiKeyboardHudView) {
+        keyboardHudView = view
+        KeyCaptureService.additionalKeyStateListener = { code, down ->
+            view.setKeyState(code, down)
+        }
+    }
+
     private fun buildHome(root: LinearLayout) {
         val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         homeTop.addView(chip("BOMBI  •  CHRISTMAS EDITION", GlassUi.accent))
@@ -2173,6 +2183,16 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(0, WRAP, start = 5).also { it.weight = 1f })
         controls.addView(pair, lp(MATCH, WRAP, top = 12))
         root.addView(controls, lp(MATCH, WRAP, top = 16))
+
+        val keystrokes = card()
+        keystrokes.addView(txt("KEYSTROKES", 11.5f, GlassUi.accent, 800, 0.10f))
+        keystrokes.addView(txt("Teclas físicas destacadas em tempo real. O Bombi não consome os seus comandos.", 12.5f, GlassUi.muted, 500, 0f, 3),
+            lp(MATCH, WRAP, top = 5))
+        val keyboardHud = BombiKeyboardHudView(this)
+        bindKeyboardHud(keyboardHud)
+        keystrokes.addView(keyboardHud, lp(MATCH, dp(150), top = 12))
+        root.addView(keystrokes, lp(MATCH, WRAP, top = 14))
+
         val extras = card()
         extras.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
         extras.addView(btn("🛍  Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 10))
@@ -2543,6 +2563,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         super.onResume()
         BombiProgress.appForeground(this)
         if (::bombiMusic.isInitialized) bombiMusic.playForScreen(screen)
+        keyboardHudView?.let { bindKeyboardHud(it) }
         if (skipResumeRefresh) { skipResumeRefresh = false; return }
         if (betaSessionToken != null) {
             validateBetaSession()
@@ -2553,6 +2574,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     override fun onPause() {
         stopDeviceHeartbeat()
+        KeyCaptureService.additionalKeyStateListener = null
+        keyboardHudView?.clearPressed()
         BombiProgress.appBackground(this)
         if (::bombiMusic.isInitialized) bombiMusic.stop()
         super.onPause()
