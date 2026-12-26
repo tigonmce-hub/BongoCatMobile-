@@ -430,8 +430,9 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(16), dp(10), dp(16))
         background = GlassUi.glass(context, 22f, strong = true)
-        addView(txt("BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
-        addView(txt("DESKTOP", 10f, GlassUi.accent, 700, 0.12f), lp(MATCH, WRAP, bottom = 18))
+        addView(txt("🐾  BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
+        addView(txt("DESKTOP WORKSPACE", 10f, GlassUi.accent, 700, 0.12f), lp(MATCH, WRAP, bottom = 18))
+        addView(divider(), lp(MATCH, 1, bottom = 14))
         fun item(label: String, target: Int, loadProfile: Boolean = false) {
             addView(btn(label, if (screen == target) Look.PRIMARY else Look.GLASS) {
                 if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
@@ -456,16 +457,26 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12), dp(16), dp(12), dp(16))
         background = GlassUi.glass(context, 22f, strong = true)
-        addView(txt("SUA CONTA", 10.5f, GlassUi.accent, 700, 0.1f))
-        addView(txt(aiProfile.optString("name", "Bombi Lover"), 16f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 8))
-        addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
+        addView(txt("PAINEL RÁPIDO", 10.5f, GlassUi.accent, 700, 0.1f))
+        addView(txt(if (isCreatorEdition) aiProfile.optString("name", "Bombi Lover") else "Bombi Cat", 16f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 8))
+        if (isCreatorEdition) addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
         addView(divider(), lp(MATCH, 1, top = 14, bottom = 14))
-        addView(txt("ATALHOS", 10.5f, GlassUi.accent, 700, 0.1f))
-        addView(btn("Nova conversa", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 8))
-        addView(btn("Abrir perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(MATCH, WRAP, top = 8))
-        addView(btn("Roleta diária", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(9) } }, lp(MATCH, WRAP, top = 8))
+        addView(txt("ATALHOS DESTA ÁREA", 10.5f, GlassUi.accent, 700, 0.1f))
+        when (screen) {
+            13 -> {
+                addView(btn("🌌 Aplicar Aurora", Look.GLASS) { prefs.edit().putString("bombi_ui_theme", "aurora").apply(); refresh() }, lp(MATCH, WRAP, top = 8))
+                addView(btn("🌊 Aplicar Oceano", Look.GLASS) { prefs.edit().putString("bombi_ui_theme", "ocean").apply(); refresh() }, lp(MATCH, WRAP, top = 8))
+            }
+            14 -> addView(btn("⌂ Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
+            11, 12 -> addView(btn("🏆 Ver conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+            else -> addView(btn("🛍 Abrir loja", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
+        }
+        if (isCreatorEdition) {
+            addView(btn("🤖 Nova conversa", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 8))
+            addView(btn("👤 Abrir perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(MATCH, WRAP, top = 8))
+        }
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
-        addView(txt("Bombi Cat Mobile 4.0", 11f, GlassUi.muted, 600))
+        addView(txt("Bombi Cat Mobile • Desktop", 11f, GlassUi.muted, 600))
     }
 
     private fun applyInsets() {
@@ -482,7 +493,8 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
                 addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(190), MATCH).apply { rightMargin = dp(12) })
-                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
+                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = dp(12) })
+                addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(218), MATCH))
             }
         } else sv
         pageContainer = container
@@ -1982,12 +1994,16 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             "ocean" -> intArrayOf(Color.rgb(226, 244, 255), Color.rgb(205, 230, 250), Color.rgb(236, 249, 255))
             "rose" -> intArrayOf(Color.rgb(255, 239, 246), Color.rgb(255, 220, 235), Color.rgb(255, 247, 250))
             "midnight" -> intArrayOf(Color.rgb(25, 28, 44), Color.rgb(40, 34, 62), Color.rgb(27, 38, 55))
+            "mint" -> intArrayOf(Color.rgb(232, 250, 242), Color.rgb(205, 239, 222), Color.rgb(246, 255, 249))
+            "sunset" -> intArrayOf(Color.rgb(255, 231, 218), Color.rgb(255, 213, 206), Color.rgb(246, 222, 255))
+            "graphite" -> intArrayOf(Color.rgb(37, 40, 48), Color.rgb(57, 61, 72), Color.rgb(31, 34, 42))
             else -> intArrayOf(Color.rgb(239, 246, 255), Color.rgb(236, 231, 255), Color.rgb(255, 240, 247))
         }
         rootFrame.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR, palette).apply { cornerRadius = dp(0).toFloat() })
     }
 
     private fun buildStorePage(root: LinearLayout) {
+        prefs.edit().putBoolean("achievement_store_visited", true).apply()
         root.addView(chip("🛍  BOMBI STORE", GlassUi.accent))
         root.addView(heading("Loja de temas", "Escolha uma identidade visual para a interface do Bombi."), lp(MATCH, WRAP, top = 16))
         val themes = listOf(
@@ -1995,7 +2011,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             Triple("lavender", "💜 Lavanda", "Uma aparência lilás clara e delicada."),
             Triple("ocean", "🌊 Oceano", "Tons frios de azul e céu."),
             Triple("rose", "🌸 Rosa", "Uma paleta rosada e clara."),
-            Triple("midnight", "🌙 Meia-noite", "Uma interface escura em azul e violeta.")
+            Triple("midnight", "🌙 Meia-noite", "Uma interface escura em azul e violeta."),
+            Triple("mint", "🍃 Menta", "Tons suaves de verde e branco."),
+            Triple("sunset", "🌅 Pôr do sol", "Tons quentes de coral, âmbar e violeta."),
+            Triple("graphite", "🪨 Grafite", "Uma interface neutra em cinza e carvão.")
         )
         themes.forEach { (id, name, detail) ->
             val selected = prefs.getString("bombi_ui_theme", "aurora") == id
