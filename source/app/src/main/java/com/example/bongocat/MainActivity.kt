@@ -328,7 +328,7 @@ class MainActivity : Activity() {
                 )
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            addView(glyph, LayoutParams(dp(sizeDp * 0.52f).toInt(), dp(sizeDp * 0.52f).toInt(), Gravity.CENTER))
+            addView(glyph, LayoutParams(dp((sizeDp * 0.52f).toInt()), dp((sizeDp * 0.52f).toInt()), Gravity.CENTER))
         }
 
     private inner class RewardWheelView : View(this@MainActivity) {
