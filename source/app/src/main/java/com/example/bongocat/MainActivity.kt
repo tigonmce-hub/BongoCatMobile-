@@ -475,10 +475,9 @@ class MainActivity : Activity() {
         fun rail(symbol: String, target: Int, description: String, loadProfile: Boolean = false) {
             val tile = iconTile(symbol, 44)
             tile.contentDescription = description
-            tile.setOnClickListener {
+            GlassUi.pressable(tile, scale = 0.94f, onClick = {
                 if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
-            }
-            GlassUi.pressable(tile, scale = 0.94f)
+            })
             addView(tile, LinearLayout.LayoutParams(dp(44), dp(44)).apply { bottomMargin = dp(10) })
         }
         rail("⌂", 6, "Início")
