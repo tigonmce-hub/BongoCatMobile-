@@ -136,6 +136,7 @@ class MainActivity : Activity() {
     private var desktopMode = false
     private lateinit var bombiMusic: BombiMusic
     private var musicStatusLabel: TextView? = null
+    private var profileTypeface: android.graphics.Typeface? = null
     private var content: LinearLayout? = null
     private var insetTop = 0
     private var insetBottom = 0
@@ -179,7 +180,7 @@ class MainActivity : Activity() {
         text = value
         textSize = size
         setTextColor(color)
-        typeface = GlassUi.font(weight)
+        typeface = profileTypeface ?: GlassUi.font(weight)
         letterSpacing = spacing
         setLineSpacing(dp(extra).toFloat(), 1f)
     }
@@ -1733,11 +1734,9 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 val asset = item.optString("asset_uri")
                 if (kind == "font") {
                     lookList.addView(listRow("🔤", title, "Fonte de perfil") {
-                        if (asset.startsWith("http")) {
-                            prefs.edit().putString("profile_font", item.optString("slug")).apply()
-                            Toast.makeText(this, "Fonte selecionada. A aplicação visual completa depende da integração do arquivo ao tema.", Toast.LENGTH_LONG).show()
-                            refresh()
-                        } else Toast.makeText(this, "Esta fonte ainda não tem arquivo associado.", Toast.LENGTH_SHORT).show()
+                        if (asset.startsWith("https://", ignoreCase = true)) {
+                            downloadCommunityFont(item.optString("slug"), asset)
+                        } else Toast.makeText(this, "A fonte precisa ter um arquivo HTTPS associado.", Toast.LENGTH_SHORT).show()
                     })
                 } else if (kind == "accessory" && asset.isNotBlank()) {
                     lookList.addView(listRow("🎀", title, "Aplicar acessório ao Bombi") {
@@ -1879,6 +1878,73 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         dialog.show()
     }
+    private fun loadCachedCommunityFont() {
+        val slug = prefs.getString("profile_font", null) ?: return
+        val file = java.io.File(filesDir, "bombi_font_${slug}.bin")
+        if (file.isFile && file.length() in 1..5_242_880L) {
+            profileTypeface = runCatching { android.graphics.Typeface.createFromFile(file) }.getOrNull()
+        }
+    }
+
+    private fun downloadCommunityFont(slug: String, assetUrl: String) {
+        if (!slug.matches(Regex("[a-zA-Z0-9_-]{1,48}"))) {
+            Toast.makeText(this, "Identificador da fonte inválido.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val parsed = runCatching { Uri.parse(assetUrl) }.getOrNull()
+        if (parsed?.scheme != "https" || parsed.host.isNullOrBlank()) {
+            Toast.makeText(this, "Endereço da fonte inválido.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "Baixando fonte…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val file = java.io.File(filesDir, "bombi_font_${slug}.bin")
+            val loaded = try {
+                val connection = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 12000
+                    readTimeout = 20000
+                }
+                try {
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("Servidor da fonte respondeu ${connection.responseCode}.")
+                    if (connection.contentLength > 5_242_880) throw IllegalStateException("O arquivo da fonte excede 5 MB.")
+                    var total = 0L
+                    connection.inputStream.use { input ->
+                        java.io.FileOutputStream(file).use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > 5_242_880L) throw IllegalStateException("O arquivo da fonte excede 5 MB.")
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                    if (total == 0L) throw IllegalStateException("O arquivo da fonte está vazio.")
+                    android.graphics.Typeface.createFromFile(file)
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (error: Exception) {
+                file.delete()
+                throw error
+            }
+            runOnUiThread {
+                profileTypeface = loaded
+                prefs.edit().putString("profile_font", slug).putString("profile_font_uri", assetUrl).apply()
+                Toast.makeText(this, "Fonte aplicada ao Bombi.", Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }.apply {
+            uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, error ->
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, error.message ?: "Não foi possível carregar a fonte.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
     private fun buildSocialSection(root: LinearLayout) {
         val panel = card()
         panel.addView(txt("COMUNIDADE BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -2541,6 +2607,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
         setupWindow()
+        loadCachedCommunityFont()
         bombiMusic = BombiMusic(applicationContext)
         bombiMusic.onStatusChanged = { message ->
             runOnUiThread {
