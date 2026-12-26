@@ -128,10 +128,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "block_user") return json(200, await rpc("bombi_social_block", { p_token_hash: tokenHash, p_username: String(body.username ?? "") }));
     if (action === "report_user") return json(200, await rpc("bombi_social_report", { p_token_hash: tokenHash, p_username: String(body.username ?? ""), p_reason: String(body.reason ?? "") }));
-    if (action === "roulette") {
-      const result = await rpc("bombi_ai_roll_daily", { p_token_hash: tokenHash });
-      return json(200, result);
-    }
+
     if (action !== "chat") return json(400, { error: "Ação desconhecida." });
 
     const openRouterKey = Deno.env.get("OPENROUTER_API_KEY");
