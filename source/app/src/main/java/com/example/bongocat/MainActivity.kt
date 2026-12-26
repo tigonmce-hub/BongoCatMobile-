@@ -802,7 +802,7 @@ class MainActivity : Activity() {
 Versão 1.0 — 20/12/2026
 
 1. DADOS TRATADOS
-Login: usuário e senha são enviados por HTTPS à função de autenticação do projeto no Supabase. O backend verifica a conta e documenta o armazenamento da senha em hash bcrypt. O token de sessão fica apenas em memória no app.
+Login: a autenticação é feita pela página oficial do Discord via OAuth, solicitando somente identidade básica e e-mail. O token temporário do provedor é validado no backend; o token de sessão Bombi é armazenado criptografado no Android Keystore.
 Preferências: configurações, posição/tamanho da janela e URIs das imagens escolhidas são guardadas no armazenamento privado do Android.
 Teclado: se ativado, o serviço de acessibilidade recebe eventos de teclas para animar o personagem e atalhos. O código atual não envia o texto digitado ou eventos de teclado ao servidor; as teclas continuam chegando ao app em primeiro plano.
 Mouse: o monitoramento global é opcional e usa Shizuku para identificar e observar dispositivos de entrada. Movimentos e cliques são usados localmente para a animação.
@@ -816,7 +816,7 @@ Os dados são usados para autenticar a beta, manter preferências, exibir imagen
 Os dados locais permanecem até serem alterados, apagados ou removidos ao limpar os dados/desinstalar o app. Você pode revogar permissões de acessibilidade, sobreposição e Shizuku nas Configurações do Android. A retenção de contas e sessões no servidor depende da configuração do backend.
 
 4. SEGURANÇA E DIREITOS
-O login usa HTTPS, mas nenhum sistema é totalmente livre de riscos. Use senha exclusiva e não compartilhe suas credenciais. Para solicitar informações, correção ou exclusão de dados da conta beta, ou esclarecer dúvidas sobre esta política, escreva para suporte.bombicat@gmail.com. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
+O login usa HTTPS e OAuth do Discord, mas nenhum sistema é totalmente livre de riscos. Não compartilhe códigos de autorização nem tokens de sessão. Para solicitar informações, correção ou exclusão de dados da conta beta, ou esclarecer dúvidas sobre esta política, escreva para suporte.bombicat@gmail.com. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
 
 5. ATUALIZAÇÕES
 Mudanças nesta política podem exigir novo aceite antes do login."""
