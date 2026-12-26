@@ -131,6 +131,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var rootFrame: FrameLayout
+    private var auroraBackground: AuroraBackground? = null
     private var scroll: ScrollView? = null
     private var pageContainer: View? = null
     private var desktopMode = false
@@ -598,9 +599,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         window.decorView.systemUiVisibility = flags
 
+        val aurora = AuroraBackground(this)
+        auroraBackground = aurora
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(GlassUi.pageBase)
-            addView(AuroraBackground(context), FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(aurora, FrameLayout.LayoutParams(MATCH, MATCH))
             setOnApplyWindowInsetsListener { _, insets ->
                 insetTop = insets.systemWindowInsetTop
                 insetBottom = insets.systemWindowInsetBottom
@@ -2392,6 +2395,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             palette[3], palette[4], palette[5], palette[6], palette[7], palette[8],
             palette[9], palette[10], palette[11], palette[12], palette[13], dark
         )
+        auroraBackground?.applyCurrentPalette()
         rootFrame.setBackground(
             GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(palette[0], palette[1], palette[2]))
         )
