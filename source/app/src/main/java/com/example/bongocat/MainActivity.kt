@@ -1393,7 +1393,13 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         val balance = aiProfile.optInt("messages", 0)
         val quota = card(padding = 16)
         quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
-        quota.addView(txt("$balance mensagens disponíveis", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        quota.addView(txt("$balance de 10 mensagens disponíveis hoje", 18f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
+        quota.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 10
+            progress = balance.coerceIn(0, 10)
+            progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.line)
+        }, lp(MATCH, dp(5), top = 10))
         val aiStatus = txt("Verificando conexão com a IA…", 12f, GlassUi.muted, 500)
         quota.addView(aiStatus, lp(MATCH, WRAP, top = 9))
         accountRequest("status") { result ->
@@ -2107,14 +2113,20 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     private fun buildDailyAllowance(root: LinearLayout) {
         root.addView(chip("SALDO DIÁRIO", GlassUi.accent))
-        root.addView(heading("Seu saldo de mensagens", "Acompanhe o limite diário disponível na sua conta Bombi."),
+        root.addView(heading("Seu saldo de mensagens", "Você recebe 10 mensagens por dia para conversar com a Bombi IA."),
             lp(MATCH, WRAP, top = 16))
         val balance = card(padding = 18)
         balance.addView(txt("MENSAGENS DISPONÍVEIS", 11.5f, GlassUi.accent, 800, 0.10f))
         balance.addView(txt("${aiProfile.optInt("messages", 0)}", 34f, GlassUi.ink, 800),
             lp(MATCH, WRAP, top = 8))
-        balance.addView(txt("O saldo é atualizado automaticamente pelo servidor conforme o limite diário da conta.",
-            13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
+        balance.addView(txt("O limite é renovado automaticamente à meia-noite, no horário de Brasília. Mensagens não utilizadas não acumulam para o dia seguinte.",
+            13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 8))
+        balance.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 10
+            progress = aiProfile.optInt("messages", 0).coerceIn(0, 10)
+            progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.line)
+        }, lp(MATCH, dp(6), top = 12))
         root.addView(balance, lp(MATCH, WRAP, top = 16))
         root.addView(btn("Atualizar saldo", Look.GLASS) {
             loadBombiProfile { profile -> aiProfile = profile; refresh() }
