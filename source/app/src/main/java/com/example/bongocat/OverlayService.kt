@@ -13,7 +13,6 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
-import android.provider.Settings
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -57,8 +56,6 @@ class OverlayService : Service() {
     @Volatile private var mouseMode = "shizuku"
 
     private var settingsScroll: ScrollView? = null
-    private var keyboardHud: BombiKeyboardHudView? = null
-    private var keyboardHudVisible = false
 
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
         if (mouseMode == "shizuku") startShizukuMouseReader()
@@ -83,16 +80,11 @@ class OverlayService : Service() {
     private val inputReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                KeyCaptureService.ACTION_KEY_TAP -> {
-                    val code = intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)
-                    cat?.keyTap(code)
-                    keyboardHud?.tapKey(code)
-                }
+                KeyCaptureService.ACTION_KEY_TAP -> { cat?.keyTap(intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE, android.view.KeyEvent.KEYCODE_A)) }
                 KeyCaptureService.ACTION_KEY_STATE -> {
                     val code=intent.getIntExtra(KeyCaptureService.EXTRA_KEY_CODE,android.view.KeyEvent.KEYCODE_A)
                     val down=intent.getBooleanExtra(KeyCaptureService.EXTRA_KEY_DOWN,false)
                     if(down) { cat?.keyDown(code) } else cat?.keyUp(code)
-                    keyboardHud?.setKeyState(code, down)
                 }
                 KeyCaptureService.ACTION_MOUSE_BUTTON -> if(intent.getBooleanExtra(KeyCaptureService.EXTRA_MOUSE_DOWN,false)) { cat?.mouseDown() } else cat?.mouseUp()
                 KeyCaptureService.ACTION_MOUSE_MOVE -> cat?.globalMouseMove(
@@ -164,19 +156,18 @@ class OverlayService : Service() {
             KeyCaptureService.keyStateListener = { code, down ->
                 val target = cat
                 if (Looper.myLooper() == Looper.getMainLooper()) {
-                    if (down) { target?.keyDown(code) } else { target?.keyUp(code) }
+                    if (down) { target?.keyDown(code) }
+                    else target?.keyUp(code)
                 } else {
                     target?.let { view -> view.post {
-                        if (down) { view.keyDown(code) } else { view.keyUp(code) }
+                        if (down) { view.keyDown(code) }
+                        else { view.keyUp(code) }
                     } }
                 }
-                keyboardHud?.setKeyState(code, down)
             }
             KeyCaptureService.mouseMoveListener = { x, y ->
                 cat?.let { view -> view.post { view.globalMouseMove(x, y) } }
             }
-            if (saved.getBoolean("keyboard_hud_visible", false)) showKeyboardHud()
-            BombiProgress.overlayStarted(this)
             getSharedPreferences("bongo_custom",MODE_PRIVATE).edit().remove("overlay_start_error").apply()
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -608,7 +599,6 @@ class OverlayService : Service() {
         bar.addView(button("+", true) { resize(30) })
         compactToggleButton=button("Compacto", true) { toggleCompact() }
         bar.addView(compactToggleButton)
-        bar.addView(button("⌨ Teclas", true) { toggleKeyboardHud() })
         closeOverlayButton=button("×", true) { stopSelf() }
         bar.addView(closeOverlayButton)
         controls = bar
@@ -982,7 +972,6 @@ class OverlayService : Service() {
             prefs.edit().putFloat("skin_y_$selectedSkinForOptions",offset).apply()
             cat?.setSkinYOffset(offset)
         }
-        settingsPanel.addView(button("⌨️  Mostrar teclado em janela separada") { toggleKeyboardHud() })
         settingsPanel.addView(button("⌨️  Testar teclado na tela (simulação)") { showInputTestDialog() })
         prefs.edit().putBoolean("ff_mode",false).putBoolean("smoke_enabled",false).putBoolean("rgb_enabled",false).putBoolean("sound_enabled",false).apply()
         sectionHeader(settingsPanel,"BOMBI • CONTROLES DA JANELA")
@@ -1186,36 +1175,6 @@ class OverlayService : Service() {
         makeDraggable(moveHandle)
     }
 
-    private fun toggleKeyboardHud() {
-        if (keyboardHudVisible) {
-            keyboardHud?.let { view -> runCatching { wm.removeView(view) } }
-            keyboardHud = null
-            keyboardHudVisible = false
-            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit().putBoolean("keyboard_hud_visible", false).apply()
-        } else showKeyboardHud()
-    }
-
-    private fun showKeyboardHud() {
-        if (keyboardHudVisible || !Settings.canDrawOverlays(this)) return
-        val hud = BombiKeyboardHudView(this)
-        hud.contentDescription = "Teclado visual Bombi. As teclas acendem quando são pressionadas no teclado físico."
-        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val layout = WindowManager.LayoutParams(
-            dp(360).coerceAtMost((resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(220))), dp(158), type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(72) }
-        try {
-            wm.addView(hud, layout)
-            keyboardHud = hud
-            keyboardHudVisible = true
-            getSharedPreferences("bongo_custom", MODE_PRIVATE).edit().putBoolean("keyboard_hud_visible", true).apply()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Não foi possível abrir o teclado visual: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
     private fun makeDraggable(view: View) {
         view.setOnTouchListener(object : View.OnTouchListener {
             var x0 = 0f; var y0 = 0f; var startX = 0; var startY = 0
@@ -1312,10 +1271,6 @@ class OverlayService : Service() {
         try { Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener) } catch (_: Exception) {}
         try { Shizuku.removeBinderDeadListener(shizukuBinderDeadListener) } catch (_: Exception) {}
         stopShizukuMouseReader()
-        BombiProgress.overlayStopped(this)
-        keyboardHud?.let { try { wm.removeView(it) } catch (_: Exception) {} }
-        keyboardHud = null
-        keyboardHudVisible = false
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         cat?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
