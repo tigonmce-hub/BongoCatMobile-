@@ -2204,7 +2204,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         shortcuts.addView(txt("Trilhas lo-fi: Music by Purrple Cat • licença CC BY 4.0.",
             11f, GlassUi.muted, 500, 0f, 2), lp(MATCH, WRAP, top = 10))
         root.addView(shortcuts, lp(MATCH, WRAP, top = 14))
-        root.addView(txt("Bombi Cat Mobile • experiência oficial", 11.5f, GlassUi.muted).apply {
+        root.addView(txt("Bombi Cat Mobile • projeto independente", 11.5f, GlassUi.muted).apply {
             gravity = Gravity.CENTER
         }, lp(MATCH, WRAP, top = 24, bottom = 12))
     }
@@ -2441,19 +2441,33 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(chip("BOMBI STORE", GlassUi.accent))
         root.addView(heading("Loja de temas", "Escolha uma identidade visual para a interface do Bombi."), lp(MATCH, WRAP, top = 16))
         val themes = listOf(
-            Triple("aurora", "🌌 Aurora", "Luzes suaves em tons de azul, violeta e rosa."),
-            Triple("lavender", "💜 Lavanda", "Uma aparência lilás clara e delicada."),
-            Triple("ocean", "🌊 Oceano", "Tons frios de azul e céu."),
-            Triple("rose", "🌸 Rosa", "Uma paleta rosada e clara."),
-            Triple("midnight", "🌙 Meia-noite", "Uma interface escura em azul e violeta."),
-            Triple("mint", "🍃 Menta", "Tons suaves de verde e branco."),
-            Triple("sunset", "🌅 Pôr do sol", "Tons quentes de coral, âmbar e violeta."),
-            Triple("graphite", "🪨 Grafite", "Uma interface neutra em cinza e carvão.")
+            listOf("aurora", "Aurora", "Luzes suaves em tons de azul, violeta e rosa.", "sparkle"),
+            listOf("lavender", "Lavanda", "Uma aparência lilás clara e delicada.", "ribbon"),
+            listOf("ocean", "Oceano", "Tons frios de azul e céu.", "waves"),
+            listOf("rose", "Rosa", "Uma paleta rosada e clara.", "heart"),
+            listOf("midnight", "Meia-noite", "Uma interface escura em azul e violeta.", "moon"),
+            listOf("mint", "Menta", "Tons suaves de verde e branco.", "paw"),
+            listOf("sunset", "Pôr do sol", "Tons quentes de coral, âmbar e violeta.", "sun"),
+            listOf("graphite", "Grafite", "Uma interface neutra em cinza e carvão.", "settings")
         )
-        themes.forEach { (id, name, detail) ->
+        themes.forEach { theme ->
+            val id = theme[0]
+            val name = theme[1]
+            val detail = theme[2]
+            val icon = theme[3]
             val selected = prefs.getString("bombi_ui_theme", "aurora") == id
             val item = card(padding = 16, radius = 22f)
-            item.addView(txt(name + if (selected) "  ✓" else "", 17f, GlassUi.ink, 700))
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ImageView(this@MainActivity).apply {
+                    setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, icon, GlassUi.accent))
+                    contentDescription = "Tema $name"
+                }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
+                addView(txt(name + if (selected) "  ✓" else "", 17f, GlassUi.ink, 700),
+                    LinearLayout.LayoutParams(0, WRAP, 1f))
+            }
+            item.addView(titleRow)
             item.addView(txt(detail, 13f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
             item.addView(btn(if (selected) "Tema selecionado" else "Aplicar tema", if (selected) Look.SUCCESS else Look.GLASS) {
                 prefs.edit().putString("bombi_ui_theme", id).apply()
@@ -2466,7 +2480,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildAchievementsPage(root: LinearLayout) {
-        root.addView(chip("🏆  CONQUISTAS", GlassUi.accent))
+        root.addView(chip("CONQUISTAS", GlassUi.accent))
         root.addView(heading("Suas conquistas", "O progresso considera o tempo real de uso do aplicativo e da janela do Bombi."), lp(MATCH, WRAP, top = 16))
         val achievements = BombiProgress.achievements(this, betaRole)
         val unlocked = achievements.count { it.unlocked }
