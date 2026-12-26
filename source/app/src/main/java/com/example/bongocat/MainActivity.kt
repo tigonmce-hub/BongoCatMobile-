@@ -25,7 +25,6 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -214,7 +213,7 @@ class MainActivity : Activity() {
         return TextView(this).apply {
             val cleanTitle = BombiIconDrawable.cleanLabel(title)
             text = cleanTitle
-            if (cleanTitle != title.trim() || title.contains("Google", ignoreCase = true)) {
+            if (cleanTitle != title.trim() || title.contains("Discord", ignoreCase = true)) {
                 val glyph = BombiIconDrawable(
                     resources.displayMetrics.density,
                     BombiIconDrawable.kindForSymbol(title),
@@ -634,11 +633,7 @@ class MainActivity : Activity() {
     }
 
 
-    private fun startGoogleOAuth(linking: Boolean) {
-        if (linking && betaSessionToken.isNullOrBlank()) {
-            Toast.makeText(this, "Entre na conta Bombi antes de vincular o Google.", Toast.LENGTH_LONG).show()
-            return
-        }
+    private fun startDiscordOAuth() {
         try {
             val random = ByteArray(32).also { SecureRandom().nextBytes(it) }
             val verifier = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
@@ -646,41 +641,38 @@ class MainActivity : Activity() {
                 MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
                 Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
             )
-            prefs.edit()
-                .putString("bombi_google_pkce_verifier", verifier)
-                .putBoolean("bombi_google_linking", linking)
-                .apply()
+            prefs.edit().putString("bombi_discord_pkce_verifier", verifier).apply()
             val authUri = Uri.parse("https://bezpwrwxbfooujnzpnhc.supabase.co/auth/v1/authorize")
                 .buildUpon()
                 .appendQueryParameter("apikey", BETA_PUBLISHABLE_KEY)
-                .appendQueryParameter("provider", "google")
+                .appendQueryParameter("provider", "discord")
+                .appendQueryParameter("scopes", "identify email")
                 .appendQueryParameter("redirect_to", "bombi://auth/callback")
                 .appendQueryParameter("code_challenge", challenge)
                 .appendQueryParameter("code_challenge_method", "S256")
                 .build()
             startActivity(Intent(Intent.ACTION_VIEW, authUri))
         } catch (_: Exception) {
-            prefs.edit().remove("bombi_google_pkce_verifier").remove("bombi_google_linking").apply()
-            Toast.makeText(this, "Não foi possível iniciar o login Google.", Toast.LENGTH_LONG).show()
+            prefs.edit().remove("bombi_discord_pkce_verifier").apply()
+            Toast.makeText(this, "Não foi possível iniciar o Discord.", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun handleGoogleOAuthCallback(intent: Intent?) {
+    private fun handleDiscordOAuthCallback(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme != "bombi" || uri.host != "auth" || uri.path != "/callback") return
         val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
         val code = uri.getQueryParameter("code")
-        val verifier = prefs.getString("bombi_google_pkce_verifier", null)
-        val linking = prefs.getBoolean("bombi_google_linking", false)
-        prefs.edit().remove("bombi_google_pkce_verifier").remove("bombi_google_linking").apply()
+        val verifier = prefs.getString("bombi_discord_pkce_verifier", null)
+        prefs.edit().remove("bombi_discord_pkce_verifier").apply()
         if (!error.isNullOrBlank() || code.isNullOrBlank() || verifier.isNullOrBlank()) {
-            Toast.makeText(this, error ?: "O login Google não retornou um código válido.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, error ?: "O Discord não retornou um código válido.", Toast.LENGTH_LONG).show()
             return
         }
-        if (linking && betaSessionToken.isNullOrBlank()) {
-            Toast.makeText(this, "A sessão Bombi expirou. Entre novamente e tente vincular.", Toast.LENGTH_LONG).show()
-            return
-        }
+        if (loginBusy) return
+        loginBusy = true
+        screen = -1
+        render()
         Thread {
             val result = try {
                 val exchange = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/auth/v1/token?grant_type=pkce").openConnection() as HttpURLConnection).apply {
@@ -693,41 +685,43 @@ class MainActivity : Activity() {
                 }
                 val exchangeBody = JSONObject().put("auth_code", code).put("code_verifier", verifier)
                 exchange.outputStream.use { it.write(exchangeBody.toString().toByteArray(Charsets.UTF_8)) }
-                val exchangeStream = if (exchange.responseCode in 200..299) exchange.inputStream else exchange.errorStream
-                val exchangeText = exchangeStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val exchangeStatus = exchange.responseCode
+                val exchangeStream = if (exchangeStatus in 200..299) exchange.inputStream else exchange.errorStream
+                val exchangeText = exchangeStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 exchange.disconnect()
                 val session = JSONObject(exchangeText.ifBlank { "{}" })
-                if (exchangeStatus !in 200..299) throw IllegalStateException(session.optString("msg", session.optString("error_description", "O provedor Google recusou o acesso.")))
+                if (exchangeStatus !in 200..299) throw IllegalStateException(
+                    session.optString("msg", session.optString("error_description", "O Discord recusou a autorização."))
+                )
                 val accessToken = session.optString("access_token", "")
-                if (accessToken.isBlank()) throw IllegalStateException("O Google não retornou uma sessão válida.")
-                val payload = JSONObject()
-                    .put("action", if (linking) "google_link" else "google_login")
-                    .put("google_access_token", accessToken)
-                if (linking) payload.put("token", betaSessionToken)
-                betaRequest(payload)
+                if (accessToken.isBlank()) throw IllegalStateException("O Discord não retornou uma sessão válida.")
+                betaRequest(JSONObject()
+                    .put("action", "discord_login")
+                    .put("discord_access_token", accessToken)
+                    .put("device_model", deviceModelForRegistration())
+                    .put("device_name", readableDeviceName())
+                    .put("android_version", Build.VERSION.RELEASE.orEmpty().ifBlank { "Android API ${Build.VERSION.SDK_INT}" })
+                    .put("device_installation_id", deviceInstallationId()))
             } catch (e: Exception) {
-                JSONObject().put("error", e.message ?: "Falha no login Google.").put("_http_status", 500)
+                JSONObject().put("error", e.message ?: "Falha no login Discord.").put("_http_status", 500)
             }
             runOnUiThread {
+                loginBusy = false
                 val status = result.optInt("_http_status", 500)
-                if (status in 200..299 && (linking || result.optString("token").matches(Regex("[a-f0-9]{64}")))) {
-                    if (linking) {
-                        prefs.edit().putBoolean("bombi_google_linked", true).apply()
-                        Toast.makeText(this, "Google vinculado à sua conta Bombi.", Toast.LENGTH_LONG).show()
-                        refresh()
-                    } else {
-                        val token = result.optString("token")
-                        betaSessionToken = token
-                        saveBetaSessionToken(token)
-                        betaRole = result.optString("role", "beta")
-                        startDeviceHeartbeat()
-                        screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
-                        Toast.makeText(this, "Login Google concluído.", Toast.LENGTH_SHORT).show()
-                        render(animate = true)
-                    }
+                val token = result.optString("token", "")
+                if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
+                    betaSessionToken = token
+                    saveBetaSessionToken(token)
+                    betaRole = result.optString("role", "beta")
+                    startDeviceHeartbeat()
+                    loginStatus = null
+                    screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
+                    render(animate = true)
                 } else {
-                    Toast.makeText(this, result.optString("error", "Não foi possível entrar com Google."), Toast.LENGTH_LONG).show()
+                    screen = -1
+                    render()
+                    loginStatus?.text = result.optString("error", "Não foi possível entrar com Discord.")
+                    loginStatus?.setTextColor(GlassUi.warning)
                 }
             }
         }.start()
@@ -874,100 +868,31 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             return
         }
         root.gravity = Gravity.CENTER_HORIZONTAL
-        root.addView(chip("BOMBI  •  VERSÃO BETA ANTECIPADA", GlassUi.accent),
+        root.addView(chip("BOMBI  •  VERSÃO BETA", GlassUi.accent),
             LinearLayout.LayoutParams(WRAP, WRAP))
-        root.addView(heading("Acesso exclusivo", "Coloque seu usuário e senha autorizados para continuar.", 32f),
+        root.addView(heading("Entre com Discord", "Use sua conta Discord para acessar o Bombi Cat Mobile.", 32f),
             lp(MATCH, WRAP, top = 18))
-        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi Beta", 176, "BOMBI BETA 🐾"),
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi Beta", 176, "BOMBI CAT MOBILE"),
             lp(MATCH, WRAP, top = 22, bottom = 18))
 
         val panel = card(padding = 20)
-        panel.addView(txt("ENTRAR NA BETA", 11.5f, GlassUi.accent, 700, 0.08f))
-        panel.addView(txt("Usuário", 13.5f, GlassUi.muted, 600), lp(MATCH, WRAP, top = 16, bottom = 6))
-        val username = EditText(this).apply {
-            hint = "Seu nome de usuário"
-            textSize = 16f
-            setSingleLine(true)
-            setTextColor(GlassUi.ink)
-            setHintTextColor(GlassUi.muted)
-            typeface = GlassUi.font(500)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GlassUi.glass(context, 16f, strong = true)
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
-        }
-        panel.addView(username, lp(MATCH, WRAP))
-        panel.addView(txt("Senha", 13.5f, GlassUi.muted, 600), lp(MATCH, WRAP, top = 14, bottom = 6))
-        val password = EditText(this).apply {
-            hint = "Sua senha"
-            textSize = 16f
-            setSingleLine(true)
-            setTextColor(GlassUi.ink)
-            setHintTextColor(GlassUi.muted)
-            typeface = GlassUi.font(500)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GlassUi.glass(context, 16f, strong = true)
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-        }
-        panel.addView(password, lp(MATCH, WRAP))
-        loginStatus = txt("Acesso restrito a participantes autorizados.", 12.5f, GlassUi.muted, 400, 0f, 3)
-        panel.addView(loginStatus!!, lp(MATCH, WRAP, top = 12))
-        panel.addView(btn("Entrar na Beta  →", Look.PRIMARY) {
-            val userValue = username.text.toString().trim()
-            val passValue = password.text.toString()
-            if (userValue.length !in 3..32 || passValue.length < 8) {
-                loginStatus?.text = "Confira o usuário e a senha."
-                loginStatus?.setTextColor(GlassUi.warning)
-            } else if (!loginBusy) {
-                loginBusy = true
-                loginStatus?.text = "Verificando acesso..."
+        panel.addView(txt("AUTENTICAÇÃO DISCORD", 11.5f, GlassUi.accent, 700, 0.08f))
+        panel.addView(txt("A autorização abre a página oficial do Discord. O Bombi solicita somente identidade básica e e-mail; não verifica participação em servidor nem cargos.",
+            13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
+        val status = txt("Você continuará no app depois da autorização.", 12.5f, GlassUi.muted, 400, 0f, 3)
+        loginStatus = status
+        panel.addView(status, lp(MATCH, WRAP, top = 12))
+        panel.addView(btn("Continuar com Discord", Look.PRIMARY) {
+            if (!loginBusy) {
+                loginStatus?.text = "Abrindo a autorização do Discord…"
                 loginStatus?.setTextColor(GlassUi.muted)
-                Thread {
-                    try {
-                        val result = betaRequest(JSONObject()
-                            .put("action", "login")
-                            .put("username", userValue)
-                            .put("password", passValue)
-                            .put("device_model", deviceModelForRegistration())
-                            .put("device_name", readableDeviceName())
-                            .put("android_version", Build.VERSION.RELEASE.orEmpty().ifBlank { "Android API ${Build.VERSION.SDK_INT}" })
-                            .put("device_installation_id", deviceInstallationId()))
-                        val status = result.optInt("_http_status", 500)
-                        val token = result.optString("token", "")
-                        runOnUiThread {
-                            loginBusy = false
-                            if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
-                                betaSessionToken = token
-                                saveBetaSessionToken(token)
-                                betaRole = result.optString("role", "beta")
-                                startDeviceHeartbeat()
-                                password.text?.clear()
-                                loginStatus = null
-                                screen = if (prefs.getBoolean("intro_done", false)) 6 else 0
-                                render(animate = true)
-                            } else {
-                                loginStatus?.text = result.optString("error", "Não foi possível validar o acesso.")
-                                loginStatus?.setTextColor(GlassUi.warning)
-                            }
-                        }
-                    } catch (_: Exception) {
-                        runOnUiThread {
-                            loginBusy = false
-                            loginStatus?.text = "Sem conexão. Verifique a internet e tente novamente."
-                            loginStatus?.setTextColor(GlassUi.warning)
-                        }
-                    }
-                }.start()
+                startDiscordOAuth()
             }
         }, lp(MATCH, WRAP, top = 16))
-        panel.addView(btn("Continuar com Google", Look.GLASS) {
-            startGoogleOAuth(linking = false)
-        }, lp(MATCH, WRAP, top = 10))
         root.addView(panel, lp(MATCH, WRAP, top = 8))
-        root.addView(txt("Google disponível para contas beta previamente vinculadas. Beta privada • sem cadastro público", 11.5f, GlassUi.muted).apply {
-            gravity = Gravity.CENTER
-        }, lp(MATCH, WRAP, top = 18))
+        root.addView(txt("Login único por Discord • sessão protegida pelo Bombi.",
+            11.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
+            lp(MATCH, WRAP, top = 18))
     }
 
     private fun saveBetaSessionToken(token: String) {
@@ -1655,10 +1580,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
         profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() },
             lp(MATCH, WRAP, top = 14))
-        profilePreview.addView(btn(
-            if (prefs.getBoolean("bombi_google_linked", false)) "Google vinculado" else "Vincular conta Google",
-            Look.GLASS
-        ) { startGoogleOAuth(linking = true) }, lp(MATCH, WRAP, top = 8))
 
         val profileCard = card()
         profileCard.addView(txt("NOME", 11.5f, GlassUi.accent, 700, 0.08f))
@@ -2632,7 +2553,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         skipResumeRefresh = true
         render(animate = true)
         handlePendingTexturePicker(intent)
-        handleGoogleOAuthCallback(intent)
+        handleDiscordOAuthCallback(intent)
         val lastError = prefs.getString("overlay_start_error", null)
         val lastCrash = prefs.getString("last_fatal_crash", null)
         if (lastCrash != null) {
@@ -2674,7 +2595,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         super.onNewIntent(intent)
         setIntent(intent)
         handlePendingTexturePicker(intent)
-        handleGoogleOAuthCallback(intent)
+        handleDiscordOAuthCallback(intent)
     }
 
     private fun handlePendingTexturePicker(intent: Intent?) {
