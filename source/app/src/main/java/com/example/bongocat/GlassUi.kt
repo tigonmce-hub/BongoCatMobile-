@@ -46,16 +46,50 @@ import kotlin.math.sin
  */
 object GlassUi {
     // ───────────── Paleta ─────────────
-    val ink: Int = Color.rgb(24, 58, 43)
-    val inkSoft: Int = Color.rgb(54, 83, 68)
-    val muted: Int = Color.rgb(104, 125, 111)
-    val accent: Int = Color.rgb(190, 38, 54)
-    val accentLight: Int = Color.rgb(232, 190, 94)
-    val accentDeep: Int = Color.rgb(145, 25, 40)
-    val success: Int = Color.rgb(35, 125, 77)
-    val warning: Int = Color.rgb(181, 125, 30)
-    val lavender: Int = Color.rgb(184, 145, 65)
-    val pageBase: Int = Color.rgb(246, 249, 241)
+    var ink: Int = Color.rgb(24, 58, 43)
+        private set
+    var inkSoft: Int = Color.rgb(54, 83, 68)
+        private set
+    var muted: Int = Color.rgb(104, 125, 111)
+        private set
+    var accent: Int = Color.rgb(190, 38, 54)
+        private set
+    var accentLight: Int = Color.rgb(232, 190, 94)
+        private set
+    var accentDeep: Int = Color.rgb(145, 25, 40)
+        private set
+    var success: Int = Color.rgb(35, 125, 77)
+        private set
+    var warning: Int = Color.rgb(181, 125, 30)
+        private set
+    var lavender: Int = Color.rgb(184, 145, 65)
+        private set
+    var pageBase: Int = Color.rgb(246, 249, 241)
+        private set
+    private var surfaceTop: Int = Color.WHITE
+    private var surfaceBottom: Int = Color.rgb(250, 247, 251)
+    private var darkMode: Boolean = false
+
+    fun setPalette(
+        inkColor: Int, inkSoftColor: Int, mutedColor: Int,
+        accentColor: Int, accentLightColor: Int, accentDeepColor: Int,
+        successColor: Int, warningColor: Int, lavenderColor: Int,
+        pageColor: Int, surfaceColor: Int, dark: Boolean
+    ) {
+        ink = inkColor
+        inkSoft = inkSoftColor
+        muted = mutedColor
+        accent = accentColor
+        accentLight = accentLightColor
+        accentDeep = accentDeepColor
+        success = successColor
+        warning = warningColor
+        lavender = lavenderColor
+        pageBase = pageColor
+        surfaceTop = surfaceColor
+        surfaceBottom = if (dark) Color.rgb(36, 38, 48) else Color.rgb(255, 252, 255)
+        darkMode = dark
+    }
 
     fun dpf(ctx: Context, v: Float): Float = v * ctx.resources.displayMetrics.density
 
@@ -74,11 +108,11 @@ object GlassUi {
     /** Vidro claro e translúcido. [strong] deixa o vidro mais opaco (painéis sobre outros apps). */
     fun glass(ctx: Context, radiusDp: Float, strong: Boolean = false): GlassDrawable = GlassDrawable(
         radiusPx = if (radiusDp < 0f) -1f else dpf(ctx, radiusDp),
-        fillTop = Color.argb(if (strong) 246 else 198, 255, 255, 255),
-        fillBottom = Color.argb(if (strong) 230 else 134, 255, 251, 254),
-        glossAlpha = if (strong) 64 else 108,
-        edgeAlpha = 240,
-        hairColor = Color.argb(48, 140, 92, 140),
+        fillTop = Color.argb(if (strong) 238 else 188, Color.red(surfaceTop), Color.green(surfaceTop), Color.blue(surfaceTop)),
+        fillBottom = Color.argb(if (strong) 224 else 142, Color.red(surfaceBottom), Color.green(surfaceBottom), Color.blue(surfaceBottom)),
+        glossAlpha = if (strong) 54 else 92,
+        edgeAlpha = if (darkMode) 175 else 220,
+        hairColor = if (darkMode) Color.argb(74, 255, 255, 255) else Color.argb(48, 140, 92, 140),
         hairPx = dpf(ctx, 0.8f),
         edgePx = dpf(ctx, 1.3f),
         outlineAlpha = if (strong) 0.92f else 0.58f
@@ -87,11 +121,11 @@ object GlassUi {
     /** Botão principal: rosa vibrante com brilho de vidro por cima. */
     fun accent(ctx: Context, radiusDp: Float): GlassDrawable = GlassDrawable(
         radiusPx = if (radiusDp < 0f) -1f else dpf(ctx, radiusDp),
-        fillTop = Color.rgb(220, 75, 82),
-        fillBottom = Color.rgb(151, 27, 43),
-        glossAlpha = 118,
-        edgeAlpha = 205,
-        hairColor = Color.argb(120, 168, 18, 78),
+        fillTop = accent,
+        fillBottom = accentDeep,
+        glossAlpha = 106,
+        edgeAlpha = 210,
+        hairColor = Color.argb(110, Color.red(accentDeep), Color.green(accentDeep), Color.blue(accentDeep)),
         hairPx = dpf(ctx, 0.8f),
         edgePx = dpf(ctx, 1.2f),
         outlineAlpha = 1f
