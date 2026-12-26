@@ -14,25 +14,27 @@ class BombiMusic(context: Context) {
     private var player: MediaPlayer? = null
     private var activeSection = ""
     private var enabled = true
+    @Volatile var onStatusChanged: ((String) -> Unit)? = null
+    @Volatile var currentTrackTitle: String = "Nenhuma faixa"
 
-    private data class Track(val id: String, val url: String)
+    private data class Track(val id: String, val title: String, val url: String)
 
     private val forest = Track(
-        "endless-forest",
+        "endless-forest", "Endless Forest",
         "https://purrplecat-audio.pages.dev/audio/endless-forest/01-endless-forest.mp3"
     )
     private val ancient = Track(
-        "ancient-trees",
+        "ancient-trees", "Ancient Trees",
         "https://purrplecat-audio.pages.dev/audio/endless-forest/02-ancient-trees.mp3"
     )
     private val silence = Track(
-        "where-silence-grows",
+        "where-silence-grows", "Where Silence Grows",
         "https://purrplecat-audio.pages.dev/audio/endless-forest/06-where-silence-grows.mp3"
     )
 
     fun setEnabled(value: Boolean) {
         enabled = value
-        if (!value) stop()
+        if (!value) stop() else onStatusChanged?.invoke("Música ativada")
     }
 
     fun playForScreen(screen: Int) {
@@ -47,6 +49,8 @@ class BombiMusic(context: Context) {
         if (track.id == activeSection && player != null) return
 
         stop()
+        currentTrackTitle = track.title
+        onStatusChanged?.invoke("Carregando: ${track.title}")
         val next = MediaPlayer()
         player = next
         activeSection = track.id
@@ -62,7 +66,10 @@ class BombiMusic(context: Context) {
             next.setVolume(0.22f, 0.22f)
             next.setOnPreparedListener { ready ->
                 if (player === ready && enabled) {
-                    runCatching { ready.start() }
+                    runCatching {
+                        ready.start()
+                        onStatusChanged?.invoke("Tocando: ${track.title}")
+                    }
                 } else {
                     runCatching { ready.release() }
                 }
@@ -71,6 +78,7 @@ class BombiMusic(context: Context) {
                 if (player === failed) {
                     player = null
                     activeSection = ""
+                    onStatusChanged?.invoke("Não foi possível carregar a faixa. Verifique a conexão.")
                 }
                 runCatching { failed.release() }
                 true
@@ -81,6 +89,7 @@ class BombiMusic(context: Context) {
             if (player === next) {
                 player = null
                 activeSection = ""
+                onStatusChanged?.invoke("Falha ao iniciar a música. Verifique a conexão.")
             }
             runCatching { next.release() }
         }
@@ -91,6 +100,7 @@ class BombiMusic(context: Context) {
         player = null
         activeSection = ""
         runCatching { old?.release() }
+        if (enabled) onStatusChanged?.invoke("Música pausada")
     }
 
     fun release() = stop()
