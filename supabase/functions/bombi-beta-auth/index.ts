@@ -87,6 +87,24 @@ Deno.serve(async (req: Request) => {
     }
 
 
+    if (action === "catalog-public-list") {
+      const token = String(body.token ?? "");
+      if (!/^[a-f0-9]{64}$/.test(token)) return json(401, { error: "Sessão inválida." });
+      const sessions = await rpc("bombi_beta_validate_session", { p_token_hash: await sha256(token) });
+      if (!Array.isArray(sessions) || sessions.length === 0 || sessions[0].is_active !== true) {
+        return json(401, { error: "Sua sessão beta expirou. Entre novamente." });
+      }
+      const headers: Record<string, string> = { apikey: serviceKey };
+      if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+      const response = await fetch(
+        `${url}/rest/v1/bombi_beta_catalog?select=id,kind,slug,title,description,asset_uri,sort_order,is_published&is_published=eq.true&order=sort_order.asc,created_at.asc`,
+        { headers }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error("Falha ao listar catálogo público");
+      return json(200, { items: data });
+    }
+
     if (action === "catalog-list" || action === "catalog-save" || action === "catalog-delete") {
       const token = String(body.token ?? "");
       if (!/^[a-f0-9]{64}$/.test(token)) return json(401, { error: "Sessão inválida." });
