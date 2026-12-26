@@ -385,8 +385,8 @@ class MainActivity : Activity() {
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
             7 -> if (hasCommunityFeatures) buildAiAssistant(c) else buildHome(c)
-            8 -> if (isCreatorEdition) buildProfile(c) else buildHome(c)
-            9 -> if (isCreatorEdition) buildDailyRoulette(c) else buildHome(c)
+            8 -> if (hasCommunityFeatures) buildProfile(c) else buildHome(c)
+            9 -> if (hasCommunityFeatures) buildDailyRoulette(c) else buildHome(c)
             10 -> buildCreatorPanel(c)
             11 -> buildDesktopSettingsPage(c)
             12 -> buildDesktopCustomizationPage(c)
@@ -412,7 +412,7 @@ class MainActivity : Activity() {
         if (!desktopMode) {
             addView(btn("🛍", Look.GLASS) { go(13) }, lp(WRAP, WRAP, end = 4))
             addView(btn("🏆", Look.GLASS) { go(14) }, lp(WRAP, WRAP, end = 4))
-            if (isCreatorEdition) {
+            if (hasCommunityFeatures) {
                 addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 4))
                 addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 4))
             }
@@ -456,7 +456,7 @@ class MainActivity : Activity() {
         item("Início", "⌂", 6)
         item("Loja de temas", "🛍", 13)
         item("Conquistas", "🏆", 14)
-        if (isCreatorEdition) {
+        if (hasCommunityFeatures) {
             item("Bombi IA", "✧", 7, true)
             item("Perfil e comunidade", "◉", 8, true)
             item("Roleta diária", "🎡", 9, true)
@@ -473,8 +473,8 @@ class MainActivity : Activity() {
         setPadding(dp(12), dp(16), dp(12), dp(16))
         background = GlassUi.glass(context, 22f, strong = true)
         addView(txt("PAINEL RÁPIDO", 10.5f, GlassUi.accent, 700, 0.1f))
-        addView(txt(if (isCreatorEdition) aiProfile.optString("name", "Bombi Lover") else "Bombi Cat", 16f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 8))
-        if (isCreatorEdition) addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
+        addView(txt(if (hasCommunityFeatures) aiProfile.optString("name", "Bombi Lover") else "Bombi Cat", 16f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 8))
+        if (hasCommunityFeatures) addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
         addView(divider(), lp(MATCH, 1, top = 14, bottom = 14))
         addView(txt("ATALHOS DESTA ÁREA", 10.5f, GlassUi.accent, 700, 0.1f))
         when (screen) {
@@ -486,7 +486,7 @@ class MainActivity : Activity() {
             11, 12 -> addView(btn("🏆 Ver conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
             else -> addView(btn("🛍 Abrir loja", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         }
-        if (isCreatorEdition) {
+        if (hasCommunityFeatures) {
             addView(btn("🤖 Nova conversa", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 8))
             addView(btn("👤 Abrir perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(MATCH, WRAP, top = 8))
         }
@@ -542,7 +542,7 @@ class MainActivity : Activity() {
     }
 
     private fun go(to: Int) {
-        if (!isCreatorEdition && to in 7..9) {
+        if (!hasCommunityFeatures && to in 7..9) {
             Toast.makeText(this, "Este recurso está disponível somente na edição Creator.", Toast.LENGTH_SHORT).show()
             return
         }
