@@ -2265,11 +2265,24 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             Triple("02", "Escolha o acessório", "Em Acessórios da comunidade, toque em um item publicado. Para usar um PNG seu, abra Acessórios PNG e escolha uma imagem transparente da galeria."),
             Triple("03", "Ajuste a aparência", "Use Ajustar acessório para posicionar e dimensionar o PNG. A alteração é enviada ao overlay do Bombi sem trocar o personagem.")
         )
-        steps.forEach { (number, title, description) ->
+        steps.forEachIndexed { index, (number, title, description) ->
             val item = card()
-            item.addView(txt(number, 11f, GlassUi.accent, 800, 0.12f))
-            item.addView(txt(title, 17f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 5))
-            item.addView(txt(description, 13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val symbol = when (index) { 0 -> "👤"; 1 -> "🎀"; else -> "✧" }
+            header.addView(iconTile(symbol, 42), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                rightMargin = dp(12)
+            })
+            val titleBlock = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(txt("ETAPA $number", 10f, GlassUi.accent, 800, 0.10f))
+                addView(txt(title, 16f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 3))
+            }
+            header.addView(titleBlock, LinearLayout.LayoutParams(0, WRAP, 1f))
+            item.addView(header)
+            item.addView(txt(description, 13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
             root.addView(item, lp(MATCH, WRAP, top = 10))
         }
         val note = card()
