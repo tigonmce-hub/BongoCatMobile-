@@ -2172,23 +2172,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildHome(root: LinearLayout) {
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(context).apply {
-                setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "logo", GlassUi.accent))
-                contentDescription = "Bombi Cat Mobile"
-            }, LinearLayout.LayoutParams(dp(38), dp(38)))
-            val identity = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(txt("BOMBI CAT MOBILE", 14f, GlassUi.ink, 800, 0.10f))
-                addView(txt("Seu companheiro digital", 11.5f, GlassUi.muted, 500), lp(MATCH, WRAP, top = 2))
-            }
-            addView(identity, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(10) })
-            addView(chip("CHRISTMAS EDITION", GlassUi.accent))
-        }
-        root.addView(top, lp(MATCH, WRAP))
-
         val hero = card(padding = 18, radius = 28f).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
