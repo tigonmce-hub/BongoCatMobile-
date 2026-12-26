@@ -447,7 +447,7 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
+                    if (loadProfile) openCommunityPage(target) else go(target)
                 }
             }
             row.addView(iconTile(symbol, 38, if (selected) Color.WHITE else GlassUi.accent),
