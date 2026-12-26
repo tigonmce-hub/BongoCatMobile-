@@ -225,6 +225,10 @@ class BombiIconDrawable(
             symbol.contains("⌂") -> "home"
             symbol.contains("🐾") -> "paw"
             symbol.contains("Google", ignoreCase = true) -> "google"
+            symbol.contains("♛") || symbol.contains("👑") -> "crown"
+            symbol.contains("◉") || symbol.contains("👤") -> "profile"
+            symbol.contains("✧") || symbol.contains("✦") -> "sparkle"
+            symbol.contains("📖") || symbol.contains("🎀") -> "ribbon"
             else -> "sparkle"
         }
 
