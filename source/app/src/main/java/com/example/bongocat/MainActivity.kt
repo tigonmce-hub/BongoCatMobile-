@@ -207,7 +207,18 @@ class MainActivity : Activity() {
     private fun btn(title: String, look: Look = Look.GLASS, onClick: () -> Unit): TextView {
         val primary = look == Look.PRIMARY
         return TextView(this).apply {
-            text = title
+            val cleanTitle = BombiIconDrawable.cleanLabel(title)
+            text = cleanTitle
+            if (cleanTitle != title.trim()) {
+                val glyph = BombiIconDrawable(
+                    resources.displayMetrics.density,
+                    BombiIconDrawable.kindForSymbol(title),
+                    if (primary) Color.WHITE else GlassUi.accent
+                )
+                glyph.setBounds(0, 0, dp(18), dp(18))
+                setCompoundDrawablesRelative(glyph, null, null, null)
+                compoundDrawablePadding = dp(9)
+            }
             gravity = Gravity.CENTER
             textSize = if (primary) 17f else 15f
             typeface = GlassUi.font(if (primary) 700 else 600)
@@ -300,14 +311,25 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun iconTile(symbol: String, sizeDp: Int = 42, color: Int = GlassUi.accent): TextView = TextView(this).apply {
-        text = symbol
-        textSize = 19f
-        gravity = Gravity.CENTER
-        background = GlassUi.tinted(context, color)
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        minWidth = dp(sizeDp); minHeight = dp(sizeDp)
-    }
+    private fun iconTile(symbol: String, sizeDp: Int = 42, color: Int = GlassUi.accent): View =
+        FrameLayout(this).apply {
+            val selected = color == Color.WHITE
+            background = GlassUi.tinted(context, if (selected) GlassUi.accent else color, strong = selected)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            minimumWidth = dp(sizeDp)
+            minimumHeight = dp(sizeDp)
+            val glyph = ImageView(context).apply {
+                setImageDrawable(
+                    BombiIconDrawable(
+                        resources.displayMetrics.density,
+                        BombiIconDrawable.kindForSymbol(symbol),
+                        if (selected) Color.WHITE else GlassUi.accentDeep
+                    )
+                )
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            addView(glyph, LayoutParams(dp(sizeDp * 0.52f).toInt(), dp(sizeDp * 0.52f).toInt(), Gravity.CENTER))
+        }
 
     private inner class RewardWheelView : View(this@MainActivity) {
         private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -408,7 +430,16 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(12), dp(8), dp(12), dp(8))
         background = GlassUi.glass(context, 20f, strong = true)
-        addView(txt("BOMBI", 15f, GlassUi.ink, 800, 0.08f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val brand = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "logo", GlassUi.accent))
+                contentDescription = "Bombi Cat"
+            }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            addView(txt("BOMBI CAT", 15f, GlassUi.ink, 800, 0.08f), lp(WRAP, WRAP, start = 8))
+        }
+        addView(brand, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (!desktopMode) {
             addView(btn("🛍", Look.GLASS) { go(13) }, lp(WRAP, WRAP, end = 4))
             addView(btn("🏆", Look.GLASS) { go(14) }, lp(WRAP, WRAP, end = 4))
@@ -431,7 +462,7 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(16), dp(10), dp(16))
         background = GlassUi.glass(context, 22f, strong = true)
-        addView(txt("🐾  BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
+        addView(txt("BOMBI CAT", 16f, GlassUi.ink, 800), lp(MATCH, WRAP, bottom = 5))
         addView(txt("DESKTOP WORKSPACE", 10f, GlassUi.accent, 700, 0.12f), lp(MATCH, WRAP, bottom = 18))
         addView(divider(), lp(MATCH, 1, bottom = 14))
         fun item(label: String, symbol: String, target: Int, loadProfile: Boolean = false) {
