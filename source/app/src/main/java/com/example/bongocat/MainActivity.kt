@@ -232,7 +232,7 @@ class MainActivity : Activity() {
                     setTextColor(Color.WHITE)
                     setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.argb(80, 120, 0, 50))
                     background = GlassUi.accent(this@MainActivity, -1f)
-                    GlassUi.elevate(this, 10f, Color.rgb(255, 70, 130))
+                    GlassUi.elevate(this, 10f, GlassUi.accent)
                 }
                 Look.GLASS -> {
                     setTextColor(GlassUi.ink)
@@ -289,9 +289,9 @@ class MainActivity : Activity() {
             clipToPadding = false
             clipToOutline = true
         }
-        card.addView(GlassUi.glow(this, Color.argb(120, 255, 132, 176), 300f),
+        card.addView(GlassUi.glow(this, Color.argb(112, Color.red(GlassUi.accentLight), Color.green(GlassUi.accentLight), Color.blue(GlassUi.accentLight)), 300f),
             FrameLayout.LayoutParams(dp(300), dp(300), Gravity.CENTER))
-        card.addView(GlassUi.glow(this, Color.argb(96, 168, 140, 255), 210f),
+        card.addView(GlassUi.glow(this, Color.argb(92, Color.red(GlassUi.accent), Color.green(GlassUi.accent), Color.blue(GlassUi.accent)), 210f),
             FrameLayout.LayoutParams(dp(210), dp(210), Gravity.TOP or Gravity.END).apply {
                 topMargin = -dp(48); rightMargin = -dp(52)
             })
