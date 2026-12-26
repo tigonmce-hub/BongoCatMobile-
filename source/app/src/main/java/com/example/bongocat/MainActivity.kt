@@ -185,7 +185,7 @@ class MainActivity : Activity() {
 
     /** Pastilha pequena em caixa-alta (etiqueta de seção / etapa). */
     private fun chip(value: String, color: Int): TextView = TextView(this).apply {
-        text = value
+        text = BombiIconDrawable.cleanLabel(value)
         textSize = 11.5f
         typeface = GlassUi.font(700)
         setTextColor(color)
@@ -506,13 +506,20 @@ class MainActivity : Activity() {
         pageContainer?.let { rootFrame.removeView(it) }
         val sv = buildPage()
         scroll = sv
+        val desktopWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val showContextPanel = desktopMode && desktopWidthDp >= 1100f && screen >= 6
         val container: View = if (desktopMode && screen >= 6) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(buildDesktopIconRail(), LinearLayout.LayoutParams(dp(66), MATCH).apply { rightMargin = dp(8) })
-                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(204), MATCH).apply { rightMargin = dp(12) })
+                addView(buildDesktopIconRail(), LinearLayout.LayoutParams(dp(58), MATCH).apply { rightMargin = dp(8) })
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(218), MATCH).apply { rightMargin = dp(12) })
                 addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
+                if (showContextPanel) {
+                    addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(220), MATCH).apply {
+                        leftMargin = dp(12)
+                    })
+                }
             }
         } else sv
         pageContainer = container
@@ -2286,7 +2293,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     private fun buildStorePage(root: LinearLayout) {
         prefs.edit().putBoolean("achievement_store_visited", true).apply()
-        root.addView(chip("🛍  BOMBI STORE", GlassUi.accent))
+        root.addView(chip("BOMBI STORE", GlassUi.accent))
         root.addView(heading("Loja de temas", "Escolha uma identidade visual para a interface do Bombi."), lp(MATCH, WRAP, top = 16))
         val themes = listOf(
             Triple("aurora", "🌌 Aurora", "Luzes suaves em tons de azul, violeta e rosa."),
