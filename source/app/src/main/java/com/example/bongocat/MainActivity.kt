@@ -697,8 +697,8 @@ class MainActivity : Activity() {
                 if (exchangeStatus !in 200..299) throw IllegalStateException(
                     session.optString("msg", session.optString("error_description", "O Discord recusou a autorização."))
                 )
-                val accessToken = session.optString("access_token", "")
-                if (accessToken.isBlank()) throw IllegalStateException("O Discord não retornou uma sessão válida.")
+                val accessToken = session.optString("provider_token", "")
+                if (accessToken.isBlank()) throw IllegalStateException("O Discord não retornou o token do provedor.")
                 betaRequest(JSONObject()
                     .put("action", "discord_login")
                     .put("discord_access_token", accessToken)
