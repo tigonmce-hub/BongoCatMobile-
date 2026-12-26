@@ -58,12 +58,12 @@ class BombiMusic(context: Context) {
         try {
             next.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
             next.isLooping = true
-            next.setVolume(0.22f, 0.22f)
+            next.setVolume(0.42f, 0.42f)
             next.setOnPreparedListener { ready ->
                 if (player === ready && enabled) {
                     runCatching {
