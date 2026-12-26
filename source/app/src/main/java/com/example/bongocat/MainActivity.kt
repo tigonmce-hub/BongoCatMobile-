@@ -415,7 +415,7 @@ class MainActivity : Activity() {
             val tile = iconTile(symbol, 44)
             tile.contentDescription = description
             GlassUi.pressable(tile, scale = 0.94f, onClick = {
-                if (loadProfile) loadBombiProfile { p -> aiProfile = p; go(target) } else go(target)
+                if (loadProfile) openCommunityPage(target) else go(target)
             })
             addView(tile, LinearLayout.LayoutParams(dp(44), dp(44)).apply { bottomMargin = dp(10) })
         }
@@ -698,6 +698,7 @@ class MainActivity : Activity() {
                 val token = result.optString("token", "")
                 if (status in 200..299 && token.matches(Regex("[a-f0-9]{64}"))) {
                     betaSessionToken = token
+                    prefs.edit().putString("bombi_auth_provider", "discord").apply()
                     saveBetaSessionToken(token)
                     betaRole = result.optString("role", "beta")
                     startDeviceHeartbeat()
@@ -993,7 +994,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 if (rejectedByServer && !isFinishing && !isDestroyed) {
                     betaSessionToken = null
                     betaRole = "beta"
-                    prefs.edit().remove("beta_session_token_enc").apply()
+                    prefs.edit().remove("beta_session_token_enc").remove("bombi_auth_provider").apply()
                     stopService(Intent(this, OverlayService::class.java))
                     loginBusy = false
                     screen = -1
@@ -1581,18 +1582,25 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             profileIdentity.addView(chip("CREATOR • ADMIN", GlassUi.accent), lp(WRAP, WRAP, top = 10))
         }
         profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
-        val discordIdentity = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GlassUi.tinted(context, GlassUi.accent, strong = true)
-            addView(ImageView(this@MainActivity).apply {
-                setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "discord", GlassUi.accent))
-                contentDescription = "Discord"
-            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(9) })
-            addView(txt("CONECTADO COM DISCORD", 10.5f, GlassUi.accent, 800, 0.08f))
+        if (prefs.getString("bombi_auth_provider", "") == "discord") {
+            val discordIdentity = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = GlassUi.tinted(context, GlassUi.accent, strong = true)
+                addView(ImageView(this@MainActivity).apply {
+                    setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "discord", GlassUi.accent))
+                    contentDescription = "Discord"
+                }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(9) })
+                addView(txt("LOGIN DISCORD CONFIRMADO", 10.5f, GlassUi.accent, 800, 0.08f))
+            }
+            profilePreview.addView(discordIdentity, lp(MATCH, WRAP, top = 12))
+        } else {
+            profilePreview.addView(txt(
+                "Sessão antiga: entre novamente com Discord para confirmar o vínculo.",
+                11.5f, GlassUi.warning, 600, 0f, 3
+            ), lp(MATCH, WRAP, top = 12))
         }
-        profilePreview.addView(discordIdentity, lp(MATCH, WRAP, top = 12))
         profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() },
             lp(MATCH, WRAP, top = 12))
 
@@ -2165,7 +2173,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         shortcuts.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 800, 0.10f))
         shortcuts.addView(btn("🤖 Bombi IA", Look.GLASS) { go(7) }, lp(MATCH, WRAP, top = 10))
         shortcuts.addView(btn("👤 Perfil e comunidade", Look.GLASS) {
-            loadBombiProfile { profile -> aiProfile = profile; go(8) }
+            openCommunityPage(8)
         }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("🛍 Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("🏆 Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
@@ -2294,7 +2302,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             13f, GlassUi.inkSoft, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
         root.addView(note, lp(MATCH, WRAP, top = 12))
         root.addView(btn("Abrir perfil e acessórios", Look.PRIMARY) {
-            loadBombiProfile { profile -> aiProfile = profile; go(8) }
+            openCommunityPage(8)
         }, lp(MATCH, WRAP, top = 16))
         root.addView(txt("Dica: use PNG com fundo transparente. O acessório fica em uma camada separada e pode ser removido sem alterar os sprites originais.",
             12f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
