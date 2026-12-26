@@ -386,8 +386,8 @@ class MainActivity : Activity() {
             addView(btn("🛍", Look.GLASS) { go(13) }, lp(WRAP, WRAP, end = 4))
             addView(btn("🏆", Look.GLASS) { go(14) }, lp(WRAP, WRAP, end = 4))
             if (hasCommunityFeatures) {
-                addView(btn("🤖 IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(WRAP, WRAP, end = 4))
-                addView(btn("👤 Perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(WRAP, WRAP, end = 4))
+                addView(btn("🤖 IA", Look.GLASS) { openCommunityPage(7) }, lp(WRAP, WRAP, end = 4))
+                addView(btn("👤 Perfil", Look.GLASS) { openCommunityPage(8) }, lp(WRAP, WRAP, end = 4))
             }
         }
         addView(btn(if (desktopMode) "▣ Mobile" else "▣ Desktop", Look.PRIMARY) { toggleInterfaceMode() }, lp(WRAP, WRAP))
@@ -491,8 +491,8 @@ class MainActivity : Activity() {
             else -> addView(btn("🛍 Abrir loja", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         }
         if (hasCommunityFeatures) {
-            addView(btn("🤖 Nova conversa", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 8))
-            addView(btn("👤 Abrir perfil", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(8) } }, lp(MATCH, WRAP, top = 8))
+            addView(btn("🤖 Nova conversa", Look.GLASS) { openCommunityPage(7) }, lp(MATCH, WRAP, top = 8))
+            addView(btn("👤 Abrir perfil", Look.GLASS) { openCommunityPage(8) }, lp(MATCH, WRAP, top = 8))
         }
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(txt("Bombi Cat Mobile • Desktop", 11f, GlassUi.muted, 600))
@@ -578,7 +578,7 @@ class MainActivity : Activity() {
             val splash = BombiLoadingSplash(this, label)
             pageContainer = splash
             rootFrame.addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
-            Handler(Looper.getMainLooper()).postDelayed({ if (screen == to) render(animate = true, forward = forward) }, 760L)
+            Handler(Looper.getMainLooper()).postDelayed({ if (screen == to) render(animate = true, forward = forward) }, 420L)
         } else render(animate = true, forward = forward)
     }
 
@@ -1447,6 +1447,15 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
     }
 
+    /** Abre a tela imediatamente e atualiza os dados quando a resposta remota chegar. */
+    private fun openCommunityPage(target: Int) {
+        go(target)
+        loadBombiProfile { profile ->
+            aiProfile = profile
+            if (screen == target) refresh()
+        }
+    }
+
     private fun loadAvatarInto(target: ImageView, url: String?) {
         if (url.isNullOrBlank()) { target.setImageResource(android.R.drawable.sym_def_app_icon); return }
         Thread {
@@ -2239,9 +2248,9 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
         val shortcuts = card()
         shortcuts.addView(txt("ACESSO RÁPIDO", 11.5f, GlassUi.accent, 800, 0.10f))
-        shortcuts.addView(btn("Bombi IA", Look.GLASS) { loadBombiProfile { p -> aiProfile = p; go(7) } }, lp(MATCH, WRAP, top = 10))
+        shortcuts.addView(btn("Bombi IA", Look.GLASS) { openCommunityPage(7) }, lp(MATCH, WRAP, top = 10))
         shortcuts.addView(btn("Perfil e comunidade", Look.GLASS) {
-            loadBombiProfile { p -> aiProfile = p; go(8) }
+            openCommunityPage(8)
         }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("🏆 Conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
