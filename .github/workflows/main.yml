@@ -1,6 +1,6 @@
 # Build da versão beta protegida; R8 minifica e ofusca o código do app.
 # Mantém o build automático para validar o estado completo da branch de atualização.
-name: Gerar APK Bombi Cat Mobile (Beta Protegida) - build final 4.1
+name: Gerar APK Bombi Cat Mobile (Beta Protegida) - build final 4.2
 
 on:
   workflow_dispatch:
@@ -113,7 +113,7 @@ jobs:
       - name: Publicar APK protegido e mapa R8
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-Cat-Mobile-4.1-Unified
+          name: Bombi-Cat-Mobile-4.2.0-Unified
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/release/mapping.txt
