@@ -51,7 +51,11 @@ object BombiProgress {
             Achievement("Companheiro fiel", "Acumule 10 horas de uso do aplicativo.", appMs >= 36_000_000L, "${format(appMs)} / 10 h"),
             Achievement("Bombi ativo", "Mantenha a janela do Bombi ativa por 1 hora no total.", overlayMs >= 3_600_000L, "${format(overlayMs)} / 1,0 h"),
             Achievement("Janela veterana", "Acumule 10 horas com a janela do Bombi ativa.", overlayMs >= 36_000_000L, "${format(overlayMs)} / 10 h"),
-            Achievement("Conquista de dono", "Acesso especial de proprietário/administrador.", role == "creator_admin", if (role == "creator_admin") "Desbloqueada por cargo" else "Disponível para o proprietário")
+            Achievement("Conquista de dono", "Acesso especial de proprietário/administrador.", role == "creator_admin", if (role == "creator_admin") "Desbloqueada por cargo" else "Disponível para o proprietário"),
+            Achievement("Visitante frequente", "Abra o Bombi em cinco sessões diferentes.", launches >= 5, "$launches/5 sessões"),
+            Achievement("Presença constante", "Acumule 24 horas de uso do aplicativo.", appMs >= 86_400_000L, "${format(appMs)} / 24 h"),
+            Achievement("Bombi companheiro", "Mantenha a janela ativa por 24 horas no total.", overlayMs >= 86_400_000L, "${format(overlayMs)} / 24 h"),
+            Achievement("Colecionador de temas", "Visite a loja de temas.", p.getBoolean("achievement_store_visited", false), if (p.getBoolean("achievement_store_visited", false)) "Loja visitada" else "Visite a loja")
         )
     }
 }
