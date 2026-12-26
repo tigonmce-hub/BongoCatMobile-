@@ -23,3 +23,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Lo-fi music
+
+The app streams these tracks by Purrple Cat from the artist's free music library:
+
+- "Endless Forest"
+- "Ancient Trees"
+- "Where Silence Grows"
+
+Credit: **Music by Purrple Cat**  
+Source: https://www.freelofi.com/  
+Audio host: https://purrplecat-audio.pages.dev/  
+License: [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
+
+The artist's library states that the tracks are available for use in games and apps under CC BY 4.0. The attribution is also displayed in the app's music section.
