@@ -24,9 +24,15 @@ class BombiKeyboardHudView(context: Context) : View(context) {
         color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", 600)
     }
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(222, 213, 255); textAlign = Paint.Align.LEFT
+        color = GlassUi.accentLight; textAlign = Paint.Align.LEFT
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
     }
+
+    init {
+        activePaint.color = GlassUi.accent
+        borderPaint.color = Color.argb(120, Color.red(GlassUi.accentLight), Color.green(GlassUi.accentLight), Color.blue(GlassUi.accentLight))
+    }
+
     private val rows = listOf(
         listOf("Q","W","E","R","T","Y","U","I","O","P"),
         listOf("A","S","D","F","G","H","J","K","L"),
