@@ -2477,11 +2477,11 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 setImageDrawable(
                     BombiIconDrawable(
                         resources.displayMetrics.density,
-                        if (achievement.unlocked) achievement.icon else "lock",
+                        achievement.icon,
                         if (achievement.unlocked) GlassUi.success else GlassUi.muted
                     )
                 )
-                contentDescription = if (achievement.unlocked) "Conquista desbloqueada" else "Conquista bloqueada"
+                contentDescription = "${achievement.title} • " + if (achievement.unlocked) "desbloqueada" else "bloqueada"
             }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(12) })
             header.addView(txt(achievement.title, 16f, if (achievement.unlocked) GlassUi.success else GlassUi.ink, 700),
                 LinearLayout.LayoutParams(0, WRAP, 1f))
