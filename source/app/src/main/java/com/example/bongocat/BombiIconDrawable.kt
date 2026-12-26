@@ -35,7 +35,8 @@ class BombiIconDrawable(
         canvas.translate(b.left.toFloat(), b.top.toFloat())
         canvas.scale(b.width() / 100f, b.height() / 100f)
         when (kind) {
-            "logo", "paw" -> drawPaw(canvas)
+            "logo" -> drawLogo(canvas)
+            "paw" -> drawPaw(canvas)
             "store" -> {
                 canvas.drawRoundRect(RectF(22f, 36f, 78f, 84f), 9f, 9f, line)
                 canvas.drawPath(Path().apply { moveTo(34f,36f); cubicTo(34f,14f,66f,14f,66f,36f) }, line)
@@ -131,6 +132,25 @@ class BombiIconDrawable(
             else -> drawPaw(canvas)
         }
         canvas.restoreToCount(save)
+    }
+
+    private fun drawLogo(canvas: Canvas) {
+        canvas.drawPath(Path().apply {
+            moveTo(17f,43f); lineTo(19f,12f); lineTo(41f,29f)
+            quadTo(50f,25f,59f,29f); lineTo(81f,12f); lineTo(83f,43f)
+            quadTo(91f,74f,50f,89f); quadTo(9f,74f,17f,43f); close()
+        }, line)
+        canvas.drawCircle(36f,54f,3.5f,fill)
+        canvas.drawCircle(64f,54f,3.5f,fill)
+        canvas.drawPath(Path().apply { moveTo(45f,65f); lineTo(50f,69f); lineTo(55f,65f) },line)
+        val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = line.color
+            style = Paint.Style.FILL
+            textAlign = Paint.Align.CENTER
+            textSize = 34f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        canvas.drawText("B", 50f, 48f, letter)
     }
 
     private fun drawPaw(canvas: Canvas) {
