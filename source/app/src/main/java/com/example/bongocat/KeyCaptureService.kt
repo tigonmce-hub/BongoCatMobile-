@@ -202,6 +202,7 @@ class KeyCaptureService : AccessibilityService() {
             snapshot
         }
         keys.forEach { code ->
+            additionalKeyStateListener?.invoke(code, false)
             val listener = keyStateListener
             if (listener != null) listener.invoke(code, false)
             else sendBroadcast(
@@ -242,6 +243,7 @@ class KeyCaptureService : AccessibilityService() {
         ) {
             val down = event.action == KeyEvent.ACTION_DOWN
             if (down) pressedKeyCodes.add(event.keyCode) else pressedKeyCodes.remove(event.keyCode)
+            additionalKeyStateListener?.invoke(event.keyCode, down)
             val listener = keyStateListener
             if (listener != null) listener.invoke(event.keyCode, down)
             else sendBroadcast(
@@ -256,6 +258,7 @@ class KeyCaptureService : AccessibilityService() {
 
     companion object {
         @Volatile var keyStateListener: ((Int, Boolean) -> Unit)? = null
+        @Volatile var additionalKeyStateListener: ((Int, Boolean) -> Unit)? = null
         @Volatile var mouseMoveListener: ((Float, Float) -> Unit)? = null
         const val ACTION_KEY_TAP = "com.example.bongocat.KEY_TAP"
         const val ACTION_KEY_STATE = "com.example.bongocat.KEY_STATE"
