@@ -1,9 +1,12 @@
 package com.example.bongocat
 
 import android.content.Context
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -26,9 +29,24 @@ class BombiLoadingSplash(context: Context, section: String) : FrameLayout(contex
             textSize = 66f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            animate().rotationBy(12f).setDuration(650L).withEndAction {
-                animate().rotationBy(-24f).setDuration(900L).start()
-            }.start()
+            ObjectAnimator.ofFloat(this, View.ROTATION, -10f, 10f).apply {
+                duration = 900L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+            ObjectAnimator.ofFloat(this, View.SCALE_X, 0.94f, 1.06f).apply {
+                duration = 780L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+            ObjectAnimator.ofFloat(this, View.SCALE_Y, 0.94f, 1.06f).apply {
+                duration = 780L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
         }
         content.addView(mascot, LinearLayout.LayoutParams(dp(112), dp(100)))
         content.addView(TextView(context).apply {
