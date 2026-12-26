@@ -2398,10 +2398,26 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         summary.addView(txt("$unlocked / ${achievements.size} desbloqueadas", 21f, GlassUi.ink, 800))
         summary.addView(txt("Continue usando o Bombi para registrar seu progresso.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
         root.addView(summary, lp(MATCH, WRAP, top = 14))
-        achievements.forEachIndexed { index, achievement ->
+        achievements.forEach { achievement ->
             val item = card(padding = 16, radius = 20f)
-            item.addView(txt((if (achievement.unlocked) "🏅  " else "🔒  ") + achievement.title, 16f, if (achievement.unlocked) GlassUi.success else GlassUi.ink, 700))
-            item.addView(txt(achievement.detail, 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            header.addView(ImageView(this).apply {
+                setImageDrawable(
+                    BombiIconDrawable(
+                        resources.displayMetrics.density,
+                        if (achievement.unlocked) "medal" else "lock",
+                        if (achievement.unlocked) GlassUi.success else GlassUi.muted
+                    )
+                )
+                contentDescription = if (achievement.unlocked) "Conquista desbloqueada" else "Conquista bloqueada"
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(12) })
+            header.addView(txt(achievement.title, 16f, if (achievement.unlocked) GlassUi.success else GlassUi.ink, 700),
+                LinearLayout.LayoutParams(0, WRAP, 1f))
+            item.addView(header)
+            item.addView(txt(achievement.detail, 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 7))
             item.addView(txt(achievement.progress, 11.5f, GlassUi.accent, 700), lp(MATCH, WRAP, top = 8))
             root.addView(item, lp(MATCH, WRAP, top = 10))
         }
