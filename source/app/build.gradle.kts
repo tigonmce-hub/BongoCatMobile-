@@ -14,28 +14,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.bongocat.beta"
+        applicationId = "com.example.bongocat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 40
-        versionName = "4.0.0-dual-ui"
-    }
-
-    // Creator e User são variantes separadas do mesmo código completo.
-    flavorDimensions += "edition"
-    productFlavors {
-        create("creator") {
-            dimension = "edition"
-            applicationIdSuffix = ".creator"
-            versionNameSuffix = "-creator"
-            resValue("string", "app_name", "Bombi Cat Creator")
-        }
-        create("user") {
-            dimension = "edition"
-            applicationIdSuffix = ".user"
-            versionNameSuffix = "-user"
-            resValue("string", "app_name", "Bombi Cat User")
-        }
+        versionCode = 41
+        versionName = "4.1.0"\n        resValue("string", "app_name", "Bombi Cat")
     }
 
     buildTypes {
