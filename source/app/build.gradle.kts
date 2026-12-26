@@ -18,7 +18,8 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 41
-        versionName = "4.1.0"\n        resValue("string", "app_name", "Bombi Cat")
+        versionName = "4.1.0"
+        resValue("string", "app_name", "Bombi Cat")
     }
 
     buildTypes {
