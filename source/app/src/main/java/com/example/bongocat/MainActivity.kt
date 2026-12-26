@@ -2153,64 +2153,84 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildHome(root: LinearLayout) {
-        val homeTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        homeTop.addView(chip("BOMBI  •  CHRISTMAS EDITION", GlassUi.accent))
-        homeTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        root.addView(homeTop, lp(MATCH, WRAP))
-        val christmas = card(padding = 18, radius = 28f).apply {
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ImageView(context).apply {
+                setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "logo", GlassUi.accent))
+                contentDescription = "Bombi Cat Mobile"
+            }, LinearLayout.LayoutParams(dp(38), dp(38)))
+            val identity = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(txt("BOMBI CAT MOBILE", 14f, GlassUi.ink, 800, 0.10f))
+                addView(txt("Seu companheiro digital", 11.5f, GlassUi.muted, 500), lp(MATCH, WRAP, top = 2))
+            }
+            addView(identity, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(10) })
+            addView(chip("CHRISTMAS EDITION", GlassUi.accent))
+        }
+        root.addView(top, lp(MATCH, WRAP))
+
+        val hero = card(padding = 18, radius = 28f).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(255, 250, 240), Color.rgb(232, 244, 232), Color.rgb(255, 239, 235))
-            ).apply { cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.argb(90, 190, 38, 54)) }
-            addView(txt("CHRISTMAS EDITION", 11.5f, Color.rgb(145, 25, 40), 800, 0.12f))
-            addView(txt("Um Natal cheio de magia para o Bombi.", 21f, Color.rgb(24, 58, 43), 800), lp(MATCH, WRAP, top = 8))
-            addView(txt("Neve caindo, luzes festivas e o gorro especial do seu gatinho.", 13.5f, Color.rgb(75, 101, 82), 500), lp(MATCH, WRAP, top = 6))
-            addView(txt("✦  ❄  ✦  ❄  ✦", 22f, Color.rgb(190, 38, 54), 700).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP, top = 8))
+                intArrayOf(GlassUi.accentDeep, GlassUi.accent, GlassUi.accentLight)
+            ).apply { cornerRadius = dp(28).toFloat() }
+            addView(txt("BOMBI • CHRISTMAS EDITION", 10.5f, Color.WHITE, 800, 0.14f))
+            addView(txt("Seu espaço. Seu Bombi. Sua experiência.", 22f, Color.WHITE, 800, -0.02f, 3),
+                lp(MATCH, WRAP, top = 8))
+            addView(txt("Acesse seu companheiro, personalize a interface e acompanhe sua comunidade.", 13f,
+                Color.argb(235, 255, 255, 255), 500, 0f, 4), lp(MATCH, WRAP, top = 7))
+            addView(txt("Neve, detalhes festivos e identidade Glass.", 11.5f,
+                Color.argb(215, 255, 255, 255), 600), lp(MATCH, WRAP, top = 12))
         }
-        root.addView(christmas, lp(MATCH, WRAP, top = 12))
-        root.addView(heading("Tela principal", "Seu companheiro está pronto para brincar."), lp(MATCH, WRAP, top = 16))
-        root.addView(stage(listOf(R.drawable.bombi_scene), "Bongo Cat e Bombi", 192, "BOMBI 🐾"),
-            lp(MATCH, WRAP, top = 22))
+        root.addView(hero, lp(MATCH, WRAP, top = 14))
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi Cat", 188, "BOMBI CAT MOBILE"),
+            lp(MATCH, WRAP, top = 14))
+
         val controls = card()
-        controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 700, 0.08f))
-        controls.addView(btn("🐾  Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() }, lp(MATCH, WRAP, top = 14))
-        val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pair.addView(btn("⚙  Configurar", Look.GLASS) { go(0) }, lp(0, WRAP, end = 5).also { it.weight = 1f })
-        pair.addView(btn("Desligar Bombi", Look.GLASS) {
-            stopService(Intent(this, OverlayService::class.java))
-            Toast.makeText(this, "Bombi desligado", Toast.LENGTH_SHORT).show()
+        controls.addView(txt("SEU COMPANHEIRO", 11.5f, GlassUi.accent, 800, 0.10f))
+        controls.addView(btn("Ligar Bombi", Look.PRIMARY) { enableOverlayAndStart() },
+            lp(MATCH, WRAP, top = 12))
+        val controlRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controlRow.addView(btn("Configurar", Look.GLASS) { go(0) },
+            lp(0, WRAP, end = 5).also { it.weight = 1f })
+        controlRow.addView(btn("Desligar Bombi", Look.GLASS) {
+            stopService(Intent(this@MainActivity, OverlayService::class.java))
+            Toast.makeText(this@MainActivity, "Bombi desligado", Toast.LENGTH_SHORT).show()
         }, lp(0, WRAP, start = 5).also { it.weight = 1f })
-        controls.addView(pair, lp(MATCH, WRAP, top = 12))
-        root.addView(controls, lp(MATCH, WRAP, top = 16))
+        controls.addView(controlRow, lp(MATCH, WRAP, top = 9))
+        root.addView(controls, lp(MATCH, WRAP, top = 14))
 
         val keystrokes = card()
         keystrokes.addView(txt("KEYSTROKES", 11.5f, GlassUi.accent, 800, 0.10f))
-        keystrokes.addView(txt("Teclas físicas destacadas em tempo real. O Bombi não consome os seus comandos.", 12.5f, GlassUi.muted, 500, 0f, 3),
-            lp(MATCH, WRAP, top = 5))
+        keystrokes.addView(txt("Teclas físicas destacadas em tempo real. O Bombi não consome seus comandos.",
+            12.5f, GlassUi.muted, 500, 0f, 3), lp(MATCH, WRAP, top = 5))
         val keyboardHud = BombiKeyboardHudView(this)
         bindKeyboardHud(keyboardHud)
         keystrokes.addView(keyboardHud, lp(MATCH, dp(150), top = 12))
         root.addView(keystrokes, lp(MATCH, WRAP, top = 14))
 
-        val extras = card()
-        extras.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 700, 0.08f))
-        extras.addView(btn("🛍  Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 10))
-        extras.addView(btn("🏆  Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
-        extras.addView(btn(if (prefs.getBoolean("music_enabled", true)) "♫ Desativar música" else "♫ Ativar música", Look.GLASS) {
+        val shortcuts = card()
+        shortcuts.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 800, 0.10f))
+        shortcuts.addView(btn("Bombi IA", Look.GLASS) { go(7) }, lp(MATCH, WRAP, top = 10))
+        shortcuts.addView(btn("Perfil e comunidade", Look.GLASS) {
+            loadBombiProfile { profile -> aiProfile = profile; go(8) }
+        }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn(if (prefs.getBoolean("music_enabled", true)) "Desativar música" else "Ativar música", Look.GLASS) {
             val enabled = !prefs.getBoolean("music_enabled", true)
             prefs.edit().putBoolean("music_enabled", enabled).apply()
             bombiMusic.setEnabled(enabled)
             if (enabled) bombiMusic.playForScreen(screen)
             refresh()
         }, lp(MATCH, WRAP, top = 8))
-        extras.addView(
-            txt("Trilhas lo-fi: Music by Purrple Cat • licença CC BY 4.0.", 11.5f, GlassUi.muted, 500, 0f, 2),
-            lp(MATCH, WRAP, top = 12)
-        )
-        root.addView(extras, lp(MATCH, WRAP, top = 14))
-
-        root.addView(txt("Bombi • feito com carinho.", 12.5f, GlassUi.muted).apply { gravity = Gravity.CENTER },
-            lp(MATCH, WRAP, top = 26))
+        shortcuts.addView(txt("Trilhas lo-fi: Music by Purrple Cat • licença CC BY 4.0.",
+            11f, GlassUi.muted, 500, 0f, 2), lp(MATCH, WRAP, top = 10))
+        root.addView(shortcuts, lp(MATCH, WRAP, top = 14))
+        root.addView(txt("Bombi Cat Mobile • experiência oficial", 11.5f, GlassUi.muted).apply {
+            gravity = Gravity.CENTER
+        }, lp(MATCH, WRAP, top = 24, bottom = 12))
     }
 
     private fun buildDesktopSettingsPage(root: LinearLayout) {
