@@ -560,26 +560,9 @@ class MainActivity : Activity() {
         }
         val forward = to >= screen
         screen = to
-        if (to in 1..15) {
-            pageContainer?.let { rootFrame.removeView(it) }
-            val label = when (to) {
-                in 1..5 -> "tutorial"
-                6 -> "início"
-                7 -> "Bombi IA"
-                8 -> "perfil e comunidade"
-                9 -> "recompensas"
-                10 -> "Creator Studio"
-                11 -> "configurações"
-                12 -> "personalização"
-                13 -> "loja"
-                14 -> "conquistas"
-                else -> "tutorial de roupas"
-            }
-            val splash = BombiLoadingSplash(this, label)
-            pageContainer = splash
-            rootFrame.addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
-            Handler(Looper.getMainLooper()).postDelayed({ if (screen == to) render(animate = true, forward = forward) }, 420L)
-        } else render(animate = true, forward = forward)
+        // Todas as telas exibem seu conteúdo local imediatamente; chamadas de rede
+        // continuam assíncronas e não seguram a navegação com um splash temporizado.
+        render(animate = true, forward = forward)
     }
 
     @Suppress("DEPRECATION")
