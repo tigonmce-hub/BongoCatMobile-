@@ -68,7 +68,7 @@ class BombiMusic(context: Context) {
     fun playForScreen(screen: Int) {
         if (!enabled) return
         val track = when (screen) {
-            in 0..6 -> forest
+            in 0..5 -> silence // Tutorial: trilha mais calma, sem a faixa principal do app.\n            6 -> forest
             7 -> goingInCircles
             8 -> middleOfNowhere
             9 -> silence
