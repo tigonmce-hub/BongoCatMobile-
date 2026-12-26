@@ -500,6 +500,7 @@ class MainActivity : Activity() {
 
     private fun render(animate: Boolean = false, forward: Boolean = true) {
         animating = animate
+        applyBombiTheme()
         pageContainer?.let { rootFrame.removeView(it) }
         val sv = buildPage()
         scroll = sv
@@ -516,7 +517,6 @@ class MainActivity : Activity() {
         rootFrame.addView(container, FrameLayout.LayoutParams(MATCH, MATCH))
 
         applyInsets()
-        applyBombiTheme()
         if (screen >= 0) bombiMusic.playForScreen(screen)
         if (animate) {
             val c = content ?: return
@@ -2015,17 +2015,66 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun applyBombiTheme() {
-        val palette = when (prefs.getString("bombi_ui_theme", "aurora")) {
-            "lavender" -> intArrayOf(Color.rgb(244, 238, 255), Color.rgb(224, 214, 255), Color.rgb(250, 241, 255))
-            "ocean" -> intArrayOf(Color.rgb(226, 244, 255), Color.rgb(205, 230, 250), Color.rgb(236, 249, 255))
-            "rose" -> intArrayOf(Color.rgb(255, 239, 246), Color.rgb(255, 220, 235), Color.rgb(255, 247, 250))
-            "midnight" -> intArrayOf(Color.rgb(25, 28, 44), Color.rgb(40, 34, 62), Color.rgb(27, 38, 55))
-            "mint" -> intArrayOf(Color.rgb(232, 250, 242), Color.rgb(205, 239, 222), Color.rgb(246, 255, 249))
-            "sunset" -> intArrayOf(Color.rgb(255, 231, 218), Color.rgb(255, 213, 206), Color.rgb(246, 222, 255))
-            "graphite" -> intArrayOf(Color.rgb(37, 40, 48), Color.rgb(57, 61, 72), Color.rgb(31, 34, 42))
-            else -> intArrayOf(Color.rgb(239, 246, 255), Color.rgb(236, 231, 255), Color.rgb(255, 240, 247))
+        val theme = prefs.getString("bombi_ui_theme", "aurora") ?: "aurora"
+        val dark = theme == "midnight" || theme == "graphite"
+        // Cada tema controla o fundo, tipografia, acentos, estados e superfícies Glass.
+        val palette = when (theme) {
+            "lavender" -> intArrayOf(
+                Color.rgb(244,238,255), Color.rgb(224,214,255), Color.rgb(250,241,255),
+                Color.rgb(51,37,75), Color.rgb(95,76,121), Color.rgb(139,122,157),
+                Color.rgb(150,115,223), Color.rgb(196,168,255), Color.rgb(100,68,173),
+                Color.rgb(66,155,130), Color.rgb(197,139,69), Color.rgb(170,136,230),
+                Color.rgb(244,238,255), Color.rgb(252,249,255))
+            "ocean" -> intArrayOf(
+                Color.rgb(226,244,255), Color.rgb(205,230,250), Color.rgb(236,249,255),
+                Color.rgb(24,59,84), Color.rgb(61,97,121), Color.rgb(109,138,158),
+                Color.rgb(50,143,199), Color.rgb(142,211,242), Color.rgb(23,97,142),
+                Color.rgb(39,156,136), Color.rgb(185,133,63), Color.rgb(120,142,207),
+                Color.rgb(233,246,255), Color.rgb(244,251,255))
+            "rose" -> intArrayOf(
+                Color.rgb(255,239,246), Color.rgb(255,220,235), Color.rgb(255,247,250),
+                Color.rgb(79,37,59), Color.rgb(117,69,91), Color.rgb(154,117,137),
+                Color.rgb(219,91,145), Color.rgb(255,170,207), Color.rgb(157,45,97),
+                Color.rgb(55,145,105), Color.rgb(191,127,61), Color.rgb(184,117,176),
+                Color.rgb(255,242,248), Color.rgb(255,250,253))
+            "midnight" -> intArrayOf(
+                Color.rgb(25,28,44), Color.rgb(40,34,62), Color.rgb(27,38,55),
+                Color.rgb(244,243,255), Color.rgb(198,197,220), Color.rgb(146,149,180),
+                Color.rgb(167,139,250), Color.rgb(233,169,216), Color.rgb(107,83,184),
+                Color.rgb(100,199,164), Color.rgb(227,181,107), Color.rgb(188,167,255),
+                Color.rgb(25,28,44), Color.rgb(43,45,63))
+            "mint" -> intArrayOf(
+                Color.rgb(232,250,242), Color.rgb(205,239,222), Color.rgb(246,255,249),
+                Color.rgb(30,68,53), Color.rgb(67,103,85), Color.rgb(111,142,125),
+                Color.rgb(48,145,111), Color.rgb(147,218,184), Color.rgb(24,99,75),
+                Color.rgb(38,145,101), Color.rgb(182,132,62), Color.rgb(108,157,137),
+                Color.rgb(238,251,244), Color.rgb(249,255,251))
+            "sunset" -> intArrayOf(
+                Color.rgb(255,231,218), Color.rgb(255,213,206), Color.rgb(246,222,255),
+                Color.rgb(84,48,50), Color.rgb(121,76,77), Color.rgb(156,117,118),
+                Color.rgb(210,103,77), Color.rgb(255,190,130), Color.rgb(146,59,55),
+                Color.rgb(62,142,108), Color.rgb(194,123,56), Color.rgb(164,105,171),
+                Color.rgb(255,238,227), Color.rgb(255,249,245))
+            "graphite" -> intArrayOf(
+                Color.rgb(37,40,48), Color.rgb(57,61,72), Color.rgb(31,34,42),
+                Color.rgb(243,244,248), Color.rgb(201,204,213), Color.rgb(148,153,166),
+                Color.rgb(169,176,194), Color.rgb(226,185,141), Color.rgb(101,109,127),
+                Color.rgb(107,196,162), Color.rgb(224,179,109), Color.rgb(166,162,200),
+                Color.rgb(37,40,48), Color.rgb(55,59,70))
+            else -> intArrayOf(
+                Color.rgb(239,246,255), Color.rgb(236,231,255), Color.rgb(255,240,247),
+                Color.rgb(31,42,68), Color.rgb(75,88,120), Color.rgb(123,132,157),
+                Color.rgb(119,117,232), Color.rgb(169,163,255), Color.rgb(75,72,173),
+                Color.rgb(58,155,120), Color.rgb(189,136,62), Color.rgb(156,136,217),
+                Color.rgb(239,242,255), Color.rgb(248,247,255))
         }
-        rootFrame.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR, palette).apply { cornerRadius = dp(0).toFloat() })
+        GlassUi.setPalette(
+            palette[3], palette[4], palette[5], palette[6], palette[7], palette[8],
+            palette[9], palette[10], palette[11], palette[12], palette[13], dark
+        )
+        rootFrame.setBackground(
+            GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(palette[0], palette[1], palette[2]))
+        )
     }
 
     private fun buildStorePage(root: LinearLayout) {
