@@ -100,7 +100,7 @@ jobs:
               }
           }
           EOF
-          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleCreatorRelease assembleUserRelease --stacktrace 2>&1 | tee build.log
+          gradle --no-daemon --max-workers=1 -I "$GITHUB_WORKSPACE/jvm17.init.gradle" -p "$PROJECT_DIR" assembleRelease --stacktrace 2>&1 | tee build.log
 
       - name: Publicar log
         if: always()
@@ -113,10 +113,8 @@ jobs:
       - name: Publicar APK protegido e mapa R8
         uses: actions/upload-artifact@v4
         with:
-          name: Bombi-Cat-Mobile-4.0-Creator-User-Supabase-Fixed
+          name: Bombi-Cat-Mobile-4.1-Unified
           path: |
-            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/creator/release/*.apk
-            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/user/release/*.apk
-            ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/creatorRelease/mapping.txt
-            ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/userRelease/mapping.txt
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
