@@ -1156,7 +1156,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             addView(iconTile(icon), LinearLayout.LayoutParams(dp(42), dp(42)))
             val copy = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(txt(title, 15.5f, GlassUi.ink, 600, 0f, 2))
+                addView(txt(BombiIconDrawable.cleanLabel(title), 15.5f, GlassUi.ink, 600, 0f, 2))
                 addView(txt(detail, 13f, GlassUi.muted, 400, 0f, 2), lp(MATCH, WRAP, top = 2))
             }
             addView(copy, lp(0, WRAP, start = 14).also { it.weight = 1f })
