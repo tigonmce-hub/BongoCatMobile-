@@ -129,6 +129,11 @@ class BombiIconDrawable(
                 canvas.drawOval(RectF(12f,15f,88f,85f),line)
                 canvas.drawCircle(35f,37f,5f,fill); canvas.drawCircle(54f,29f,5f,fill); canvas.drawCircle(71f,43f,5f,fill); canvas.drawCircle(39f,62f,5f,fill)
             }
+            "phone" -> {
+                canvas.drawRoundRect(RectF(30f,8f,70f,92f),10f,10f,line)
+                canvas.drawLine(42f,18f,58f,18f,line)
+                canvas.drawLine(43f,82f,57f,82f,line)
+            }
             "camera" -> {
                 canvas.drawRoundRect(RectF(12f,28f,88f,80f),10f,10f,line)
                 canvas.drawRoundRect(RectF(31f,17f,52f,30f),4f,4f,line)
@@ -228,6 +233,7 @@ class BombiIconDrawable(
             symbol.contains("💬") -> "chat"
             symbol.contains("🎨") -> "palette"
             symbol.contains("📷") -> "camera"
+            symbol.contains("📱") -> "phone"
             symbol.contains("🖱") -> "mouse"
             symbol.contains("⌂") -> "home"
             symbol.contains("🐾") -> "paw"
@@ -239,7 +245,7 @@ class BombiIconDrawable(
         }
 
         fun cleanLabel(label: String): String {
-            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨", "🎵", "♫", "💬", "🎨", "📷")
+            val prefixes = listOf("🛍", "🏆", "🤖", "👤", "🌊", "🌌", "✨", "🔒", "🏅", "🖼️", "🖼", "🔤", "🎀", "👑", "⌨️", "⌨", "⚙", "🔔", "🖱️", "🖱", "📱", "🐾", "🌅", "🍃", "💜", "🌙", "🪨", "🎵", "♫", "💬", "🎨", "📷")
             var result = label.trim()
             for (prefix in prefixes) if (result.startsWith(prefix)) {
                 result = result.removePrefix(prefix).trimStart()
