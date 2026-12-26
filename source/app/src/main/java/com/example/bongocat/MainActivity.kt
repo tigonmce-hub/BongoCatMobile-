@@ -1602,7 +1602,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             setPadding(dp(6), dp(40), dp(6), 0)
         }
         profileIdentity.addView(txt(
-            aiProfile.optString("name", prefs.getString("profile_name", "Bombi Lover")),
+            aiProfile.optString("name", (prefs.getString("profile_name", "Bombi Lover") ?: "Bombi Lover")),
             21f, GlassUi.ink, 800
         ))
         profileIdentity.addView(txt("@${aiProfile.optString("username", "seu_usuario")}", 13f, GlassUi.accent, 700),
@@ -1612,7 +1612,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             12f, GlassUi.muted, 600
         ), lp(MATCH, WRAP, top = 9))
         profileIdentity.addView(txt(
-            aiProfile.optString("bio", prefs.getString("profile_bio", "Sua bio aparece aqui.")),
+            aiProfile.optString("bio", (prefs.getString("profile_bio", "Sua bio aparece aqui.") ?: "Sua bio aparece aqui.")),
             13.5f, GlassUi.inkSoft, 400, 0f, 4
         ), lp(MATCH, WRAP, top = 8))
         if (betaRole == "creator_admin") {
@@ -1637,7 +1637,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         profileCard.addView(name, lp(MATCH, WRAP, top = 8))
         profileCard.addView(txt("BIOGRAFIA", 11.5f, GlassUi.accent, 700, 0.08f), lp(MATCH, WRAP, top = 16))
         val bio = EditText(this).apply {
-            setText(aiProfile.optString("bio", prefs.getString("profile_bio", "")))
+            setText(aiProfile.optString("bio", (prefs.getString("profile_bio", "") ?: "")))
             hint = "Conte um pouquinho sobre você..."; textSize = 14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted)
             background = GlassUi.glass(context, 16f, strong = true); setPadding(dp(14), dp(12), dp(14), dp(12))
             minLines = 2; maxLines = 3; filters = arrayOf(android.text.InputFilter.LengthFilter(100))
