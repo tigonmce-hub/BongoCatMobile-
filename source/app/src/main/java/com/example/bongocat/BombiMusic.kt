@@ -31,6 +31,34 @@ class BombiMusic(context: Context) {
         "where-silence-grows", "Where Silence Grows",
         "https://purrplecat-audio.pages.dev/audio/endless-forest/06-where-silence-grows.mp3"
     )
+    private val tricks = Track(
+        "tricks", "Tricks",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/03-tricks.mp3"
+    )
+    private val paranormal = Track(
+        "paranormal", "Paranormal",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/04-paranormal.mp3"
+    )
+    private val turnBack = Track(
+        "turn-back", "Turn Back",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/05-turn-back.mp3"
+    )
+    private val goingInCircles = Track(
+        "going-in-circles", "Going in Circles",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/07-going-in-circles.mp3"
+    )
+    private val middleOfNowhere = Track(
+        "middle-of-nowhere", "Middle of Nowhere",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/08-middle-of-nowhere.mp3"
+    )
+    private val spirits = Track(
+        "spirits", "Spirits",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/11-spirits.mp3"
+    )
+    private val untilDawn = Track(
+        "until-dawn", "Until Dawn",
+        "https://purrplecat-audio.pages.dev/audio/endless-forest/13-until-dawn.mp3"
+    )
 
     fun setEnabled(value: Boolean) {
         enabled = value
@@ -40,10 +68,16 @@ class BombiMusic(context: Context) {
     fun playForScreen(screen: Int) {
         if (!enabled) return
         val track = when (screen) {
-            in 0..5, 6 -> forest
-            7, 8 -> ancient
-            9, 13, 14 -> silence
-            10, 11, 12 -> ancient
+            in 0..6 -> forest
+            7 -> goingInCircles
+            8 -> middleOfNowhere
+            9 -> silence
+            10 -> paranormal
+            11 -> turnBack
+            12 -> ancient
+            13 -> tricks
+            14 -> untilDawn
+            15 -> spirits
             else -> return
         }
         if (track.id == activeSection && player != null) return
