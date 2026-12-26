@@ -1589,8 +1589,20 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             profileIdentity.addView(chip("CREATOR • ADMIN", GlassUi.accent), lp(WRAP, WRAP, top = 10))
         }
         profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
+        val discordIdentity = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GlassUi.tinted(context, GlassUi.accent, strong = true)
+            addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(BombiIconDrawable(resources.displayMetrics.density, "discord", GlassUi.accent))
+                contentDescription = "Discord"
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(9) })
+            addView(txt("CONECTADO COM DISCORD", 10.5f, GlassUi.accent, 800, 0.08f))
+        }
+        profilePreview.addView(discordIdentity, lp(MATCH, WRAP, top = 12))
         profilePreview.addView(btn("Alterar foto de perfil", Look.GLASS) { chooseProfileAvatar() },
-            lp(MATCH, WRAP, top = 14))
+            lp(MATCH, WRAP, top = 12))
 
         val profileCard = card()
         profileCard.addView(txt("NOME", 11.5f, GlassUi.accent, 700, 0.08f))
