@@ -17,7 +17,7 @@ android {
         applicationId = "com.example.bongocat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 45
+        versionCode = 46
         versionName = "4.3.0"
         resValue("string", "app_name", "Bombi Cat Mobile")
     }
