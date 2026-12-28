@@ -19,6 +19,18 @@ class BombiLoadingSplash(context: Context, section: String) : FrameLayout(contex
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
 
+        val selectedTheme = context.getSharedPreferences("bongo_custom", Context.MODE_PRIVATE)
+            .getString("bombi_ui_theme", "aurora") ?: "aurora"
+        val themeName = when (selectedTheme) {
+            "lavender" -> "Lavanda"
+            "ocean" -> "Oceano"
+            "rose" -> "Rosa"
+            "midnight" -> "Meia-noite"
+            "mint" -> "Menta"
+            "sunset" -> "Pôr do sol"
+            "graphite" -> "Grafite"
+            else -> "Aurora"
+        }
         val bgEnd = blend(GlassUi.pageBase, GlassUi.accent, 0.10f)
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
@@ -91,7 +103,7 @@ class BombiLoadingSplash(context: Context, section: String) : FrameLayout(contex
         }, LinearLayout.LayoutParams(dp(178), dp(5)).apply { topMargin = dp(20) })
 
         panel.addView(TextView(context).apply {
-            text = "Uma experiência mais leve, feita para o seu Bombi."
+            text = "Tema ativo: $themeName"
             textSize = 10.5f
             gravity = Gravity.CENTER
             setTextColor(GlassUi.muted)
