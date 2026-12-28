@@ -9,49 +9,62 @@ import android.view.KeyEvent
 import android.view.View
 import java.util.concurrent.ConcurrentHashMap
 
-/** Teclado HUD independente da janela do personagem. Não recebe foco nem consome toques. */
+/**
+ * HUD de keystrokes: mostra exclusivamente as teclas físicas recebidas pelo
+ * AccessibilityService. Não desenha teclado virtual e não consome eventos.
+ */
 class BombiKeyboardHudView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
     private val pressed = ConcurrentHashMap.newKeySet<Int>()
-    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(232, 23, 24, 36) }
-    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(53, 55, 72) }
-    private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(153, 93, 245) }
+    private val surfacePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(100, 255, 255, 255); style = Paint.Style.STROKE; strokeWidth = dp(1f)
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1f)
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", 600)
+        color = GlassUi.ink
+        textAlign = Paint.Align.CENTER
+        typeface = GlassUi.font(700)
     }
-    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = GlassUi.accentLight; textAlign = Paint.Align.LEFT
-        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = GlassUi.muted
+        textAlign = Paint.Align.CENTER
+        typeface = GlassUi.font(500)
     }
 
     init {
-        activePaint.color = GlassUi.accent
-        borderPaint.color = Color.argb(120, Color.red(GlassUi.accentLight), Color.green(GlassUi.accentLight), Color.blue(GlassUi.accentLight))
+        isFocusable = false
+        isFocusableInTouchMode = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     }
 
-    private val rows = listOf(
-        listOf("Q","W","E","R","T","Y","U","I","O","P"),
-        listOf("A","S","D","F","G","H","J","K","L"),
-        listOf("Z","X","C","V","B","N","M"),
-        listOf("CTRL","ALT","SPACE","SHIFT","ENTER")
-    )
-    private val codes = mapOf(
-        "Q" to KeyEvent.KEYCODE_Q, "W" to KeyEvent.KEYCODE_W, "E" to KeyEvent.KEYCODE_E,
-        "R" to KeyEvent.KEYCODE_R, "T" to KeyEvent.KEYCODE_T, "Y" to KeyEvent.KEYCODE_Y,
-        "U" to KeyEvent.KEYCODE_U, "I" to KeyEvent.KEYCODE_I, "O" to KeyEvent.KEYCODE_O,
-        "P" to KeyEvent.KEYCODE_P, "A" to KeyEvent.KEYCODE_A, "S" to KeyEvent.KEYCODE_S,
-        "D" to KeyEvent.KEYCODE_D, "F" to KeyEvent.KEYCODE_F, "G" to KeyEvent.KEYCODE_G,
-        "H" to KeyEvent.KEYCODE_H, "J" to KeyEvent.KEYCODE_J, "K" to KeyEvent.KEYCODE_K,
-        "L" to KeyEvent.KEYCODE_L, "Z" to KeyEvent.KEYCODE_Z, "X" to KeyEvent.KEYCODE_X,
-        "C" to KeyEvent.KEYCODE_C, "V" to KeyEvent.KEYCODE_V, "B" to KeyEvent.KEYCODE_B,
-        "N" to KeyEvent.KEYCODE_N, "M" to KeyEvent.KEYCODE_M, "CTRL" to KeyEvent.KEYCODE_CTRL_LEFT,
-        "ALT" to KeyEvent.KEYCODE_ALT_LEFT, "SPACE" to KeyEvent.KEYCODE_SPACE,
-        "SHIFT" to KeyEvent.KEYCODE_SHIFT_LEFT, "ENTER" to KeyEvent.KEYCODE_ENTER
-    )
+    private fun labelFor(code: Int): String? = when (code) {
+        KeyEvent.KEYCODE_DEL -> "BACKSPACE"
+        KeyEvent.KEYCODE_TAB -> "TAB"
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "ENTER"
+        KeyEvent.KEYCODE_SPACE -> "SPACE"
+        KeyEvent.KEYCODE_ESCAPE -> "ESC"
+        KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> "SHIFT"
+        KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> "CTRL"
+        KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> "ALT"
+        KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT -> "META"
+        KeyEvent.KEYCODE_CAPS_LOCK -> "CAPS"
+        KeyEvent.KEYCODE_DPAD_UP -> "↑"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "↓"
+        KeyEvent.KEYCODE_DPAD_LEFT -> "←"
+        KeyEvent.KEYCODE_DPAD_RIGHT -> "→"
+        KeyEvent.KEYCODE_PAGE_UP -> "PGUP"
+        KeyEvent.KEYCODE_PAGE_DOWN -> "PGDN"
+        KeyEvent.KEYCODE_HOME -> "HOME"
+        KeyEvent.KEYCODE_MOVE_END -> "END"
+        in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('A'.code + (code - KeyEvent.KEYCODE_A)).toChar().toString()
+        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> ('0'.code + (code - KeyEvent.KEYCODE_0)).toChar().toString()
+        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> "F${code - KeyEvent.KEYCODE_F1 + 1}"
+        else -> null
+    }
 
     fun setKeyState(code: Int, down: Boolean) {
         post {
@@ -65,40 +78,54 @@ class BombiKeyboardHudView(context: Context) : View(context) {
         postDelayed({ setKeyState(code, false) }, 130L)
     }
 
-    fun clearPressed() { pressed.clear(); postInvalidate() }
+    fun clearPressed() {
+        pressed.clear()
+        postInvalidate()
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val outer = dp(8f)
-        canvas.drawRoundRect(RectF(0f, 0f, w, h), dp(17f), dp(17f), backgroundPaint)
-        titlePaint.textSize = dp(9f)
-        canvas.drawText("BOMBI  •  TECLAS EM TEMPO REAL", outer + dp(3f), outer + dp(9f), titlePaint)
-        val top = outer + dp(17f)
-        val bottom = h - outer
-        val rowGap = dp(4f)
-        val rowHeight = ((bottom - top) - rowGap * 3f) / 4f
-        rows.forEachIndexed { rowIndex, labels ->
-            val weights = labels.map { if (rowIndex == 3) when (it) { "SPACE" -> 2.5f; "CTRL","ALT" -> 1.15f; "SHIFT","ENTER" -> 1.45f; else -> 1f } else 1f }
-            val gap = dp(3f)
-            val available = w - outer * 2f - gap * (labels.size - 1)
-            val unit = available / weights.sum()
-            var x = outer
-            val y = top + rowIndex * (rowHeight + rowGap)
-            labels.forEachIndexed { index, label ->
-                val keyWidth = unit * weights[index]
-                val code = codes[label] ?: -1
-                val rect = RectF(x, y, x + keyWidth, y + rowHeight)
-                canvas.drawRoundRect(rect, dp(5f), dp(5f), if (pressed.contains(code)) activePaint else keyPaint)
-                canvas.drawRoundRect(rect, dp(5f), dp(5f), borderPaint)
-                textPaint.textSize = dp(if (label.length > 4) 7f else if (label.length > 2) 8f else 10f)
-                val caption = if (label == "SPACE") "␣" else label
+
+        surfacePaint.color = Color.argb(112, Color.red(GlassUi.pageBase), Color.green(GlassUi.pageBase), Color.blue(GlassUi.pageBase))
+        canvas.drawRoundRect(RectF(0f, 0f, w, h), dp(18f), dp(18f), surfacePaint)
+
+        val visible = pressed.toList().sorted().mapNotNull { code -> labelFor(code)?.let { code to it } }
+        if (visible.isEmpty()) {
+            hintPaint.textSize = dp(12f)
+            canvas.drawText("Aguardando teclas físicas", w / 2f, h / 2f, hintPaint)
+            hintPaint.textSize = dp(9f)
+            canvas.drawText("As teclas pressionadas aparecerão aqui", w / 2f, h / 2f + dp(19f), hintPaint)
+            return
+        }
+
+        val gap = dp(7f)
+        val horizontal = dp(12f)
+        val maxPerRow = ((w - horizontal * 2f + gap) / dp(72f)).toInt().coerceAtLeast(1)
+        val rows = visible.chunked(maxPerRow)
+        val chipHeight = dp(38f)
+        val totalHeight = rows.size * chipHeight + (rows.size - 1) * gap
+        var y = (h - totalHeight) / 2f
+
+        rows.forEach { row ->
+            val widths = row.map { (_, label) -> maxOf(dp(48f), dp((label.length * 8 + 24).toFloat())) }
+            val rowWidth = widths.sum() + gap * (row.size - 1)
+            var x = (w - rowWidth) / 2f
+            row.forEachIndexed { index, (_, label) ->
+                val rect = RectF(x, y, x + widths[index], y + chipHeight)
+                keyPaint.color = Color.argb(190, Color.red(GlassUi.accent), Color.green(GlassUi.accent), Color.blue(GlassUi.accent))
+                canvas.drawRoundRect(rect, dp(11f), dp(11f), keyPaint)
+                borderPaint.color = Color.argb(185, 255, 255, 255)
+                canvas.drawRoundRect(rect, dp(11f), dp(11f), borderPaint)
+                textPaint.color = Color.WHITE
+                textPaint.textSize = dp(if (label.length > 5) 9f else 11f)
                 val baseline = rect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2f
-                canvas.drawText(caption, rect.centerX(), baseline, textPaint)
-                x += keyWidth + gap
+                canvas.drawText(label, rect.centerX(), baseline, textPaint)
+                x += widths[index] + gap
             }
+            y += chipHeight + gap
         }
     }
 }
