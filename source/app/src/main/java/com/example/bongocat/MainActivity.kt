@@ -347,6 +347,7 @@ class MainActivity : Activity() {
             -1 -> buildBetaLogin(c)
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
+            6 -> if (desktopMode) buildDesktopHome(c) else buildHome(c)
             7 -> if (hasCommunityFeatures) buildAiAssistant(c) else buildHome(c)
             8 -> if (hasCommunityFeatures) buildProfile(c) else buildHome(c)
             9 -> if (hasCommunityFeatures) buildDailyAllowance(c) else buildHome(c)
@@ -510,19 +511,12 @@ class MainActivity : Activity() {
         pageContainer?.let { rootFrame.removeView(it) }
         val sv = buildPage()
         scroll = sv
-        val desktopWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-        val showContextPanel = desktopMode && desktopWidthDp >= 1100f && screen >= 6
         val container: View = if (desktopMode && screen >= 6) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(232), MATCH).apply { rightMargin = dp(12) })
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(208), MATCH).apply { rightMargin = dp(14) })
                 addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
-                if (showContextPanel) {
-                    addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(220), MATCH).apply {
-                        leftMargin = dp(12)
-                    })
-                }
             }
         } else sv
         pageContainer = container
@@ -810,7 +804,7 @@ class MainActivity : Activity() {
 Versão 1.0 — 20/12/2026
 
 1. DADOS TRATADOS
-Login: a autenticação é feita pela página oficial do Discord via OAuth, solicitando somente identidade básica e e-mail. O token temporário do provedor é validado no backend; o token de sessão Bombi é armazenado criptografado no Android Keystore.
+Login: a autenticação é feita pela página oficial do Google via OAuth, solicitando somente identidade básica e e-mail. O token temporário do provedor é validado no backend; o token de sessão Bombi é armazenado criptografado no Android Keystore.
 Preferências: configurações, posição/tamanho da janela e URIs das imagens escolhidas são guardadas no armazenamento privado do Android.
 Teclado: se ativado, o serviço de acessibilidade recebe eventos de teclas para animar o personagem e atalhos. O código atual não envia o texto digitado ou eventos de teclado ao servidor; as teclas continuam chegando ao app em primeiro plano.
 Mouse: o monitoramento global é opcional e usa Shizuku para identificar e observar dispositivos de entrada. Movimentos e cliques são usados localmente para a animação.
@@ -824,7 +818,7 @@ Os dados são usados para autenticar a beta, manter preferências, exibir imagen
 Os dados locais permanecem até serem alterados, apagados ou removidos ao limpar os dados/desinstalar o app. Você pode revogar permissões de acessibilidade, sobreposição e Shizuku nas Configurações do Android. A retenção de contas e sessões no servidor depende da configuração do backend.
 
 4. SEGURANÇA E DIREITOS
-O login usa HTTPS e OAuth do Discord, mas nenhum sistema é totalmente livre de riscos. Não compartilhe códigos de autorização nem tokens de sessão. Para solicitar informações, correção ou exclusão de dados da conta beta, ou esclarecer dúvidas sobre esta política, escreva para suporte.bombicat@gmail.com. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
+O login usa HTTPS e OAuth do Google, mas nenhum sistema é totalmente livre de riscos. Não compartilhe códigos de autorização nem tokens de sessão. Para solicitar informações, correção ou exclusão de dados da conta beta, ou esclarecer dúvidas sobre esta política, escreva para suporte.bombicat@gmail.com. Se a legislação exigir autorização de responsável para uso ou tratamento de dados, obtenha-a antes de continuar.
 
 5. ATUALIZAÇÕES
 Mudanças nesta política podem exigir novo aceite antes do login."""
@@ -836,7 +830,7 @@ Versão 1.0 — 20/12/2026
 Bombi Cat Mobile é um aplicativo independente de mascote/overlay para Android. Não é produto oficial, afiliado, patrocinado ou endossado por Bongo Cat Mver, seus autores ou outros projetos de terceiros.
 
 2. ACESSO BETA
-O acesso é privado e depende de credenciais fornecidas pelo responsável. A versão beta pode conter falhas, mudanças, indisponibilidades e perda de configurações. Contas podem ser suspensas ou encerradas durante os testes.
+O acesso beta é validado pelo Google e pela autorização da conta no sistema Bombi. A versão beta pode conter falhas, mudanças, indisponibilidades e perda de configurações. Contas podem ser suspensas ou encerradas durante os testes.
 
 3. USO PERMITIDO
 Use o app de forma lícita, respeite direitos de terceiros e não tente acessar contas/sistemas sem autorização. Não redistribua versões modificadas como oficiais. Não use imagens, sons, marcas ou materiais sem licença ou autorização adequada.
@@ -1590,7 +1584,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
         if (prefs.getString("bombi_auth_provider", "") == "google") {
-            val discordIdentity = LinearLayout(this).apply {
+            val googleIdentity = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -1601,7 +1595,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(9) })
                 addView(txt("GOOGLE LOGIN CONFIRMADO", 10.5f, GlassUi.accent, 800, 0.08f))
             }
-            profilePreview.addView(discordIdentity, lp(MATCH, WRAP, top = 12))
+            profilePreview.addView(googleIdentity, lp(MATCH, WRAP, top = 12))
         } else {
             profilePreview.addView(txt(
                 "Sua sessão atual ainda não está vinculada ao Google.",
@@ -2282,9 +2276,11 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             lp(MATCH, WRAP, top = 18))
 
         val steps = listOf(
-            Triple("01", "Abra Perfil e comunidade", "Na tela inicial, toque em Perfil e comunidade. Role a página até encontrar as seções de personalização."),
-            Triple("02", "Escolha o acessório", "Em Acessórios da comunidade, toque em um item publicado. Para usar um PNG seu, abra Acessórios PNG e escolha uma imagem transparente da galeria."),
-            Triple("03", "Ajuste a aparência", "Use Ajustar acessório para posicionar e dimensionar o PNG. A alteração é enviada ao overlay do Bombi sem trocar o personagem.")
+            Triple("01", "Abra Perfil e comunidade", "Entre no perfil e role até a área de personalização. O tutorial também pode ser aberto pelo atalho Tutorial da roupa no Desktop."),
+            Triple("02", "Identifique o item correto", "Os itens de personagem identificados como XK01 em diante são referências do personagem, não acessórios. OV14 e OV15 são acessórios e devem ser tratados como camadas PNG independentes."),
+            Triple("03", "Escolha um overlay", "Em Acessórios da comunidade, selecione um item publicado. Para um arquivo próprio, abra Acessórios PNG e escolha uma imagem PNG com transparência."),
+            Triple("04", "Ajuste a camada", "Use Ajustar acessório para mudar posição e tamanho do overlay. A camada é aplicada separadamente e não substitui o personagem."),
+            Triple("05", "Confira e remova quando quiser", "Verifique o resultado no Bombi. Use Remover acessório para retirar somente o overlay, mantendo os sprites, movimentos e animações originais.")
         )
         steps.forEachIndexed { index, (number, title, description) ->
             val item = card()
@@ -2292,7 +2288,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val symbol = when (index) { 0 -> "👤"; 1 -> "🎀"; else -> "✧" }
+            val symbol = when (index) { 0 -> "◉"; 1 -> "◇"; 2 -> "＋"; 3 -> "↕"; else -> "✓" }
             header.addView(iconTile(symbol, 42), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
                 rightMargin = dp(12)
             })
@@ -2308,7 +2304,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }
         val note = card()
         note.addView(txt("IMPORTANTE", 11f, GlassUi.accent, 800, 0.10f))
-        note.addView(txt("Os itens visuais não devem alterar os sprites, os movimentos, as animações ou a captura do mouse e do teclado.",
+        note.addView(txt("Os overlays são camadas independentes: não alteram sprites, movimentos, animações, rastreamento do mouse nem captura do teclado.",
             13f, GlassUi.inkSoft, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
         root.addView(note, lp(MATCH, WRAP, top = 12))
         root.addView(btn("Abrir perfil e acessórios", Look.PRIMARY) {
