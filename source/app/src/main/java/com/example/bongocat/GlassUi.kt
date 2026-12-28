@@ -150,11 +150,11 @@ object GlassUi {
     /** Pastilha suave usada nos botões do painel flutuante (legível sobre qualquer app). */
     fun soft(ctx: Context, radiusDp: Float): GlassDrawable = GlassDrawable(
         radiusPx = if (radiusDp < 0f) -1f else dpf(ctx, radiusDp),
-        fillTop = Color.rgb(253, 244, 249),
-        fillBottom = Color.rgb(247, 233, 242),
+        fillTop = Color.argb(242, Color.red(surfaceTop), Color.green(surfaceTop), Color.blue(surfaceTop)),
+        fillBottom = Color.argb(220, Color.red(surfaceBottom), Color.green(surfaceBottom), Color.blue(surfaceBottom)),
         glossAlpha = 90,
-        edgeAlpha = 235,
-        hairColor = Color.argb(58, 150, 92, 138),
+        edgeAlpha = if (darkMode) 185 else 235,
+        hairColor = Color.argb(58, Color.red(accent), Color.green(accent), Color.blue(accent)),
         hairPx = dpf(ctx, 0.8f),
         edgePx = dpf(ctx, 1.2f),
         outlineAlpha = 0.2f
@@ -163,11 +163,11 @@ object GlassUi {
     /** Cartão selecionável (ex.: escolha de skin). Ativo ganha tom rosa e borda de destaque. */
     fun selectable(ctx: Context, radiusDp: Float, active: Boolean): GlassDrawable = GlassDrawable(
         radiusPx = dpf(ctx, radiusDp),
-        fillTop = if (active) Color.rgb(255, 226, 238) else Color.rgb(252, 247, 250),
-        fillBottom = if (active) Color.rgb(255, 207, 226) else Color.rgb(244, 235, 241),
+        fillTop = if (active) Color.argb(235, Color.red(accentLight), Color.green(accentLight), Color.blue(accentLight)) else Color.argb(238, Color.red(surfaceTop), Color.green(surfaceTop), Color.blue(surfaceTop)),
+        fillBottom = if (active) Color.argb(220, Color.red(accent), Color.green(accent), Color.blue(accent)) else Color.argb(210, Color.red(surfaceBottom), Color.green(surfaceBottom), Color.blue(surfaceBottom)),
         glossAlpha = 90,
-        edgeAlpha = if (active) 255 else 220,
-        hairColor = if (active) Color.argb(235, 226, 70, 128) else Color.argb(54, 150, 100, 140),
+        edgeAlpha = if (active) 255 else if (darkMode) 175 else 220,
+        hairColor = if (active) Color.argb(210, Color.red(accent), Color.green(accent), Color.blue(accent)) else Color.argb(54, Color.red(accent), Color.green(accent), Color.blue(accent)),
         hairPx = if (active) dpf(ctx, 1.6f) else dpf(ctx, 0.8f),
         edgePx = dpf(ctx, 1.2f),
         outlineAlpha = 0.2f
