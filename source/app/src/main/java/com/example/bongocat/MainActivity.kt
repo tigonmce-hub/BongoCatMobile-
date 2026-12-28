@@ -453,8 +453,16 @@ class MainActivity : Activity() {
                     if (loadProfile) openCommunityPage(target) else go(target)
                 }
             }
-            row.addView(iconTile(symbol, 38, if (selected) Color.WHITE else GlassUi.accent),
-                LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(9) })
+            row.addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(BombiIconDrawable(
+                    resources.displayMetrics.density,
+                    symbol,
+                    if (selected) Color.WHITE else GlassUi.accent
+                ))
+                background = GlassUi.glass(context, 12f, strong = selected)
+                contentDescription = label
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(9) })
             row.addView(txt(label, 12.5f, if (selected) GlassUi.accent else GlassUi.ink, if (selected) 800 else 600),
                 LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(row, lp(MATCH, WRAP, bottom = 8))
