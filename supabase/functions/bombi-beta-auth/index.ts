@@ -101,7 +101,8 @@ Deno.serve(async (req: Request) => {
             body: JSON.stringify({
               username,
               password_hash: await sha256(randomPassword),
-              is_active: true,
+              // Novas contas Google aguardam aprovação; não liberamos a beta publicamente.
+              is_active: false,
               role: "beta",
               entitlements: {},
             }),
@@ -111,15 +112,15 @@ Deno.serve(async (req: Request) => {
             accountId = String(createdRows[0].id);
           } else {
             // Evita falha se duas tentativas do mesmo Google ocorrerem ao mesmo tempo.
-            const accountLookup = await fetch(
-              `${url}/rest/v1/bombi_beta_accounts?select=id&username=eq.${encodeURIComponent(username)}&limit=1`,
-              { headers },
-            );
-            const accountRows = await accountLookup.json().catch(() => []);
-            if (!accountLookup.ok || !Array.isArray(accountRows) || !accountRows.length) {
-              throw new Error("Não foi possível criar a conta Bombi para este Google.");
+            // Uma falha de INSERT pode ser uma tentativa concorrente do mesmo Google.
+            // Só reutiliza a conta se o vínculo pelo google_sub já existir; nunca associa
+            // uma conta apenas porque o username sanitizado colidiu.
+            const concurrentLinkResponse = await fetch(linkUrl, { headers });
+            const concurrentLinks = await concurrentLinkResponse.json().catch(() => []);
+            if (!concurrentLinkResponse.ok || !Array.isArray(concurrentLinks) || !concurrentLinks.length) {
+              throw new Error("Não foi possível criar a conta Google. Tente novamente.");
             }
-            accountId = String(accountRows[0].id);
+            accountId = String(concurrentLinks[0].account_id);
           }
         }
 
@@ -139,8 +140,14 @@ Deno.serve(async (req: Request) => {
       const accountResponse = await fetch(`${url}/rest/v1/bombi_beta_accounts?select=username,is_active,role,entitlements&id=eq.${encodeURIComponent(accountId)}&limit=1`, { headers });
       const accounts = await accountResponse.json();
       if (!accountResponse.ok) throw new Error("Falha ao consultar conta Bombi.");
-      if (!Array.isArray(accounts) || !accounts.length || accounts[0].is_active !== true) {
+      if (!Array.isArray(accounts) || !accounts.length) {
         return json(403, { error: "Esta conta Bombi não está autorizada." });
+      }
+      if (accounts[0].is_active !== true) {
+        return json(403, {
+          error: `Conta Google vinculada, mas aguardando liberação da beta. Identificador: ${accounts[0].username}`,
+          pending_approval: true,
+        });
       }
 
       const token = Array.from(crypto.getRandomValues(new Uint8Array(32)))
