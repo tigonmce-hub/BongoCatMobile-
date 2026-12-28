@@ -459,18 +459,18 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(row, lp(MATCH, WRAP, bottom = 8))
         }
-        item("Início", "⌂", 6)
-        item("Loja de temas", "🛍", 13)
-        item("Conquistas", "🏆", 14)
+        item("Início", "home", 6)
+        item("Loja de temas", "store", 13)
+        item("Conquistas", "trophy", 14)
         if (hasCommunityFeatures) {
-            item("Bombi IA", "✧", 7, true)
-            item("Perfil e comunidade", "◉", 8, true)
-            item("Saldo diário", "🔔", 9, true)
+            item("Bombi IA", "sparkles", 7, true)
+            item("Perfil e comunidade", "user", 8, true)
+            item("Saldo diário", "bell", 9, true)
         }
-        item("Configurações", "⚙", 11)
-        item("Personalização", "✦", 12)
-        item("Tutorial da roupa", "🎀", 15)
-        if (betaRole == "creator_admin") item("Creator Studio", "♛", 10)
+        item("Configurações", "settings", 11)
+        item("Personalização", "palette", 12)
+        item("Tutorial da roupa", "shirt", 15)
+        if (betaRole == "creator_admin") item("Creator Studio", "crown", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
     }
@@ -479,24 +479,24 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12), dp(16), dp(12), dp(16))
         background = GlassUi.glass(context, 22f, strong = true)
-        addView(txt("PAINEL RÁPIDO", 10.5f, GlassUi.accent, 700, 0.1f))
-        addView(txt(if (hasCommunityFeatures) aiProfile.optString("name", "Bombi Lover") else "Bombi Cat", 16f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 8))
-        if (hasCommunityFeatures) addView(txt("@" + aiProfile.optString("username", "seu_usuario"), 12f, GlassUi.muted), lp(MATCH, WRAP, top = 2))
+        addView(txt("WORKSPACE", 10.5f, GlassUi.accent, 800, 0.12f))
+        addView(txt("Painel contextual", 17f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 7))
+        addView(txt("Atalhos relacionados à tela aberta. O perfil fica somente na navegação principal.", 11.5f, GlassUi.muted, 500, 0f, 3), lp(MATCH, WRAP, top = 5))
         addView(divider(), lp(MATCH, 1, top = 14, bottom = 14))
-        addView(txt("ATALHOS DESTA ÁREA", 10.5f, GlassUi.accent, 700, 0.1f))
+        addView(txt("AÇÕES RÁPIDAS", 10.5f, GlassUi.accent, 700, 0.1f))
         when (screen) {
             13 -> {
-                addView(btn("🌌 Aplicar Aurora", Look.GLASS) { prefs.edit().putString("bombi_ui_theme", "aurora").apply(); refresh() }, lp(MATCH, WRAP, top = 8))
-                addView(btn("🌊 Aplicar Oceano", Look.GLASS) { prefs.edit().putString("bombi_ui_theme", "ocean").apply(); refresh() }, lp(MATCH, WRAP, top = 8))
+                addView(btn("Aplicar Aurora", Look.GLASS) { prefs.edit().putString("bombi_ui_theme", "aurora").apply(); applyBombiTheme(); refresh() }, lp(MATCH, WRAP, top = 8))
+                addView(btn("Aplicar Oceano", Look.GLASS) { prefs.edit().putString("bombi_ui_theme", "ocean").apply(); applyBombiTheme(); refresh() }, lp(MATCH, WRAP, top = 8))
+                addView(btn("Abrir todos os temas", Look.PRIMARY) { go(13) }, lp(MATCH, WRAP, top = 8))
             }
             14 -> addView(btn("⌂ Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
             11, 12 -> addView(btn("🏆 Ver conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
             else -> addView(btn("🛍 Abrir loja", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         }
-        if (hasCommunityFeatures) {
-            addView(btn("🤖 Nova conversa", Look.GLASS) { openCommunityPage(7) }, lp(MATCH, WRAP, top = 8))
-            addView(btn("👤 Abrir perfil", Look.GLASS) { openCommunityPage(8) }, lp(MATCH, WRAP, top = 8))
-        }
+        if (screen != 6) addView(btn("Início do Desktop", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
+        if (screen != 12) addView(btn("Personalização", Look.GLASS) { go(12) }, lp(MATCH, WRAP, top = 8))
+        if (screen != 11) addView(btn("Configurações", Look.GLASS) { go(11) }, lp(MATCH, WRAP, top = 8))
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(txt("Bombi Cat Mobile • Desktop", 11f, GlassUi.muted, 600))
     }
@@ -517,8 +517,9 @@ class MainActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(208), MATCH).apply { rightMargin = dp(14) })
-                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f))
+                addView(buildDesktopRail(), LinearLayout.LayoutParams(dp(184), MATCH).apply { rightMargin = dp(12) })
+                addView(sv, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = dp(12) })
+                addView(buildDesktopContextPanel(), LinearLayout.LayoutParams(dp(204), MATCH))
             }
         } else sv
         pageContainer = container
