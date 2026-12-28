@@ -63,96 +63,36 @@ Deno.serve(async (req: Request) => {
       const identity = await resolveGoogleIdentity(String(body.google_access_token ?? ""));
       const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
       if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+
       const linkUrl = `${url}/rest/v1/bombi_beta_google_links?select=account_id&google_sub=eq.${encodeURIComponent(identity.id)}&limit=1`;
       let linkResponse = await fetch(linkUrl, { headers });
       let links = await linkResponse.json();
       if (!linkResponse.ok) throw new Error("Falha ao consultar vínculo Google.");
-      let accountId = Array.isArray(links) && links.length ? String(links[0].account_id) : "";
-      if (!accountId) {
-        const legacyToken = String(body.existing_session_token ?? "");
-        if (!/^[a-f0-9]{64}$/.test(legacyToken)) {
-          return json(403, { error: "Esta conta Google ainda não está vinculada. Entre com sua sessão beta atual e vincule o Google no perfil." });
-        }
-        const sessions = await rpc("bombi_beta_validate_session", { p_token_hash: await sha256(legacyToken) });
-        if (!Array.isArray(sessions) || !sessions.length || sessions[0].is_active !== true) {
-          return json(401, { error: "A sessão beta anterior expirou. Entre novamente para vincular o Google." });
-        }
-        accountId = String(sessions[0].account_id);
-        const accountLink = await fetch(`${url}/rest/v1/bombi_beta_google_links?select=google_sub&account_id=eq.${encodeURIComponent(accountId)}&limit=1`, { headers });
-        const accountLinks = await accountLink.json();
-        if (!accountLink.ok) throw new Error("Falha ao consultar vínculo Google da conta.");
-        if (Array.isArray(accountLinks) && accountLinks.length && String(accountLinks[0].google_sub) !== identity.id) {
-          return json(409, { error: "Esta conta Bombi já está vinculada a outro Google." });
-        }
-        const inserted = await fetch(`${url}/rest/v1/bombi_beta_google_links`, {
-          method: "POST",
-          headers: { ...headers, Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ google_sub: identity.id, account_id: accountId, email: identity.email || null }),
-        });
-        if (!inserted.ok) throw new Error("Não foi possível salvar o vínculo Google.");
-        linkResponse = await fetch(linkUrl, { headers });
-        links = await linkResponse.json();
-        if (!linkResponse.ok || !Array.isArray(links) || !links.length || String(links[0].account_id) !== accountId) {
-          throw new Error("Não foi possível confirmar o vínculo Google.");
-        }
-      }
-      const accountResponse = await fetch(`${url}/rest/v1/bombi_beta_accounts?select=username,is_active,role,entitlements&id=eq.${encodeURIComponent(accountId)}&limit=1`, { headers });
-      const accounts = await accountResponse.json();
-      if (!accountResponse.ok) throw new Error("Falha ao consultar conta Bombi.");
-      if (!Array.isArray(accounts) || !accounts.length || accounts[0].is_active !== true) {
-        return json(403, { error: "Esta conta Bombi não está autorizada." });
-      }
-      const token = Array.from(crypto.getRandomValues(new Uint8Array(32)))
-        .map((b) => b.toString(16).padStart(2, "0")).join("");
-      const issued = await rpc("bombi_beta_issue_session", {
-        p_username: String(accounts[0].username), p_token_hash: await sha256(token),
-      });
-      if (!Array.isArray(issued) || !issued.length) return json(403, { error: "Não foi possível iniciar a sessão Bombi." });
-      return json(200, {
-        ok: true, token, expires_at: issued[0].expires_at,
-        role: accounts[0].role ?? "beta", entitlements: accounts[0].entitlements ?? {},
-      });
-    }
-
-    if (action === "discord_login") {
-      const identity = await resolveDiscordIdentity(String(body.discord_access_token ?? ""));
-      const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
-      if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
-
-      let linkResponse = await fetch(
-        `${url}/rest/v1/bombi_beta_discord_links?select=account_id&discord_id=eq.${encodeURIComponent(identity.id)}&limit=1`,
-        { headers },
-      );
-      let links = await linkResponse.json();
-      if (!linkResponse.ok) throw new Error("Falha ao consultar vínculo Discord.");
       let accountId = Array.isArray(links) && links.length ? String(links[0].account_id) : "";
 
       if (!accountId) {
         const legacyToken = String(body.existing_session_token ?? "");
         if (legacyToken) {
           if (!/^[a-f0-9]{64}$/.test(legacyToken)) {
-            return json(401, { error: "A sessão anterior do Bombi é inválida. Entre novamente." });
+            return json(401, { error: "A sessão anterior do Bombi é inválida." });
           }
-          const legacySessions = await rpc("bombi_beta_validate_session", {
-            p_token_hash: await sha256(legacyToken),
-          });
-          if (!Array.isArray(legacySessions) || !legacySessions.length || legacySessions[0].is_active !== true) {
-            return json(401, { error: "A sessão anterior expirou. Não foi possível preservar o perfil." });
+          const sessions = await rpc("bombi_beta_validate_session", { p_token_hash: await sha256(legacyToken) });
+          if (!Array.isArray(sessions) || !sessions.length || sessions[0].is_active !== true) {
+            return json(401, { error: "A sessão anterior expirou. Entre novamente." });
           }
-          accountId = String(legacySessions[0].account_id);
-
-          const accountLinkResponse = await fetch(
-            `${url}/rest/v1/bombi_beta_discord_links?select=discord_id&account_id=eq.${encodeURIComponent(accountId)}&limit=1`,
-            { headers },
-          );
-          const accountLinks = await accountLinkResponse.json();
-          if (!accountLinkResponse.ok) throw new Error("Falha ao consultar vínculo atual da conta.");
-          if (Array.isArray(accountLinks) && accountLinks.length &&
-              String(accountLinks[0].discord_id) !== identity.id) {
-            return json(409, { error: "Esta conta Bombi já está vinculada a outro Discord." });
+          accountId = String(sessions[0].account_id);
+          const accountLink = await fetch(`${url}/rest/v1/bombi_beta_google_links?select=google_sub&account_id=eq.${encodeURIComponent(accountId)}&limit=1`, { headers });
+          const accountLinks = await accountLink.json();
+          if (!accountLink.ok) throw new Error("Falha ao consultar vínculo Google da conta.");
+          if (Array.isArray(accountLinks) && accountLinks.length && String(accountLinks[0].google_sub) !== identity.id) {
+            return json(409, { error: "Esta conta Bombi já está vinculada a outro Google." });
           }
         } else {
-          const username = `dc_${identity.id}`.slice(0, 32);
+          // Primeiro acesso: cria uma conta beta associada somente ao Google validado.
+          // O hash aleatório impede autenticação por senha nesse registro.
+          const safeGoogleId = identity.id.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 28);
+          if (safeGoogleId.length < 5) return json(400, { error: "Identificador Google inválido." });
+          const username = `g_${safeGoogleId}`.slice(0, 32);
           const randomPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)))
             .map((b) => b.toString(16).padStart(2, "0")).join("");
           const created = await fetch(`${url}/rest/v1/bombi_beta_accounts?select=id,username`, {
@@ -170,47 +110,33 @@ Deno.serve(async (req: Request) => {
           if (created.ok && Array.isArray(createdRows) && createdRows.length) {
             accountId = String(createdRows[0].id);
           } else {
-            // Uma tentativa simultânea de primeiro login pode já ter criado a conta.
+            // Evita falha se duas tentativas do mesmo Google ocorrerem ao mesmo tempo.
             const accountLookup = await fetch(
               `${url}/rest/v1/bombi_beta_accounts?select=id&username=eq.${encodeURIComponent(username)}&limit=1`,
               { headers },
             );
             const accountRows = await accountLookup.json().catch(() => []);
             if (!accountLookup.ok || !Array.isArray(accountRows) || !accountRows.length) {
-              throw new Error("Não foi possível criar a conta Bombi para este Discord.");
+              throw new Error("Não foi possível criar a conta Bombi para este Google.");
             }
             accountId = String(accountRows[0].id);
           }
         }
 
-        const linkInsert = await fetch(`${url}/rest/v1/bombi_beta_discord_links`, {
+        const inserted = await fetch(`${url}/rest/v1/bombi_beta_google_links`, {
           method: "POST",
           headers: { ...headers, Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({
-            discord_id: identity.id,
-            account_id: accountId,
-            email: identity.email || null,
-          }),
+          body: JSON.stringify({ google_sub: identity.id, account_id: accountId, email: identity.email || null }),
         });
-        if (!linkInsert.ok) {
-          const detail = await linkInsert.text().catch(() => "");
-          throw new Error("Não foi possível salvar o vínculo Discord." + (detail ? " " + detail.slice(0, 180) : ""));
-        }
-        linkResponse = await fetch(
-          `${url}/rest/v1/bombi_beta_discord_links?select=account_id&discord_id=eq.${encodeURIComponent(identity.id)}&limit=1`,
-          { headers },
-        );
+        if (!inserted.ok) throw new Error("Não foi possível salvar o vínculo Google.");
+        linkResponse = await fetch(linkUrl, { headers });
         links = await linkResponse.json();
-        if (!linkResponse.ok || !Array.isArray(links) || !links.length) {
-          throw new Error("Não foi possível confirmar o vínculo Discord.");
+        if (!linkResponse.ok || !Array.isArray(links) || !links.length || String(links[0].account_id) !== accountId) {
+          throw new Error("Não foi possível confirmar o vínculo Google.");
         }
-        accountId = String(links[0].account_id);
       }
 
-      const accountResponse = await fetch(
-        `${url}/rest/v1/bombi_beta_accounts?select=username,is_active,role,entitlements&id=eq.${encodeURIComponent(accountId)}&limit=1`,
-        { headers },
-      );
+      const accountResponse = await fetch(`${url}/rest/v1/bombi_beta_accounts?select=username,is_active,role,entitlements&id=eq.${encodeURIComponent(accountId)}&limit=1`, { headers });
       const accounts = await accountResponse.json();
       if (!accountResponse.ok) throw new Error("Falha ao consultar conta Bombi.");
       if (!Array.isArray(accounts) || !accounts.length || accounts[0].is_active !== true) {
@@ -220,60 +146,30 @@ Deno.serve(async (req: Request) => {
       const token = Array.from(crypto.getRandomValues(new Uint8Array(32)))
         .map((b) => b.toString(16).padStart(2, "0")).join("");
       const issued = await rpc("bombi_beta_issue_session", {
-        p_username: String(accounts[0].username),
-        p_token_hash: await sha256(token),
+        p_username: String(accounts[0].username), p_token_hash: await sha256(token),
       });
-      if (!Array.isArray(issued) || !issued.length) {
-        return json(403, { error: "Não foi possível iniciar a sessão Bombi." });
-      }
+      if (!Array.isArray(issued) || !issued.length) return json(403, { error: "Não foi possível iniciar a sessão Bombi." });
 
-      const cleanDeviceField = (value: unknown, fallback: string, max: number) =>
+      const clean = (value: unknown, fallback: string, max: number) =>
         String(value ?? "").replace(/[\\x00-\\x1F\\x7F]/g, "").trim().slice(0, max) || fallback;
-      const userAgent = req.headers.get("user-agent") ?? "";
-      const uaMatch = userAgent.match(/Android\\s+([0-9.]+)[^;]*;\\s*([^;)]+?)\\s+Build\\//i);
-      const uaAndroid = uaMatch?.[1] ?? "";
-      const uaModel = uaMatch?.[2]?.trim() ?? "";
-      const valid = (value: unknown) => {
-        const v = String(value ?? "").trim();
-        return v.length > 0 && !/^(desconhecido|unknown|null|undefined|ad)$/i.test(v);
-      };
-      const bodyModel = cleanDeviceField(body.device_model, "", 80);
-      const deviceModel = valid(bodyModel) ? bodyModel : (uaModel || "Modelo não informado");
-      const bodyAndroid = cleanDeviceField(body.android_version, "", 40);
-      const androidVersion = valid(bodyAndroid) ? bodyAndroid : (uaAndroid ? "Android " + uaAndroid : "Versão não informada");
-      const knownNames: Record<string, string> = {
-        "2405CPCFBG": "POCO Pad",
-        "SM-A105M": "Samsung Galaxy A10", "SM-A105F": "Samsung Galaxy A10",
-        "SM-A105G": "Samsung Galaxy A10", "SM-A105FN": "Samsung Galaxy A10",
-      };
-      const suppliedName = cleanDeviceField(body.device_name, "", 100);
-      const deviceName = valid(suppliedName) ? suppliedName : (knownNames[deviceModel.toUpperCase()] ?? deviceModel);
-      const installationIdRaw = cleanDeviceField(body.device_installation_id, "", 80);
-      let installationId = /^[a-f0-9-]{36}$/i.test(installationIdRaw) ? installationIdRaw : null;
-      if (!installationId && userAgent) {
-        const fingerprint = (await sha256("bombi-install:" + userAgent)).slice(0, 32);
-        installationId = fingerprint.slice(0, 8) + "-" + fingerprint.slice(8, 12) + "-5" +
-          fingerprint.slice(13, 16) + "-a" + fingerprint.slice(17, 20) + "-" + fingerprint.slice(20, 32);
-      }
-      const eventHeaders: Record<string, string> = { ...headers, Prefer: "return=minimal" };
+      const deviceModel = clean(body.device_model, "Modelo não informado", 80);
+      const deviceName = clean(body.device_name, deviceModel, 100);
+      const androidVersion = clean(body.android_version, "Versão não informada", 40);
+      const rawInstallationId = clean(body.device_installation_id, "", 80);
+      const installationId = /^[a-f0-9-]{36}$/i.test(rawInstallationId) ? rawInstallationId : null;
       const eventResponse = await fetch(`${url}/rest/v1/bombi_beta_login_events`, {
         method: "POST",
-        headers: eventHeaders,
+        headers: { ...headers, Prefer: "return=minimal" },
         body: JSON.stringify({
-          account_id: accountId,
-          device_model: deviceModel,
-          device_name: deviceName,
-          android_version: androidVersion,
-          device_installation_id: installationId,
+          account_id: accountId, device_model: deviceModel, device_name: deviceName,
+          android_version: androidVersion, device_installation_id: installationId,
         }),
       });
       if (!eventResponse.ok) throw new Error("Não foi possível registrar o acesso beta.");
+
       return json(200, {
-        ok: true,
-        token,
-        expires_at: issued[0].expires_at,
-        role: accounts[0].role ?? "beta",
-        entitlements: accounts[0].entitlements ?? {},
+        ok: true, token, expires_at: issued[0].expires_at,
+        role: accounts[0].role ?? "beta", entitlements: accounts[0].entitlements ?? {},
       });
     }
 
