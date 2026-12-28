@@ -2316,10 +2316,26 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         note.addView(txt("Os overlays são camadas independentes: não alteram sprites, movimentos, animações, rastreamento do mouse nem captura do teclado.",
             13f, GlassUi.inkSoft, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
         root.addView(note, lp(MATCH, WRAP, top = 12))
-        root.addView(btn("Abrir perfil e acessórios", Look.PRIMARY) {
-            openCommunityPage(8)
-        }, lp(MATCH, WRAP, top = 16))
-        root.addView(txt("Dica: use PNG com fundo transparente. O acessório fica em uma camada separada e pode ser removido sem alterar os sprites originais.",
+
+        val practice = card()
+        practice.addView(txt("PRÁTICA GUIADA", 11.5f, GlassUi.accent, 800, 0.10f))
+        practice.addView(txt("Faça a personalização sem sair do tutorial. As ações abaixo mexem somente na camada de acessório.",
+            12.5f, GlassUi.muted, 500, 0f, 3), lp(MATCH, WRAP, top = 6))
+        practice.addView(btn("＋ Escolher overlay PNG", Look.PRIMARY) { chooseAccessory() },
+            lp(MATCH, WRAP, top = 12))
+        practice.addView(btn("↕ Ajustar overlay atual", Look.GLASS) { adjustAccessory() },
+            lp(MATCH, WRAP, top = 8))
+        practice.addView(btn("✕ Remover somente o overlay", Look.GLASS) {
+            prefs.edit().remove("texture_accessory").apply()
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName)
+                .putExtra(EXTRA_TEXTURE_KIND, "accessory"))
+            Toast.makeText(this, "Overlay removido; personagem preservado.", Toast.LENGTH_SHORT).show()
+        }, lp(MATCH, WRAP, top = 8))
+        practice.addView(btn("Abrir perfil e catálogo", Look.GLASS) { openCommunityPage(8) },
+            lp(MATCH, WRAP, top = 8))
+        root.addView(practice, lp(MATCH, WRAP, top = 12))
+
+        root.addView(txt("Dica: use PNG com fundo transparente. OV14 e OV15 são acessórios independentes; XK01 em diante identifica referências do personagem, não acessórios. A camada pode ser removida sem alterar os sprites originais.",
             12f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
         root.addView(btn("Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
     }
