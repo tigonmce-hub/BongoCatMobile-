@@ -147,6 +147,7 @@ class MainActivity : Activity() {
         const val ACTION_TEXTURE_CHANGED = "com.example.bongocat.TEXTURE_CHANGED"
         const val EXTRA_TEXTURE_KIND = "texture_kind"
         const val EXTRA_TEXTURE_URI = "texture_uri"
+        const val EXTRA_TEXTURE_REMOVE = "texture_remove"
         const val EXTRA_PICK_TEXTURE_KIND = "pick_texture_kind"
         const val ACTION_SKIN_CHANGED = "com.example.bongocat.SKIN_CHANGED"
         const val EXTRA_SKIN_ID = "skin_id"
@@ -1725,7 +1726,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         png.addView(divider(54))
         png.addView(listRow("✕", "Remover acessório", "Retirar o PNG atual") {
             prefs.edit().remove("texture_accessory").apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
+            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_REMOVE, true))
             Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
         })
         root.addView(png, lp(MATCH, WRAP, top = 14))
