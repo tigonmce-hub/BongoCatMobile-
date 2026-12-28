@@ -132,6 +132,7 @@ class MainActivity : Activity() {
 
     private lateinit var rootFrame: FrameLayout
     private var auroraBackground: AuroraBackground? = null
+    private var launchSplash: BombiLoadingSplash? = null
     private var scroll: ScrollView? = null
     private var pageContainer: View? = null
     private var desktopMode = false
@@ -521,6 +522,12 @@ class MainActivity : Activity() {
         } else sv
         pageContainer = container
         rootFrame.addView(container, FrameLayout.LayoutParams(MATCH, MATCH))
+        launchSplash?.let { splash ->
+            launchSplash = null
+            splash.animate().alpha(0f).setDuration(280L).withEndAction {
+                (splash.parent as? ViewGroup)?.removeView(splash)
+            }.start()
+        }
 
         applyInsets()
         if (screen >= 0) bombiMusic.playForScreen(screen)
@@ -581,6 +588,8 @@ class MainActivity : Activity() {
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(GlassUi.pageBase)
             addView(aurora, FrameLayout.LayoutParams(MATCH, MATCH))
+            launchSplash = BombiLoadingSplash(this@MainActivity, "sua experiência")
+            addView(launchSplash, FrameLayout.LayoutParams(MATCH, MATCH))
             setOnApplyWindowInsetsListener { _, insets ->
                 insetTop = insets.systemWindowInsetTop
                 insetBottom = insets.systemWindowInsetBottom
@@ -2651,6 +2660,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             else -> -1
         }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
+        applyBombiTheme()
         setupWindow()
         loadCachedCommunityFont()
         bombiMusic = BombiMusic(applicationContext)
