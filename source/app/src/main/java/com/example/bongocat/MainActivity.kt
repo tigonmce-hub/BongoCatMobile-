@@ -588,8 +588,9 @@ class MainActivity : Activity() {
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(GlassUi.pageBase)
             addView(aurora, FrameLayout.LayoutParams(MATCH, MATCH))
-            launchSplash = BombiLoadingSplash(this@MainActivity, "sua experiência")
-            addView(launchSplash, FrameLayout.LayoutParams(MATCH, MATCH))
+            val splash = BombiLoadingSplash(this@MainActivity, "sua experiência")
+            launchSplash = splash
+            addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
             setOnApplyWindowInsetsListener { _, insets ->
                 insetTop = insets.systemWindowInsetTop
                 insetBottom = insets.systemWindowInsetBottom
