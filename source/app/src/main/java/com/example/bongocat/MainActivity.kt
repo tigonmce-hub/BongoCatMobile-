@@ -471,13 +471,13 @@ class MainActivity : Activity() {
         item("Loja de temas", "store", 13)
         item("Conquistas", "trophy", 14)
         if (hasCommunityFeatures) {
-            item("Bombi IA", "sparkles", 7, true)
+            item("Bombi IA", "sparkle", 7, true)
             item("Perfil e comunidade", "user", 8, true)
             item("Saldo diário", "bell", 9, true)
         }
         item("Configurações", "settings", 11)
         item("Personalização", "palette", 12)
-        item("Tutorial da roupa", "shirt", 15)
+        item("Tutorial da roupa", "ribbon", 15)
         if (betaRole == "creator_admin") item("Creator Studio", "crown", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
