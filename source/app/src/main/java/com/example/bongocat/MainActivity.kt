@@ -2452,6 +2452,21 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         rootFrame.setBackground(
             GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(palette[0], palette[1], palette[2]))
         )
+        // As barras do sistema acompanham o tema selecionado, inclusive nos temas escuros.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.statusBarColor = palette[0]
+            window.navigationBarColor = palette[0]
+        }
+        var systemFlags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        if (!dark) {
+            systemFlags = systemFlags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                systemFlags = systemFlags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        }
+        window.decorView.systemUiVisibility = systemFlags
     }
 
     private fun buildStorePage(root: LinearLayout) {
