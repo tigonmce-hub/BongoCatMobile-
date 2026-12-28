@@ -598,9 +598,6 @@ class MainActivity : Activity() {
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(GlassUi.pageBase)
             addView(aurora, FrameLayout.LayoutParams(MATCH, MATCH))
-            val splash = BombiLoadingSplash(this@MainActivity, "sua experiência")
-            launchSplash = splash
-            addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
             setOnApplyWindowInsetsListener { _, insets ->
                 insetTop = insets.systemWindowInsetTop
                 insetBottom = insets.systemWindowInsetBottom
@@ -609,6 +606,12 @@ class MainActivity : Activity() {
             }
         }
         setContentView(rootFrame)
+        // Carrega a paleta persistida antes de construir o splash para evitar
+        // que a primeira tela mostre as cores padrão por alguns instantes.
+        applyBombiTheme()
+        val splash = BombiLoadingSplash(this, "sua experiência")
+        launchSplash = splash
+        rootFrame.addView(splash, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
 
