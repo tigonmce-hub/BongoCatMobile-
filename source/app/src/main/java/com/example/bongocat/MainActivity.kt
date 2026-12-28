@@ -158,8 +158,8 @@ class MainActivity : Activity() {
         private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
         private const val BETA_PUBLISHABLE_KEY = "sb_publishable_zVhTNGtlk6n--7hRXQsSDg_Jha2_5rv"
         private const val STATE_SCREEN = "bombi_screen"
-        private const val TERMS_VERSION = "1.0"
-        private const val PRIVACY_VERSION = "1.0"
+        private const val TERMS_VERSION = "1.1"
+        private const val PRIVACY_VERSION = "1.1"
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
