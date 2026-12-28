@@ -151,7 +151,7 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(issued) || !issued.length) return json(403, { error: "Não foi possível iniciar a sessão Bombi." });
 
       const clean = (value: unknown, fallback: string, max: number) =>
-        String(value ?? "").replace(/[\\x00-\\x1F\\x7F]/g, "").trim().slice(0, max) || fallback;
+        String(value ?? "").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, max) || fallback;
       const deviceModel = clean(body.device_model, "Modelo não informado", 80);
       const deviceName = clean(body.device_name, deviceModel, 100);
       const androidVersion = clean(body.android_version, "Versão não informada", 40);
