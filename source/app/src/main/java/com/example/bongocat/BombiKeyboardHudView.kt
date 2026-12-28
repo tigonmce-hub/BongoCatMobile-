@@ -63,7 +63,10 @@ class BombiKeyboardHudView(context: Context) : View(context) {
         in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('A'.code + (code - KeyEvent.KEYCODE_A)).toChar().toString()
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> ('0'.code + (code - KeyEvent.KEYCODE_0)).toChar().toString()
         in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> "F${code - KeyEvent.KEYCODE_F1 + 1}"
-        else -> null
+        else -> KeyEvent.keyCodeToString(code)
+            .removePrefix("KEYCODE_")
+            .replace('_', ' ')
+            .takeIf { it.isNotBlank() && it != "UNKNOWN" }
     }
 
     fun setKeyState(code: Int, down: Boolean) {
