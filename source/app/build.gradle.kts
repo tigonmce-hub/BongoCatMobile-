@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 49
-        versionName = "4.3.3"
+        versionName = "4.3.3" // OAuth callback validation fix
         resValue("string", "app_name", "Bombi Cat Mobile")
     }
 
