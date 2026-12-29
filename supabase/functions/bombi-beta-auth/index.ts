@@ -101,8 +101,8 @@ Deno.serve(async (req: Request) => {
             body: JSON.stringify({
               username,
               password_hash: await sha256(randomPassword),
-              // Novas contas Google aguardam aprovação; não liberamos a beta publicamente.
-              is_active: false,
+              // A beta aceita automaticamente qualquer identidade Google validada.
+              is_active: true,
               role: "beta",
               entitlements: {},
             }),
@@ -144,10 +144,22 @@ Deno.serve(async (req: Request) => {
         return json(403, { error: "Esta conta Bombi não está autorizada." });
       }
       if (accounts[0].is_active !== true) {
-        return json(403, {
-          error: `Conta Google vinculada, mas aguardando liberação da beta. Identificador: ${accounts[0].username}`,
-          pending_approval: true,
-        });
+        // Contas Google já vinculadas antes da liberação automática também são ativadas
+        // no próximo login validado, sem exigir aprovação manual.
+        const activationResponse = await fetch(
+          `${url}/rest/v1/bombi_beta_accounts?id=eq.${encodeURIComponent(accountId)}&select=id,is_active`,
+          {
+            method: "PATCH",
+            headers: { ...headers, Prefer: "return=representation" },
+            body: JSON.stringify({ is_active: true }),
+          },
+        );
+        const activatedRows = await activationResponse.json().catch(() => []);
+        if (!activationResponse.ok || !Array.isArray(activatedRows) ||
+            !activatedRows.length || activatedRows[0].is_active !== true) {
+          throw new Error("Não foi possível ativar automaticamente a conta Google.");
+        }
+        accounts[0].is_active = true;
       }
 
       const token = Array.from(crypto.getRandomValues(new Uint8Array(32)))
