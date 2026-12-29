@@ -2705,7 +2705,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             else -> -1
         }
         if (!hasCurrentLegalConsent() && screen != -2) screen = -2
-        applyBombiTheme()
+        // setupWindow() cria rootFrame e aplica o tema antes de montar o splash.
+        // Não chamar applyBombiTheme() antes da inicialização de rootFrame.
         setupWindow()
         loadCachedCommunityFont()
         bombiMusic = BombiMusic(applicationContext)
