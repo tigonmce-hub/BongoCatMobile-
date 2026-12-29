@@ -351,7 +351,7 @@ class MainActivity : Activity() {
             in 1..5 -> buildTutorial(c)
             6 -> if (desktopMode) buildDesktopHome(c) else buildHome(c)
             12 -> buildPersonalizationTutorial(c, fromOnboarding = false)
-            16 -> buildPersonalizationTutorial(c, fromOnboarding = true)
+            16 -> buildTutorial(c)
             7 -> if (hasCommunityFeatures) buildAiAssistant(c) else buildHome(c)
             8 -> if (hasCommunityFeatures) buildProfile(c) else buildHome(c)
             9 -> if (hasCommunityFeatures) buildDailyAllowance(c) else buildHome(c)
@@ -363,8 +363,8 @@ class MainActivity : Activity() {
             15 -> buildOutfitTutorial(c)
             else -> buildHome(c)
         }
-        if (screen >= 6) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
-        val contentWidth = if (desktopMode && screen >= 6) MATCH else min(resources.displayMetrics.widthPixels, dp(560))
+        if (screen >= 6 && screen != 16) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
+        val contentWidth = if (desktopMode && screen >= 6 && screen != 16) MATCH else min(resources.displayMetrics.widthPixels, dp(560))
         return ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
@@ -523,7 +523,7 @@ class MainActivity : Activity() {
         pageContainer?.let { rootFrame.removeView(it) }
         val sv = buildPage()
         scroll = sv
-        val container: View = if (desktopMode && screen >= 6) {
+        val container: View = if (desktopMode && screen >= 6 && screen != 16) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -1194,6 +1194,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     }
 
     private fun buildTutorial(root: LinearLayout) {
+        if (screen == 16) {
+            buildPersonalizationTutorial(root, fromOnboarding = true)
+            return
+        }
         val titles = mapOf(
             1 to Triple("ETAPA 1 DE 6", "Deixe o Bombi aparecer ✨", "Ative a permissão de sobreposição para o gatinho ficar visível enquanto você usa outros aplicativos."),
             2 to Triple("ETAPA 2 DE 6", "Notificações 🔔", "Permita a notificação do serviço para o Android mostrar quando o Bombi estiver ativo."),
