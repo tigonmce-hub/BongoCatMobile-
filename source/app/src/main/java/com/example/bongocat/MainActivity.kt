@@ -350,6 +350,8 @@ class MainActivity : Activity() {
             0 -> buildWelcome(c)
             in 1..5 -> buildTutorial(c)
             6 -> if (desktopMode) buildDesktopHome(c) else buildHome(c)
+            12 -> buildPersonalizationTutorial(c, fromOnboarding = false)
+            16 -> buildPersonalizationTutorial(c, fromOnboarding = true)
             7 -> if (hasCommunityFeatures) buildAiAssistant(c) else buildHome(c)
             8 -> if (hasCommunityFeatures) buildProfile(c) else buildHome(c)
             9 -> if (hasCommunityFeatures) buildDailyAllowance(c) else buildHome(c)
@@ -544,7 +546,7 @@ class MainActivity : Activity() {
         if (animate) {
             val c = content ?: return
             val views = (0 until c.childCount).map { c.getChildAt(it) }
-            val inTutorial = screen in 1..5
+            val inTutorial = screen in 1..5 || screen == 16
             GlassUi.reveal(this, views, if (inTutorial) (if (forward) 34f else -34f) else 0f, if (inTutorial) 8f else 26f)
         }
     }
@@ -1145,7 +1147,12 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        for (step in 1..5) {
+        val currentStep = when (screen) {
+            16 -> 5
+            5 -> 6
+            else -> screen.coerceIn(1, 4)
+        }
+        for (step in 1..6) {
             val seg = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     setColor(Color.argb(40, 150, 104, 150))
@@ -1156,10 +1163,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     intArrayOf(GlassUi.accentLight, GlassUi.accentDeep)).apply { cornerRadius = dp(4).toFloat() }
                 pivotX = 0f
-                visibility = if (step <= screen) View.VISIBLE else View.INVISIBLE
+                visibility = if (step <= currentStep) View.VISIBLE else View.INVISIBLE
             }
             seg.addView(fill, FrameLayout.LayoutParams(MATCH, MATCH))
-            if (step == screen && animating) {
+            if (step == currentStep && animating) {
                 fill.scaleX = 0f
                 fill.animate().scaleX(1f).setStartDelay(260L).setDuration(620L)
                     .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
@@ -1188,11 +1195,12 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     private fun buildTutorial(root: LinearLayout) {
         val titles = mapOf(
-            1 to Triple("ETAPA 1 DE 5", "Deixe o Bombi aparecer ✨", "Ative a permissão de sobreposição para o gatinho ficar visível enquanto você usa outros aplicativos."),
-            2 to Triple("ETAPA 2 DE 5", "Notificações 🔔", "Permita a notificação do serviço para o Android mostrar quando o Bombi estiver ativo."),
-            3 to Triple("ETAPA 3 DE 5", "Teclado e patinhas ⌨️", "Ative o serviço de acessibilidade. Ele detecta as teclas sem bloquear a digitação nos outros aplicativos."),
-            4 to Triple("ETAPA 4 DE 5", "Movimento do mouse 🖱️", "O modo avançado usa o Shizuku para acompanhar o ponteiro. É opcional e pode ser configurado depois."),
-            5 to Triple("ETAPA 5 DE 5", "Quase pronto! 🐾", "Confira as permissões e evite que o Android suspenda o Bombi em segundo plano.")
+            1 to Triple("ETAPA 1 DE 6", "Deixe o Bombi aparecer ✨", "Ative a permissão de sobreposição para o gatinho ficar visível enquanto você usa outros aplicativos."),
+            2 to Triple("ETAPA 2 DE 6", "Notificações 🔔", "Permita a notificação do serviço para o Android mostrar quando o Bombi estiver ativo."),
+            3 to Triple("ETAPA 3 DE 6", "Teclado e patinhas ⌨️", "Ative o serviço de acessibilidade. Ele detecta as teclas sem bloquear a digitação nos outros aplicativos."),
+            4 to Triple("ETAPA 4 DE 6", "Movimento do mouse 🖱️", "O modo avançado usa o Shizuku para acompanhar o ponteiro. É opcional e pode ser configurado depois."),
+            16 to Triple("ETAPA 5 DE 6", "Personalize sua janela ✨", "Depois do Shizuku, aprenda a ajustar a janela do Bombi e usar overlays."),
+            5 to Triple("ETAPA 6 DE 6", "Quase pronto! 🐾", "Confira as permissões e evite que o Android suspenda o Bombi em segundo plano.")
         )
         val copy = titles[screen] ?: titles.getValue(5)
 
@@ -1247,8 +1255,9 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
                 tutorialCard(root, "4", "Configurar o mouse avançado",
                     "Para acompanhar o movimento global do mouse, instale e inicie o Shizuku e autorize o Bombi. Se não quiser usar agora, pule esta etapa: o restante do aplicativo continua disponível.",
                     Status.OPTIONAL, "Abrir Shizuku", Look.GLASS) { configureShizuku() }
-                nextButton(root, "Pular Shizuku e continuar  →", 5)
+                nextButton(root, "Próximo: Personalização  →", 16)
             }
+            16 -> buildPersonalizationTutorial(root, fromOnboarding = true)
             5 -> {
                 addTutorialIllustration(root, listOf(R.drawable.bombi_scene), "Bombi pronto para iniciar")
                 val overlayOk = Settings.canDrawOverlays(this)
@@ -2346,6 +2355,64 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(btn("Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
     }
 
+    /**
+     * Tutorial guiado que vem logo depois do Shizuku e também pode ser revisto
+     * pelo item Personalização no Desktop.
+     */
+    private fun buildPersonalizationTutorial(root: LinearLayout, fromOnboarding: Boolean) {
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(backButton { if (fromOnboarding) go(4) else go(6) },
+            LinearLayout.LayoutParams(dp(44), dp(44)))
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        root.addView(top, lp(MATCH, WRAP))
+        root.addView(chip(if (fromOnboarding) "ETAPA 5 DE 6 • PERSONALIZAÇÃO" else "GUIA DE PERSONALIZAÇÃO", GlassUi.accent),
+            lp(WRAP, WRAP, top = 14))
+        root.addView(heading("Aprenda a usar cada opção",
+            "Veja como controlar a janela flutuante, ajustar o tamanho e personalizar o Bombi com overlays. Você pode voltar a este guia quando quiser."),
+            lp(MATCH, WRAP, top = 14))
+        if (fromOnboarding) addStepProgress(root)
+        root.addView(stage(listOf(R.drawable.bombi_scene), "Bombi: janela e personalização", 150,
+            "A aparência e os movimentos originais são preservados."), lp(MATCH, WRAP, top = 16))
+
+        val window = card()
+        window.addView(txt("01 • JANELA DO BOMBI", 11.5f, GlassUi.accent, 800, 0.10f))
+        window.addView(txt("A barra flutuante aparece junto do personagem. Use os controles dela para organizar a janela sem sair do aplicativo que estiver usando.",
+            13.5f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 8))
+        window.addView(featureRow("↕", "Mover", "Toque em “Mover” e arraste a barra para reposicionar a janela."), lp(MATCH, WRAP, top = 12))
+        window.addView(featureRow("＋", "Tamanho da janela", "Use − para diminuir e + para aumentar o tamanho do Bombi."), lp(MATCH, WRAP, top = 12))
+        window.addView(featureRow("▣", "Compacto", "Recolha o painel para deixar os controles essenciais à mão."), lp(MATCH, WRAP, top = 12))
+        window.addView(featureRow("☰", "Opções", "Abra o painel para encontrar as opções do personagem, acessórios e ajustes disponíveis."), lp(MATCH, WRAP, top = 12))
+        root.addView(window, lp(MATCH, WRAP, top = 12))
+
+        val overlays = card()
+        overlays.addView(txt("02 • OVERLAYS E ACESSÓRIOS", 11.5f, GlassUi.accent, 800, 0.10f))
+        overlays.addView(txt("Um overlay é uma camada visual independente por cima do personagem. Use uma imagem PNG com transparência para adicionar um acessório.",
+            13.5f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 8))
+        overlays.addView(featureRow("＋", "Escolher overlay PNG", "Importe uma imagem da galeria para usar como acessório."), lp(MATCH, WRAP, top = 12))
+        overlays.addView(featureRow("↔", "Ajustar posição e tamanho", "Reposicione e redimensione somente a camada do acessório."), lp(MATCH, WRAP, top = 12))
+        overlays.addView(featureRow("✕", "Remover overlay", "Retire o acessório sem remover nem substituir o personagem."), lp(MATCH, WRAP, top = 12))
+        overlays.addView(btn("Escolher um overlay PNG", Look.PRIMARY) { chooseAccessory() }, lp(MATCH, WRAP, top = 14))
+        overlays.addView(btn("Ajustar overlay atual", Look.GLASS) { adjustAccessory() }, lp(MATCH, WRAP, top = 8))
+        root.addView(overlays, lp(MATCH, WRAP, top = 12))
+
+        val note = card()
+        note.addView(txt("O QUE NÃO MUDA", 11.5f, GlassUi.accent, 800, 0.10f))
+        note.addView(txt("Esses ajustes não alteram os sprites, a aparência base, as animações, o movimento das patas, o rastreamento do mouse nem a captura do teclado.",
+            13f, GlassUi.inkSoft, 500, 0f, 4), lp(MATCH, WRAP, top = 7))
+        root.addView(note, lp(MATCH, WRAP, top = 12))
+
+        if (fromOnboarding) {
+            root.addView(btn("Continuar para a revisão final  →", Look.PRIMARY) { go(5) },
+                lp(MATCH, WRAP, top = 14, bottom = 12))
+        } else {
+            root.addView(btn("Voltar ao início", Look.GLASS) { go(6) },
+                lp(MATCH, WRAP, top = 14, bottom = 12))
+        }
+    }
+
     private fun buildDesktopSettingsPage(root: LinearLayout) {
         root.addView(chip("CONFIGURAÇÕES", GlassUi.accent))
         root.addView(heading("Configurações", "Controles gerais do aplicativo e do Bombi."), lp(MATCH, WRAP, top = 16))
@@ -2747,7 +2814,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             screen == -2 -> super.onBackPressed()
             screen == -1 -> go(-2)
             screen == 10 -> go(8)
-            screen == 8 || screen == 9 || screen == 7 || screen == 13 || screen == 14 || screen == 15 -> go(6)
+            screen == 16 -> go(4)
+            screen == 8 || screen == 9 || screen == 7 || screen == 12 || screen == 13 || screen == 14 || screen == 15 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
