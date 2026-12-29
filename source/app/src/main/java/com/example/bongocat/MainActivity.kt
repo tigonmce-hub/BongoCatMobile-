@@ -47,20 +47,16 @@ import java.security.SecureRandom
 class MainActivity : Activity() {
     // Mantém a sessão apenas em memória durante recriações de configuração
     // (por exemplo, rotação); não grava o token em SharedPreferences.
-    private data class RetainedState(val screen: Int, val betaToken: String?, val betaRole: String, val desktopMode: Boolean, val aiHistoryJson: String)
+    private data class RetainedState(val screen: Int, val betaToken: String?, val betaRole: String, val desktopMode: Boolean)
 
     private var pendingTextureKind = "keyboard"
-    private val PICK_ACCESSORY = 402
     private var screen = -2
     private var betaSessionToken: String? = null
     private var betaRole: String = "beta"
     // IA, perfil e comunidade são recursos de usuário nas duas variantes.
     // A autorização administrativa continua sendo validada separadamente por betaRole.
     private val hasCommunityFeatures: Boolean get() = true
-    private var creatorCatalog = org.json.JSONArray()
     private var loginBusy = false
-    private var aiBusy = false
-    private val aiHistory = mutableListOf<JSONObject>()
     private var aiProfile = JSONObject()
     @Volatile private var validatingSession = false
     private var loginStatus: TextView? = null
@@ -138,7 +134,6 @@ class MainActivity : Activity() {
     private var desktopMode = false
     private lateinit var bombiMusic: BombiMusic
     private var musicStatusLabel: TextView? = null
-    private var profileTypeface: android.graphics.Typeface? = null
     private var content: LinearLayout? = null
     private var insetTop = 0
     private var insetBottom = 0
@@ -154,8 +149,7 @@ class MainActivity : Activity() {
         private const val PICK_TEXTURE = 401
         private const val PICK_AVATAR = 403
         private const val REQUEST_TUTORIAL_NOTIFICATIONS = 101
-        @Volatile private var crashHandlerInstalled = false
-        private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
+            private const val BETA_API_URL = "https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-beta-auth"
         private const val BETA_PUBLISHABLE_KEY = "sb_publishable_zVhTNGtlk6n--7hRXQsSDg_Jha2_5rv"
         private const val STATE_SCREEN = "bombi_screen"
         private const val TERMS_VERSION = "1.1"
@@ -183,7 +177,7 @@ class MainActivity : Activity() {
         text = value
         textSize = size
         setTextColor(color)
-        typeface = profileTypeface ?: GlassUi.font(weight)
+        typeface = GlassUi.font(weight)
         letterSpacing = spacing
         setLineSpacing(dp(extra).toFloat(), 1f)
     }
@@ -352,10 +346,7 @@ class MainActivity : Activity() {
             6 -> if (desktopMode) buildDesktopHome(c) else buildHome(c)
             12 -> buildPersonalizationTutorial(c, fromOnboarding = false)
             16 -> buildTutorial(c)
-            7 -> if (hasCommunityFeatures) buildAiAssistant(c) else buildHome(c)
             8 -> if (hasCommunityFeatures) buildProfile(c) else buildHome(c)
-            9 -> if (hasCommunityFeatures) buildDailyAllowance(c) else buildHome(c)
-            10 -> buildCreatorPanel(c)
             11 -> buildDesktopSettingsPage(c)
             12 -> buildDesktopCustomizationPage(c)
             13 -> buildStorePage(c)
@@ -391,7 +382,6 @@ class MainActivity : Activity() {
             addView(btn("🛍", Look.GLASS) { go(13) }, lp(WRAP, WRAP, end = 4))
             addView(btn("🏆", Look.GLASS) { go(14) }, lp(WRAP, WRAP, end = 4))
             if (hasCommunityFeatures) {
-                addView(btn("🤖 IA", Look.GLASS) { openCommunityPage(7) }, lp(WRAP, WRAP, end = 4))
                 addView(btn("👤 Perfil", Look.GLASS) { openCommunityPage(8) }, lp(WRAP, WRAP, end = 4))
             }
         }
@@ -426,7 +416,6 @@ class MainActivity : Activity() {
         }
         rail("⌂", 6, "Início")
         rail("⌨", 0, "Configurar")
-        rail("🤖", 7, "Bombi IA", true)
         rail("👤", 8, "Perfil", true)
         rail("🛍", 13, "Loja")
         rail("🏆", 14, "Conquistas")
@@ -473,14 +462,11 @@ class MainActivity : Activity() {
         item("Loja de temas", "store", 13)
         item("Conquistas", "trophy", 14)
         if (hasCommunityFeatures) {
-            item("Bombi IA", "sparkle", 7, true)
             item("Perfil e comunidade", "user", 8, true)
-            item("Saldo diário", "bell", 9, true)
         }
         item("Configurações", "settings", 11)
         item("Personalização", "palette", 12)
         item("Tutorial da roupa", "ribbon", 15)
-        if (betaRole == "creator_admin") item("Creator Studio", "crown", 10)
         addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(btn("↩  Voltar ao Mobile", Look.GLASS) { toggleInterfaceMode() }, lp(MATCH, WRAP, top = 12))
     }
@@ -1320,110 +1306,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     // ───────────────────────── Bombi AI ─────────────────────────
 
-    private fun buildAiAssistant(root: LinearLayout) {
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(backButton { go(6) }, LinearLayout.LayoutParams(dp(44), dp(44)))
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(btn("＋ Nova conversa", Look.GLASS) {
-            aiHistory.clear()
-            prefs.edit().remove("ai_history_${betaSessionToken?.hashCode() ?: 0}").apply()
-            go(7)
-        }, lp(WRAP, WRAP, end = 6))
-        top.addView(chip("ASSISTENTE", GlassUi.accent))
-        root.addView(top, lp(MATCH, WRAP))
-        val aiHeading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(iconTile("🤖", 48), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
-            addView(heading("Bombi AI", "Uma IA feita exclusivamente para o Bombi Cat Mobile."),
-                LinearLayout.LayoutParams(0, WRAP, 1f))
-        }
-        root.addView(aiHeading, lp(MATCH, WRAP, top = 18))
-        val balance = aiProfile.optInt("messages", 0)
-        val quota = card(padding = 16)
-        quota.addView(txt("SEU SALDO", 11.5f, GlassUi.accent, 700, 0.08f))
-        quota.addView(txt("$balance mensagens disponíveis", 18f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 6))
-        quota.addView(txt("Limite diário: 10 mensagens • renovação à meia-noite (horário de Brasília).", 11.5f, GlassUi.muted, 500), lp(MATCH, WRAP, top = 5))
-        quota.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 10
-            progress = balance.coerceIn(0, 10)
-            progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.accentLight)
-        }, lp(MATCH, dp(5), top = 10))
-        val aiStatus = txt("Verificando conexão com a IA…", 12f, GlassUi.muted, 500)
-        quota.addView(aiStatus, lp(MATCH, WRAP, top = 9))
-        accountRequest("status") { result ->
-            val configured = result.optBoolean("ai_configured", false)
-            aiStatus.text = if (configured) "Serviço de IA configurado • OpenRouter" else "Serviço de IA sem chave configurada no servidor"
-            aiStatus.setTextColor(if (configured) GlassUi.success else GlassUi.warning)
-        }
-        quota.addView(btn("Atualizar saldo", Look.GLASS) {
-            loadBombiProfile { profile -> aiProfile = profile; refresh() }
-        }, lp(MATCH, WRAP, top = 10))
-        root.addView(quota, lp(MATCH, WRAP, top = 12))
-        val intro = card()
-        intro.addView(txt("O QUE EU POSSO FAZER", 11.5f, GlassUi.accent, 700, 0.08f))
-        intro.addView(txt("Tirar dúvidas sobre teclado, mouse, skins, acessórios PNG e configurações do aplicativo.", 14.5f, GlassUi.muted, 400, 0f, 4), lp(MATCH, WRAP, top = 8))
-        root.addView(intro, lp(MATCH, WRAP, top = 18))
-        val chat = card()
-        chat.addView(txt("CONVERSA", 11.5f, GlassUi.accent, 700, 0.08f))
-        val transcript = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (aiHistory.isEmpty()) {
-            val welcome = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.START
-                val bubble = txt("🐾 Oi! Sou o Bombi AI. Pode perguntar como usar ou personalizar o aplicativo.", 14.5f, GlassUi.ink, 500, 0f, 4)
-                bubble.setPadding(dp(14), dp(12), dp(14), dp(12))
-                bubble.background = GlassUi.glass(this@MainActivity, 18f, strong = true)
-                addView(bubble, LinearLayout.LayoutParams(0, WRAP, 0.9f))
-            }
-            transcript.addView(welcome, lp(MATCH, WRAP, top = 12))
-        } else {
-            aiHistory.forEach { item ->
-                val role = item.optString("role")
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = if (role == "user") Gravity.END else Gravity.START
-                }
-                val bubble = txt(item.optString("content"), 14f,
-                    if (role == "user") Color.WHITE else GlassUi.ink, 500, 0f, 4)
-                bubble.setPadding(dp(14), dp(11), dp(14), dp(11))
-                bubble.background = if (role == "user") GlassUi.accent(this@MainActivity, -1f) else GlassUi.glass(this@MainActivity, 18f, strong = true)
-                row.addView(bubble, LinearLayout.LayoutParams(0, WRAP, 0.9f))
-                transcript.addView(row, lp(MATCH, WRAP, top = 10))
-            }
-        }
-        chat.addView(transcript, lp(MATCH, WRAP, top = 4, bottom = 14))
-        val input = EditText(this).apply {
-            hint = "Pergunte algo sobre o Bombi..."
-            textSize = 15f
-            setTextColor(GlassUi.ink)
-            setHintTextColor(GlassUi.muted)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GlassUi.glass(context, 18f, strong = true)
-            minHeight = dp(52)
-            maxLines = 4
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
-        chat.addView(input, lp(MATCH, WRAP, top = 6))
-        val send = btn("Enviar mensagem  ➜", Look.PRIMARY) {
-            val message = input.text.toString().trim()
-            if (message.isNotEmpty() && !aiBusy) {
-                input.setText("")
-                sendAiMessage(message) { reply ->
-                    aiHistory.add(JSONObject().put("role", "user").put("content", message))
-                    aiHistory.add(JSONObject().put("role", "assistant").put("content", reply))
-                    while (aiHistory.size > 40) aiHistory.removeAt(0)
-                    prefs.edit().putString("ai_history_${betaSessionToken?.hashCode() ?: 0}", org.json.JSONArray(aiHistory).toString()).apply()
-                    go(7)
-                }
-            }
-        }
-        chat.addView(send, lp(MATCH, WRAP, top = 10))
-        root.addView(chat, lp(MATCH, WRAP, top = 16))
-        root.addView(txt("A IA precisa de conexão com a internet. Não envie senhas ou informações pessoais.", 12f, GlassUi.muted, 400, 0f, 3), lp(MATCH, WRAP, top = 12))
-    }
-
     private fun accountRequest(action: String, extra: JSONObject = JSONObject(), callback: (JSONObject) -> Unit) {
         val token = betaSessionToken
         if (token.isNullOrBlank()) {
@@ -1607,9 +1489,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             aiProfile.optString("bio", (prefs.getString("profile_bio", "Sua bio aparece aqui.") ?: "Sua bio aparece aqui.")),
             13.5f, GlassUi.inkSoft, 400, 0f, 4
         ), lp(MATCH, WRAP, top = 8))
-        if (betaRole == "creator_admin") {
-            profileIdentity.addView(chip("CREATOR • ADMIN", GlassUi.accent), lp(WRAP, WRAP, top = 10))
-        }
         profilePreview.addView(profileIdentity, lp(MATCH, WRAP))
         if (prefs.getString("bombi_auth_provider", "") == "google") {
             val googleIdentity = LinearLayout(this).apply {
@@ -1684,248 +1563,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             if (id != "frame_rainbow") frames.addView(divider(54))
         }
 
-        if (betaRole == "creator_admin") {
-            creatorRequest(JSONObject().put("action", "catalog-list")) { result ->
-                val items = result.optJSONArray("items") ?: return@creatorRequest
-                for (i in 0 until items.length()) {
-                    val item = items.optJSONObject(i) ?: continue
-                    if (item.optString("kind") != "frame" || !item.optBoolean("is_published")) continue
-                    val id = item.optString("slug")
-                    if (frameNames.any { it.first == id }) continue
-                    val label = "🖼️ " + item.optString("title")
-                    frames.addView(divider(54))
-                    frames.addView(listRow("🖼️", label, "Item do catálogo • Criador") {
-                        prefs.edit().putString("profile_frame", id).apply()
-                        Toast.makeText(this, label + " selecionada", Toast.LENGTH_SHORT).show()
-                        refresh()
-                    })
-                }
-            }
-        }
-
         root.addView(frames, lp(MATCH, WRAP, top = 14))
-        val communityLooks = card()
-        communityLooks.addView(txt("FONTES E ACESSÓRIOS DA COMUNIDADE", 11.5f, GlassUi.accent, 700, 0.08f))
-        communityLooks.addView(txt("Itens publicados pelo Creator Studio aparecem aqui.", 12.5f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
-        val lookList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        communityLooks.addView(lookList, lp(MATCH, WRAP, top = 8))
-        publicCatalogRequest { items ->
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val kind = item.optString("kind")
-                val title = item.optString("title")
-                val asset = item.optString("asset_uri")
-                if (kind == "font") {
-                    lookList.addView(listRow("🔤", title, "Fonte de perfil") {
-                        if (asset.startsWith("https://", ignoreCase = true)) {
-                            downloadCommunityFont(item.optString("slug"), asset)
-                        } else Toast.makeText(this, "A fonte precisa ter um arquivo HTTPS associado.", Toast.LENGTH_SHORT).show()
-                    })
-                } else if (kind == "accessory" && asset.isNotBlank()) {
-                    lookList.addView(listRow("🎀", title, "Aplicar acessório ao Bombi") {
-                        prefs.edit().putString("texture_accessory", asset).apply()
-                        sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_URI, asset))
-                        Toast.makeText(this, "Acessório aplicado.", Toast.LENGTH_SHORT).show()
-                    })
-                }
-            }
-            if (lookList.childCount == 0) lookList.addView(txt("Ainda não há fontes ou acessórios publicados.", 12.5f, GlassUi.muted))
-        }
-        root.addView(communityLooks, lp(MATCH, WRAP, top = 14))
-
-
-        val png = card()
-        png.addView(txt("ACESSÓRIOS PNG", 11.5f, GlassUi.accent, 700, 0.08f))
-        png.addView(txt("Adicione uma coroa ou outro PNG transparente por cima do Bombi.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 6))
-        png.addView(listRow("👑", "Escolher acessório PNG", "Importar da galeria") { chooseAccessory() })
-        png.addView(divider(54))
-        png.addView(listRow("↕️", "Ajustar acessório", "Mudar posição e tamanho") { adjustAccessory() })
-        png.addView(divider(54))
-        png.addView(listRow("✕", "Remover acessório", "Retirar o PNG atual") {
-            prefs.edit().remove("texture_accessory").apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_REMOVE, true))
-            Toast.makeText(this, "Acessório removido", Toast.LENGTH_SHORT).show()
-        })
-        root.addView(png, lp(MATCH, WRAP, top = 14))
-
-        if (betaRole == "creator_admin") {
-            val admin = card()
-            admin.addView(chip("ACESSO ESPECIAL", GlassUi.accent))
-            admin.addView(txt("Bombi Creator Studio", 19f, GlassUi.ink, 700), lp(MATCH, WRAP, top = 10))
-            admin.addView(txt("Gerencie molduras, fontes e acessórios do catálogo oficial.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 5))
-            admin.addView(btn("Abrir painel de criação  →", Look.PRIMARY) { go(10) }, lp(MATCH, WRAP, top = 14))
-            root.addView(admin, lp(MATCH, WRAP, top = 16))
-        }
         buildSocialSection(root)
-    }
-
-    private fun creatorRequest(payload: JSONObject, done: (JSONObject) -> Unit) {
-        val token = betaSessionToken ?: return
-        Thread {
-            val result = try { betaRequest(payload.put("token", token)) }
-            catch (_: Exception) { JSONObject().put("error", "Sem conexão com o servidor.") }
-            runOnUiThread { if (!isFinishing && !isDestroyed) done(result) }
-        }.start()
-    }
-
-    private fun publicCatalogRequest(done: (org.json.JSONArray) -> Unit) {
-        val token = betaSessionToken ?: return
-        Thread {
-            val result = try { betaRequest(JSONObject().put("action", "catalog-public-list").put("token", token)) }
-            catch (_: Exception) { JSONObject() }
-            runOnUiThread { if (!isFinishing && !isDestroyed) done(result.optJSONArray("items") ?: org.json.JSONArray()) }
-        }.start()
-    }
-
-    private fun buildCreatorPanel(root: LinearLayout) {
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(backButton { go(8) })
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(chip("CREATOR ADMIN", GlassUi.accent))
-        root.addView(top, lp(MATCH, WRAP))
-        root.addView(heading("Bombi Creator Studio", "Crie e organize os itens oficiais do Bombi Cat."), lp(MATCH, WRAP, top = 18))
-        root.addView(txt("Gerencie molduras, fontes e acessórios. Defina nome, descrição, arquivo, ordem e publicação.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 8))
-        root.addView(btn("＋ Criar nova moldura", Look.PRIMARY) { showCatalogEditor("frame", null) }, lp(MATCH, WRAP, top = 18))
-        root.addView(btn("＋ Criar nova fonte", Look.GLASS) { showCatalogEditor("font", null) }, lp(MATCH, WRAP, top = 8))
-        root.addView(btn("＋ Cadastrar acessório", Look.GLASS) { showCatalogEditor("accessory", null) }, lp(MATCH, WRAP, top = 8))
-        val listing = card()
-        listing.addView(txt("CATÁLOGO OFICIAL", 11.5f, GlassUi.accent, 700, 0.08f))
-        val status = txt("Carregando itens...", 13f, GlassUi.muted)
-        listing.addView(status, lp(MATCH, WRAP, top = 10))
-        root.addView(listing, lp(MATCH, WRAP, top = 18))
-        creatorRequest(JSONObject().put("action", "catalog-list")) { result ->
-            val items = result.optJSONArray("items")
-            if (items == null) { status.text = result.optString("error", "Não foi possível carregar o catálogo."); return@creatorRequest }
-            creatorCatalog = items
-            listing.removeView(status)
-            if (items.length() == 0) listing.addView(txt("Nenhum item cadastrado ainda. Use os botões acima para criar o primeiro.", 13f, GlassUi.muted), lp(MATCH, WRAP, top = 10))
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val id = item.optString("id"); val kind = item.optString("kind"); val title = item.optString("title")
-                val published = item.optBoolean("is_published")
-                listing.addView(divider(0), lp(MATCH, 1, top = 10, bottom = 10))
-                val symbol = if (kind == "frame") "🖼️" else if (kind == "font") "🔤" else "👑"
-                listing.addView(txt(symbol + "  " + title, 15f, GlassUi.ink, 700))
-                val state = if (published) "PUBLICADO" else "RASCUNHO"
-                listing.addView(txt(kind.uppercase() + " • " + state + " • ordem " + item.optInt("sort_order"), 11.5f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                actions.addView(btn("Editar", Look.GLASS) { showCatalogEditor(kind, item) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(5) })
-                actions.addView(btn("Excluir", Look.GLASS) {
-                    android.app.AlertDialog.Builder(this@MainActivity).setTitle("Excluir item?").setMessage("O item " + title + " será removido do catálogo.")
-                        .setNegativeButton("Cancelar", null).setPositiveButton("Excluir") { _, _ ->
-                            creatorRequest(JSONObject().put("action", "catalog-delete").put("id", id)) { response ->
-                                Toast.makeText(this@MainActivity, if (response.optBoolean("ok")) "Item excluído." else response.optString("error", "Falha ao excluir."), Toast.LENGTH_SHORT).show()
-                                render(animate = false)
-                            }
-                        }.show()
-                }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(5) })
-                listing.addView(actions, lp(MATCH, WRAP, top = 8))
-            }
-        }
-    }
-
-    private fun showCatalogEditor(kind: String, existing: JSONObject?) {
-        if (betaRole != "creator_admin") { Toast.makeText(this, "Acesso restrito ao Creator Admin.", Toast.LENGTH_SHORT).show(); return }
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
-        fun field(hintText: String, initial: String = "", multi: Boolean = false): EditText {
-            val input = EditText(this).apply {
-                hint = hintText; setText(initial); textSize = 14f; setTextColor(GlassUi.ink); setHintTextColor(GlassUi.muted)
-                background = GlassUi.glass(context, 14f, strong = true); setPadding(dp(12), dp(10), dp(12), dp(10))
-                if (multi) { minLines = 2; maxLines = 3 } else setSingleLine(true)
-            }
-            panel.addView(input, lp(MATCH, WRAP, top = 7)); return input
-        }
-        val slug = field("Identificador único (ex.: moldura_neon)", existing?.optString("slug") ?: "")
-        val title = field("Nome que aparecerá no app", existing?.optString("title") ?: "")
-        val description = field("Descrição", existing?.optString("description") ?: "", true)
-        val asset = field("URI do arquivo/asset (opcional)", existing?.optString("asset_uri") ?: "")
-        val order = field("Ordem de exibição", (existing?.optInt("sort_order") ?: 0).toString())
-        val published = CheckBox(this).apply { text = "Publicar item"; setTextColor(GlassUi.ink); isChecked = existing?.optBoolean("is_published") ?: false }
-        panel.addView(published, lp(MATCH, WRAP, top = 8))
-        val typeLabel = when (kind) { "frame" -> "MOLDURA"; "font" -> "FONTE"; else -> "ACESSÓRIO" }
-        val dialog = android.app.AlertDialog.Builder(this).setTitle(if (existing == null) "Criar " + typeLabel else "Editar " + typeLabel)
-            .setView(panel).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val slugValue = slug.text.toString().trim().lowercase(); val titleValue = title.text.toString().trim()
-                if (!slugValue.matches(Regex("[a-z0-9_-]{3,48}")) || titleValue.isBlank()) { Toast.makeText(this, "Preencha um identificador válido e um nome.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-                val payload = JSONObject().put("action", "catalog-save").put("kind", kind).put("slug", slugValue).put("title", titleValue)
-                    .put("description", description.text.toString()).put("asset_uri", asset.text.toString())
-                    .put("sort_order", order.text.toString().toIntOrNull() ?: 0).put("is_published", published.isChecked)
-                creatorRequest(payload) { response ->
-                    val ok = response.optJSONObject("item") != null
-                    Toast.makeText(this, if (ok) "Item salvo no catálogo." else response.optString("error", "Não foi possível salvar."), Toast.LENGTH_LONG).show()
-                    if (ok) { dialog.dismiss(); render(animate = false) }
-                }
-            }
-        }
-        dialog.show()
-    }
-    private fun loadCachedCommunityFont() {
-        val slug = prefs.getString("profile_font", null) ?: return
-        val file = java.io.File(filesDir, "bombi_font_${slug}.bin")
-        if (file.isFile && file.length() in 1..5_242_880L) {
-            profileTypeface = runCatching { android.graphics.Typeface.createFromFile(file) }.getOrNull()
-        }
-    }
-
-    private fun downloadCommunityFont(slug: String, assetUrl: String) {
-        if (!slug.matches(Regex("[a-zA-Z0-9_-]{1,48}"))) {
-            Toast.makeText(this, "Identificador da fonte inválido.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val parsed = runCatching { Uri.parse(assetUrl) }.getOrNull()
-        if (parsed?.scheme != "https" || parsed.host.isNullOrBlank()) {
-            Toast.makeText(this, "Endereço da fonte inválido.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        Toast.makeText(this, "Baixando fonte…", Toast.LENGTH_SHORT).show()
-        Thread {
-            val file = java.io.File(filesDir, "bombi_font_${slug}.bin")
-            val loaded = try {
-                val connection = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    connectTimeout = 12000
-                    readTimeout = 20000
-                }
-                try {
-                    if (connection.responseCode !in 200..299) throw IllegalStateException("Servidor da fonte respondeu ${connection.responseCode}.")
-                    if (connection.contentLength > 5_242_880) throw IllegalStateException("O arquivo da fonte excede 5 MB.")
-                    var total = 0L
-                    connection.inputStream.use { input ->
-                        java.io.FileOutputStream(file).use { output ->
-                            val buffer = ByteArray(16 * 1024)
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                if (total > 5_242_880L) throw IllegalStateException("O arquivo da fonte excede 5 MB.")
-                                output.write(buffer, 0, count)
-                            }
-                        }
-                    }
-                    if (total == 0L) throw IllegalStateException("O arquivo da fonte está vazio.")
-                    android.graphics.Typeface.createFromFile(file)
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (error: Exception) {
-                file.delete()
-                throw error
-            }
-            runOnUiThread {
-                profileTypeface = loaded
-                prefs.edit().putString("profile_font", slug).putString("profile_font_uri", assetUrl).apply()
-                Toast.makeText(this, "Fonte aplicada ao Bombi.", Toast.LENGTH_SHORT).show()
-                refresh()
-            }
-        }.apply {
-            uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, error ->
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, error.message ?: "Não foi possível carregar a fonte.", Toast.LENGTH_LONG).show()
-                }
-            }
-        }.start()
     }
 
     private fun buildSocialSection(root: LinearLayout) {
@@ -2088,71 +1727,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         dialog.show()
     }
 
-    private fun buildDailyAllowance(root: LinearLayout) {
-        root.addView(chip("SALDO DIÁRIO", GlassUi.accent))
-        root.addView(heading("Seu saldo de mensagens", "Você recebe 10 mensagens por dia para conversar com a Bombi IA."),
-            lp(MATCH, WRAP, top = 16))
-        val balance = card(padding = 18)
-        balance.addView(txt("MENSAGENS DISPONÍVEIS", 11.5f, GlassUi.accent, 800, 0.10f))
-        balance.addView(txt("${aiProfile.optInt("messages", 0)}", 34f, GlassUi.ink, 800),
-            lp(MATCH, WRAP, top = 8))
-        balance.addView(txt("O limite é renovado automaticamente à meia-noite, no horário de Brasília. Mensagens não utilizadas não acumulam para o dia seguinte.",
-            13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 8))
-        balance.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 10
-            progress = aiProfile.optInt("messages", 0).coerceIn(0, 10)
-            progressTintList = android.content.res.ColorStateList.valueOf(GlassUi.accent)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(GlassUi.accentLight)
-        }, lp(MATCH, dp(6), top = 12))
-        root.addView(balance, lp(MATCH, WRAP, top = 16))
-        root.addView(btn("Atualizar saldo", Look.GLASS) {
-            loadBombiProfile { profile -> aiProfile = profile; refresh() }
-        }, lp(MATCH, WRAP, top = 12))
-        root.addView(btn("Voltar à Bombi IA", Look.PRIMARY) { go(7) },
-            lp(MATCH, WRAP, top = 8))
-    }
-
-    private fun sendAiMessage(message: String, onReply: (String) -> Unit) {
-        if (betaSessionToken.isNullOrBlank()) {
-            Toast.makeText(this, "Entre na sua conta beta para usar o Bombi AI.", Toast.LENGTH_LONG).show()
-            return
-        }
-        aiBusy = true
-        Thread {
-            var reply = ""
-            try {
-                val connection = (URL("https://bezpwrwxbfooujnzpnhc.supabase.co/functions/v1/bombi-ai").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 15000
-                    readTimeout = 60000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("apikey", BETA_PUBLISHABLE_KEY)
-                    setRequestProperty("Authorization", "Bearer $betaSessionToken")
-                }
-                val history = org.json.JSONArray()
-                aiHistory.takeLast(10).forEach { history.put(it) }
-                val payload = JSONObject().put("message", message).put("history", history)
-                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val statusCode = connection.responseCode
-                val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
-                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val result = JSONObject(response.ifBlank { "{}" })
-                if (statusCode in 200..299) {
-                    reply = result.optString("reply", "Não consegui montar uma resposta.")
-                    if (result.has("messages")) aiProfile.put("messages", result.optInt("messages"))
-                } else reply = result.optString("error", "Falha HTTP $statusCode ao conectar ao Bombi AI.")
-                connection.disconnect()
-            } catch (_: Exception) {
-                reply = "Não consegui conectar agora. Confira sua internet e tente novamente."
-            }
-            runOnUiThread {
-                aiBusy = false
-                onReply(reply)
-            }
-        }.start()
-    }
-
     private fun bindKeyboardHud(view: BombiKeyboardHudView) {
         keyboardHudView = view
         KeyCaptureService.additionalKeyStateListener = { code, down ->
@@ -2203,7 +1777,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
         val shortcuts = card()
         shortcuts.addView(txt("EXPLORE O BOMBI", 11.5f, GlassUi.accent, 800, 0.10f))
-        shortcuts.addView(btn("🤖 Bombi IA", Look.GLASS) { go(7) }, lp(MATCH, WRAP, top = 10))
         shortcuts.addView(btn("👤 Perfil e comunidade", Look.GLASS) {
             openCommunityPage(8)
         }, lp(MATCH, WRAP, top = 8))
@@ -2271,7 +1844,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
         val shortcuts = card()
         shortcuts.addView(txt("ACESSO RÁPIDO", 11.5f, GlassUi.accent, 800, 0.10f))
-        shortcuts.addView(btn("Bombi IA", Look.GLASS) { openCommunityPage(7) }, lp(MATCH, WRAP, top = 10))
         shortcuts.addView(btn("Perfil e comunidade", Look.GLASS) {
             openCommunityPage(8)
         }, lp(MATCH, WRAP, top = 8))
@@ -2298,71 +1870,31 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     private fun buildOutfitTutorial(root: LinearLayout) {
         root.addView(chip("GUIA DE PERSONALIZAÇÃO", GlassUi.accent))
-        root.addView(heading("Como vestir o Bombi", "Um passo a passo para escolher, visualizar e aplicar os itens disponíveis."),
+        root.addView(heading("Personalize sua experiência",
+            "Use os recursos incluídos nesta versão pública para deixar o Bombi com a sua identidade."),
             lp(MATCH, WRAP, top = 16))
-        root.addView(stage(listOf(R.drawable.bombi_character), "Bombi pronto para personalizar", 178, "A aparência do personagem é preservada."),
+        root.addView(stage(listOf(R.drawable.bombi_character), "Bombi pronto para personalizar", 178,
+            "O personagem e suas animações originais permanecem intactos."),
             lp(MATCH, WRAP, top = 18))
-
         val steps = listOf(
-            Triple("01", "Abra Perfil e comunidade", "Entre no perfil e role até a área de personalização. O tutorial também pode ser aberto pelo atalho Tutorial da roupa no Desktop."),
-            Triple("02", "Identifique o item correto", "Os itens de personagem identificados como XK01 em diante são referências do personagem, não acessórios. OV14 e OV15 são acessórios e devem ser tratados como camadas PNG independentes."),
-            Triple("03", "Escolha um overlay", "Em Acessórios da comunidade, selecione um item publicado. Para um arquivo próprio, abra Acessórios PNG e escolha uma imagem PNG com transparência."),
-            Triple("04", "Ajuste a camada", "Use Ajustar acessório para mudar posição e tamanho do overlay. A camada é aplicada separadamente e não substitui o personagem."),
-            Triple("05", "Confira e remova quando quiser", "Verifique o resultado no Bombi. Use Remover acessório para retirar somente o overlay, mantendo os sprites, movimentos e animações originais.")
+            Triple("01", "Escolha um tema", "Abra a Loja de temas e selecione um visual para a interface do aplicativo."),
+            Triple("02", "Personalize seu perfil", "Defina seu nome, sua biografia e sua foto de perfil."),
+            Triple("03", "Escolha uma moldura", "No perfil, selecione uma das molduras que já estiverem desbloqueadas."),
+            Triple("04", "Organize o Desktop", "Alterne entre os modos Mobile e Desktop e ajuste as opções disponíveis."),
+            Triple("05", "Preserve o Bombi", "As configurações do aplicativo não modificam os sprites, movimentos, animações ou captura de teclado.")
         )
-        steps.forEachIndexed { index, (number, title, description) ->
+        steps.forEach { (number, title, description) ->
             val item = card()
-            val header = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val symbol = when (index) { 0 -> "◉"; 1 -> "◇"; 2 -> "＋"; 3 -> "↕"; else -> "✓" }
-            header.addView(iconTile(symbol, 42), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                rightMargin = dp(12)
-            })
-            val titleBlock = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(txt("ETAPA $number", 10f, GlassUi.accent, 800, 0.10f))
-                addView(txt(title, 16f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 3))
-            }
-            header.addView(titleBlock, LinearLayout.LayoutParams(0, WRAP, 1f))
-            item.addView(header)
-            item.addView(txt(description, 13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
+            item.addView(txt("ETAPA $number", 10f, GlassUi.accent, 800, 0.10f))
+            item.addView(txt(title, 16f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 4))
+            item.addView(txt(description, 13f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 8))
             root.addView(item, lp(MATCH, WRAP, top = 10))
         }
-        val note = card()
-        note.addView(txt("IMPORTANTE", 11f, GlassUi.accent, 800, 0.10f))
-        note.addView(txt("Os overlays são camadas independentes: não alteram sprites, movimentos, animações, rastreamento do mouse nem captura do teclado.",
-            13f, GlassUi.inkSoft, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
-        root.addView(note, lp(MATCH, WRAP, top = 12))
-
-        val practice = card()
-        practice.addView(txt("PRÁTICA GUIADA", 11.5f, GlassUi.accent, 800, 0.10f))
-        practice.addView(txt("Faça a personalização sem sair do tutorial. As ações abaixo mexem somente na camada de acessório.",
-            12.5f, GlassUi.muted, 500, 0f, 3), lp(MATCH, WRAP, top = 6))
-        practice.addView(btn("＋ Escolher overlay PNG", Look.PRIMARY) { chooseAccessory() },
-            lp(MATCH, WRAP, top = 12))
-        practice.addView(btn("↕ Ajustar overlay atual", Look.GLASS) { adjustAccessory() },
-            lp(MATCH, WRAP, top = 8))
-        practice.addView(btn("✕ Remover somente o overlay", Look.GLASS) {
-            prefs.edit().remove("texture_accessory").apply()
-            sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName)
-                .putExtra(EXTRA_TEXTURE_KIND, "accessory"))
-            Toast.makeText(this, "Overlay removido; personagem preservado.", Toast.LENGTH_SHORT).show()
-        }, lp(MATCH, WRAP, top = 8))
-        practice.addView(btn("Abrir perfil e catálogo", Look.GLASS) { openCommunityPage(8) },
-            lp(MATCH, WRAP, top = 8))
-        root.addView(practice, lp(MATCH, WRAP, top = 12))
-
-        root.addView(txt("Dica: use PNG com fundo transparente. OV14 e OV15 são acessórios independentes; XK01 em diante identifica referências do personagem, não acessórios. A camada pode ser removida sem alterar os sprites originais.",
-            12f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 10))
+        root.addView(btn("Abrir perfil", Look.PRIMARY) { openCommunityPage(8) }, lp(MATCH, WRAP, top = 12))
+        root.addView(btn("Abrir loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         root.addView(btn("Voltar ao início", Look.GLASS) { go(6) }, lp(MATCH, WRAP, top = 8))
     }
 
-    /**
-     * Tutorial guiado que vem logo depois do Shizuku e também pode ser revisto
-     * pelo item Personalização no Desktop.
-     */
     private fun buildPersonalizationTutorial(root: LinearLayout, fromOnboarding: Boolean) {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2392,14 +1924,11 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(window, lp(MATCH, WRAP, top = 12))
 
         val overlays = card()
-        overlays.addView(txt("02 • OVERLAYS E ACESSÓRIOS", 11.5f, GlassUi.accent, 800, 0.10f))
-        overlays.addView(txt("Um overlay é uma camada visual independente por cima do personagem. Use uma imagem PNG com transparência para adicionar um acessório.",
+        overlays.addView(txt("02 • PERSONALIZAÇÃO", 11.5f, GlassUi.accent, 800, 0.10f))
+        overlays.addView(txt("Personalize o tema, o perfil e as opções de interface disponíveis na versão pública.",
             13.5f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 8))
-        overlays.addView(featureRow("＋", "Escolher overlay PNG", "Importe uma imagem da galeria para usar como acessório."), lp(MATCH, WRAP, top = 12))
-        overlays.addView(featureRow("↔", "Ajustar posição e tamanho", "Reposicione e redimensione somente a camada do acessório."), lp(MATCH, WRAP, top = 12))
-        overlays.addView(featureRow("✕", "Remover overlay", "Retire o acessório sem remover nem substituir o personagem."), lp(MATCH, WRAP, top = 12))
-        overlays.addView(btn("Escolher um overlay PNG", Look.PRIMARY) { chooseAccessory() }, lp(MATCH, WRAP, top = 14))
-        overlays.addView(btn("Ajustar overlay atual", Look.GLASS) { adjustAccessory() }, lp(MATCH, WRAP, top = 8))
+        overlays.addView(featureRow("🎨", "Temas", "Escolha um tema na loja para alterar a interface."), lp(MATCH, WRAP, top = 12))
+        overlays.addView(featureRow("👤", "Perfil", "Atualize sua foto, nome e biografia."), lp(MATCH, WRAP, top = 12))
         root.addView(overlays, lp(MATCH, WRAP, top = 12))
 
         val note = card()
@@ -2642,43 +2171,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
 
     // ───────────────────────── Lógica (inalterada) ─────────────────────────
 
-    private fun chooseAccessory() {
-        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/png"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        startActivityForResult(pick, PICK_ACCESSORY)
-    }
-
-    private fun adjustAccessory() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
-        fun control(label: String, key: String, min: Int, max: Int, initial: Int) {
-            val value = txt("$label: $initial", 14f, GlassUi.ink, 600)
-            panel.addView(value)
-            panel.addView(android.widget.SeekBar(this).apply {
-                this.max = max - min
-                progress = (initial - min).coerceIn(0, this.max)
-                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
-                        val v = progress + min
-                        value.text = "$label: $v"
-                        prefs.edit().putInt(key, v).apply()
-                    }
-                    override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
-                    override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
-                })
-            })
-        }
-        control("Horizontal", "accessory_x", -120, 120, prefs.getInt("accessory_x", 0))
-        control("Vertical", "accessory_y", -100, 100, prefs.getInt("accessory_y", 0))
-        control("Tamanho (%)", "accessory_size", 30, 180, prefs.getInt("accessory_size", 100))
-        android.app.AlertDialog.Builder(this).setTitle("Posição do acessório").setView(panel)
-            .setPositiveButton("Aplicar") { _, _ ->
-                sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName).putExtra(EXTRA_TEXTURE_KIND, "accessory"))
-            }.setNegativeButton("Fechar", null).show()
-    }
-
     private fun chooseTexture(kind: String) {
         pendingTextureKind = kind
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -2693,21 +2185,8 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == PICK_AVATAR && resultCode == RESULT_OK) { data?.data?.let { uploadProfileAvatar(it) }; return }
-        if ((requestCode == PICK_ACCESSORY || requestCode == PICK_TEXTURE) && resultCode == RESULT_OK) {
+        if (requestCode == PICK_TEXTURE && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            if (requestCode == PICK_ACCESSORY) {
-                try {
-                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (_: Exception) {
-                    Toast.makeText(this, "Não foi possível manter acesso ao PNG. Escolha outro arquivo.", Toast.LENGTH_LONG).show()
-                    return
-                }
-                prefs.edit().putString("texture_accessory", uri.toString()).apply()
-                sendBroadcast(Intent(ACTION_TEXTURE_CHANGED).setPackage(packageName)
-                    .putExtra(EXTRA_TEXTURE_KIND, "accessory").putExtra(EXTRA_TEXTURE_URI, uri.toString()))
-                Toast.makeText(this, "Acessório PNG aplicado ao Bombi", Toast.LENGTH_SHORT).show()
-                return
-            }
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } catch (e: Exception) {
@@ -2730,37 +2209,12 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         // O usuário controla explicitamente o serviço pelo botão "Desligar Bombi".
         // O handler é global ao processo: instalá-lo a cada recriação da Activity
         // encadeava handlers e retinha Activities antigas na memória.
-        if (!crashHandlerInstalled) {
-            synchronized(MainActivity::class.java) {
-                if (!crashHandlerInstalled) {
-                    val appContext = applicationContext
-                    val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
-                    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-                        try {
-                            val trace = java.io.StringWriter().also {
-                                error.printStackTrace(java.io.PrintWriter(it))
-                            }.toString()
-                            appContext.getSharedPreferences("bongo_custom", MODE_PRIVATE)
-                                .edit().putString("last_fatal_crash", trace.take(6000)).commit()
-                        } catch (_: Exception) {}
-                        previousHandler?.uncaughtException(thread, error)
-                    }
-                    crashHandlerInstalled = true
-                }
-            }
-        }
         // Uma recriação de Activity (rotação/tema) não é uma nova abertura do app.
         // Recupera a sessão somente do estado não configuracional em memória.
         val retained = lastNonConfigurationInstance as? RetainedState
         betaSessionToken = retained?.betaToken ?: if (hasCurrentLegalConsent()) loadBetaSessionToken() else null
         betaRole = retained?.betaRole ?: "beta"
         desktopMode = retained?.desktopMode ?: prefs.getBoolean("desktop_mode", false)
-        val savedHistory = retained?.aiHistoryJson ?: prefs.getString("ai_history_${betaSessionToken?.hashCode() ?: 0}", null)
-        if (!savedHistory.isNullOrBlank()) try {
-            val array = org.json.JSONArray(savedHistory)
-            aiHistory.clear()
-            for (i in 0 until array.length()) array.optJSONObject(i)?.let { aiHistory.add(it) }
-        } catch (_: Exception) { aiHistory.clear() }
         if (desktopMode) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         screen = retained?.screen ?: when {
             !hasCurrentLegalConsent() -> -2
@@ -2771,7 +2225,6 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         // setupWindow() cria rootFrame e aplica o tema antes de montar o splash.
         // Não chamar applyBombiTheme() antes da inicialização de rootFrame.
         setupWindow()
-        loadCachedCommunityFont()
         bombiMusic = BombiMusic(applicationContext)
         bombiMusic.onStatusChanged = { message ->
             runOnUiThread {
@@ -2788,23 +2241,10 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         render(animate = true)
         handlePendingTexturePicker(intent)
         handleGoogleOAuthCallback(intent)
-        val lastError = prefs.getString("overlay_start_error", null)
-        val lastCrash = prefs.getString("last_fatal_crash", null)
-        if (lastCrash != null) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Diagnóstico da falha do Bombi")
-                .setMessage(lastCrash.take(3500))
-                .setPositiveButton("OK", null)
-                .setNeutralButton("Limpar diagnóstico") { _, _ ->
-                    prefs.edit().remove("last_fatal_crash").remove("overlay_start_error").apply()
-                }.show()
-        } else if (lastError != null) {
-            Toast.makeText(this, "Última falha da janela: $lastError", Toast.LENGTH_LONG).show()
-        }
     }
 
     override fun onRetainNonConfigurationInstance(): Any? {
-        return RetainedState(screen, betaSessionToken, betaRole, desktopMode, org.json.JSONArray(aiHistory).toString())
+        return RetainedState(screen, betaSessionToken, betaRole, desktopMode)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -17,9 +17,9 @@ android {
         applicationId = "com.example.bongocat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 49
-        versionName = "4.3.3" // OAuth callback validation fix
-        resValue("string", "app_name", "Bombi Cat Mobile")
+        versionCode = 50
+        versionName = "4.3.4 beta" // Public beta for everyone
+        resValue("string", "app_name", "Bombi Cat Mobile 4.3.4 beta")
     }
 
     buildTypes {
