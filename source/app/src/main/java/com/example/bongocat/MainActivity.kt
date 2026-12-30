@@ -352,6 +352,7 @@ class MainActivity : Activity() {
             13 -> buildStorePage(c)
             14 -> buildAchievementsPage(c)
             15 -> buildOutfitTutorial(c)
+            17 -> buildDeveloperCommunityPage(c)
             else -> buildHome(c)
         }
         if (screen >= 6 && screen != 16) c.addView(buildAppTopBar(), 0, lp(MATCH, WRAP, bottom = 14))
@@ -381,6 +382,7 @@ class MainActivity : Activity() {
         if (!desktopMode) {
             addView(btn("🛍", Look.GLASS) { go(13) }, lp(WRAP, WRAP, end = 4))
             addView(btn("🏆", Look.GLASS) { go(14) }, lp(WRAP, WRAP, end = 4))
+            addView(btn("Comunidade", Look.GLASS) { go(17) }, lp(WRAP, WRAP, end = 4))
             if (hasCommunityFeatures) {
                 addView(btn("👤 Perfil", Look.GLASS) { openCommunityPage(8) }, lp(WRAP, WRAP, end = 4))
             }
@@ -1782,6 +1784,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("🛍 Loja de temas", Look.GLASS) { go(13) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("🏆 Minhas conquistas", Look.GLASS) { go(14) }, lp(MATCH, WRAP, top = 8))
+        shortcuts.addView(btn("Desenvolvedor e Comunidade", Look.GLASS) { go(17) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn("🎀 Tutorial da roupa do Bombi", Look.GLASS) { go(15) }, lp(MATCH, WRAP, top = 8))
         shortcuts.addView(btn(if (prefs.getBoolean("music_enabled", true)) "Desativar música" else "Ativar música", Look.GLASS) {
             val enabled = !prefs.getBoolean("music_enabled", true)
@@ -2115,6 +2118,61 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
         root.addView(txt("Os temas alteram somente a interface do aplicativo. As artes, os sprites e os movimentos do Bombi permanecem intactos.", 12f, GlassUi.muted), lp(MATCH, WRAP, top = 16))
     }
 
+    private fun buildDeveloperCommunityPage(root: LinearLayout) {
+        root.addView(chip("BOMBI CAT • CANAIS OFICIAIS", GlassUi.accent))
+        root.addView(heading("Desenvolvedor e Comunidade",
+            "Conheça o projeto, acompanhe as novidades e encontre os canais oficiais do Bombi Cat."),
+            lp(MATCH, WRAP, top = 16))
+
+        val developer = card(padding = 18, radius = 26f)
+        developer.addView(txt("DESENVOLVIMENTO", 11.5f, GlassUi.accent, 800, 0.10f))
+        developer.addView(txt("Bombi Cat Mobile", 20f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 8))
+        developer.addView(txt("Projeto independente em desenvolvimento contínuo. Acompanhe os canais oficiais para conhecer atualizações, novidades e informações sobre o aplicativo.",
+            13.5f, GlassUi.muted, 500, 0f, 4), lp(MATCH, WRAP, top = 6))
+        root.addView(developer, lp(MATCH, WRAP, top = 16))
+
+        val tiktok = card(padding = 16, radius = 22f)
+        tiktok.addView(txt("TIKTOK OFICIAL", 11f, GlassUi.accent, 800, 0.10f))
+        tiktok.addView(txt("@dotihh", 18f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 5))
+        tiktok.addView(txt("Acompanhe vídeos, demonstrações e novidades do projeto.",
+            13f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
+        tiktok.addView(btn("Abrir TikTok", Look.GLASS) {
+            openExternalLink("https://www.tiktok.com/@dotihh")
+        }, lp(MATCH, WRAP, top = 10))
+        root.addView(tiktok, lp(MATCH, WRAP, top = 12))
+
+        val discord = card(padding = 16, radius = 22f)
+        discord.addView(txt("COMUNIDADE DISCORD", 11f, GlassUi.accent, 800, 0.10f))
+        discord.addView(txt("Servidor oficial", 18f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 5))
+        discord.addView(txt("Entre no servidor para conversar e acompanhar os comunicados da comunidade.",
+            13f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
+        discord.addView(btn("Entrar no Discord", Look.PRIMARY) {
+            openExternalLink("https://discord.gg/ahGZE3qWFn")
+        }, lp(MATCH, WRAP, top = 10))
+        root.addView(discord, lp(MATCH, WRAP, top = 12))
+
+        val website = card(padding = 16, radius = 22f)
+        website.addView(txt("SITE OFICIAL", 11f, GlassUi.accent, 800, 0.10f))
+        website.addView(txt("Bombi Cat Community", 18f, GlassUi.ink, 800), lp(MATCH, WRAP, top = 5))
+        website.addView(txt("Acesse a página oficial da comunidade e confira as informações do projeto.",
+            13f, GlassUi.muted), lp(MATCH, WRAP, top = 4))
+        website.addView(btn("Visitar site oficial", Look.GLASS) {
+            openExternalLink("https://bombi-comunity-site.vercel.app/#inicio")
+        }, lp(MATCH, WRAP, top = 10))
+        root.addView(website, lp(MATCH, WRAP, top = 12))
+
+        root.addView(txt("Use somente os canais vinculados nesta página para encontrar as informações oficiais do Bombi Cat.",
+            12f, GlassUi.muted, 500, 0f, 3), lp(MATCH, WRAP, top = 16, bottom = 12))
+    }
+
+    private fun openExternalLink(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível abrir este link.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun buildAchievementsPage(root: LinearLayout) {
         root.addView(chip("CONQUISTAS", GlassUi.accent))
         root.addView(heading("Suas conquistas", "O progresso considera o tempo real de uso do aplicativo e da janela do Bombi."), lp(MATCH, WRAP, top = 16))
@@ -2259,7 +2317,7 @@ Para dúvidas, solicitações sobre privacidade, pedidos relacionados à conta b
             screen == -1 -> go(-2)
             screen == 10 -> go(8)
             screen == 16 -> go(4)
-            screen == 8 || screen == 9 || screen == 7 || screen == 12 || screen == 13 || screen == 14 || screen == 15 -> go(6)
+            screen == 8 || screen == 9 || screen == 7 || screen == 12 || screen == 13 || screen == 14 || screen == 15 || screen == 17 -> go(6)
             screen in 1..5 -> go(screen - 1)
             screen == 0 && prefs.getBoolean("intro_done", false) -> go(6)
             else -> super.onBackPressed()
